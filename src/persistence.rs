@@ -93,6 +93,10 @@ fn atomic_write_with(
         }
         file.sync_all()?;
         drop(file);
+        // Open the directory before publication: a directory that cannot be
+        // opened for the durability sync must fail while the original is intact.
+        #[cfg(unix)]
+        let directory = fs::File::open(parent)?;
         if replace {
             fs::rename(&pending.0, path)?;
         } else {
@@ -100,7 +104,7 @@ fn atomic_write_with(
         }
         drop(pending);
         #[cfg(unix)]
-        fs::File::open(parent)?.sync_all()?;
+        directory.sync_all()?;
         return Ok(());
     }
     Err(io::Error::new(
@@ -185,6 +189,29 @@ mod tests {
         .is_err());
         assert!(!absent.exists());
         assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_parent_directory_fails_before_the_original_is_replaced() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("write-only");
+        fs::create_dir(&folder).unwrap();
+        let output = folder.join("data.bin");
+        atomic_write(&output, b"original").unwrap();
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o300)).unwrap();
+        if fs::File::open(&folder).is_ok() {
+            fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+            return;
+        }
+        let replaced = atomic_write(&output, b"replacement");
+        let created = atomic_write_new(&folder.join("new.bin"), b"new");
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+        assert!(replaced.is_err());
+        assert!(created.is_err());
+        assert_eq!(fs::read(&output).unwrap(), b"original");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
     }
 
     #[cfg(unix)]
