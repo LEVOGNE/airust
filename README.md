@@ -1,3 +1,5 @@
+<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.4/assets/airust-logo-512.png" alt="AIRust logo" width="180"></p>
+
 # AIRust
 
 A Rust library for finding records and returning inspectable source evidence. Start with lexical search. Add document revisions, bounded excerpts, embeddings or an agent transport when your application needs them.

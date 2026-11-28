@@ -1,4 +1,8 @@
 #![doc = include_str!("../README.md")]
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.4/assets/airust-logo-512.png",
+    html_favicon_url = "https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.4/assets/airust-favicon-64.png"
+)]
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "documents")]
