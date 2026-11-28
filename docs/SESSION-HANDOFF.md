@@ -4,7 +4,32 @@ Read this first, then [WORK-PROGRAM-NEXT.json](WORK-PROGRAM-NEXT.json), [ROADMAP
 
 ## Alternating agents (Claude Code and ChatGPT/Codex)
 
-**Release 0.6.4 (2026-11-28):** The user authorized the commit, push and release. Progress and receipts are in `local-lab/release-0.6.4-2026-11-28/`, and the gates and limits are in [validation-0.6.4/RELEASE.md](validation-0.6.4/RELEASE.md). If `final-closeout.json` is missing, resume only the recorded pending stage. Never republish or move a tag.
+**Release 0.6.4 (2026-11-28): released and closed.**
+
+- Tag `v0.6.4` is on `53bbc84`.
+- The crates.io package is byte-identical to the local package, sha256 `7d047a31…`.
+- The GitHub release carries the crate, `SHA256SUMS` and the manifest.
+- docs.rs built successfully.
+- Receipts are in `local-lab/release-0.6.4-2026-11-28/final-closeout.json`, and the gates and limits in [validation-0.6.4/RELEASE.md](validation-0.6.4/RELEASE.md).
+- Never republish or move the tag.
+
+**Next (approved by the user): 0.6.5 DOS-style web terminal.**
+
+- The work is on branch `web-redesign` in the worktree `../airust-web`. It is uncommitted.
+- Changes so far:
+  - a single-column terminal with the `AIRust>` prompt and the commands HELP/?, CLS/CLEAR, VER, STATUS, KB, NEW and ASK
+  - DOS errors for unknown commands
+  - a CRT overlay, the VT323 font (OFL) and the new logo
+  - static assets served via `StaticAsset`
+  - CSP now enforced
+  - a README screenshot `assets/airust-terminal.png`
+- Remaining work:
+  - remove unused starter classes and translate the leftover German strings
+  - adapt the web tests
+  - update SECURITY.md and CHANGELOG for the enforced CSP
+  - run `quick` and `full`
+  - commit, merge to `master` and push, only with the user's approval
+  - remove the worktree
 
 **0.6.4 memory lifecycle (2026-11-28, committed as `68d4037`):**
 
