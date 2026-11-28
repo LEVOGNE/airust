@@ -303,6 +303,13 @@
       "guide": "../STARTUP.md",
       "purpose": "Optional dashboard, HTTP/WebSocket, crawler and administration.",
       "native_assets_in_ordinary_ci": null
+    },
+    "memory": {
+      "tier": "optional",
+      "minimum_rust": "1.89",
+      "guide": "MEMORY.md",
+      "purpose": "Memory lifecycle: provenance, claims, conflict policies, reported retention and source freshness.",
+      "native_assets_in_ordinary_ci": null
     }
   },
   "policy": "Preserve existing public contracts and readable versioned formats across the 0.6 milestone; additive APIs and explicit profiles. Feature isolation plus targeted interaction checks does not enumerate every possible subset. Native-model execution requires explicit assets and is separate from ordinary CI."

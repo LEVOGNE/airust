@@ -4,6 +4,13 @@ Read this first, then [WORK-PROGRAM-NEXT.json](WORK-PROGRAM-NEXT.json), [ROADMAP
 
 ## Alternating agents (Claude Code and ChatGPT/Codex)
 
+**0.6.4 memory lifecycle (2026-11-28, uncommitted):**
+
+- The optional `memory` feature is implemented: `src/memory.rs`, `tests/memory.rs`, fuzz target `memory`, Miri group `memory`, `docs/MEMORY.md`, and the scope and results in `docs/validation-0.6.4/`.
+- All criteria M1–M6 passed.
+- M5.2 failed in runs 1 to 3 under the original ratio (3.94, 2.81, 2.75). It passed in run 4 under the user-approved absolute budget (7.67 µs ≤ 20 µs).
+- Not committed and not released; both need user approval.
+
 **Release 0.6.3 (2026-11-28):** conditional user authorization satisfied (R1 passed in the third run). Progress and receipts: `local-lab/release-0.6.3-2026-11-28/`; gates/limits: [validation-0.6.3/RELEASE.md](validation-0.6.3/RELEASE.md). If `final-closeout.json` is missing, resume only the recorded pending stage; never republish or move a tag. Next separate package (user request): local-LLM answer comparison via Ollama on the authored questions.
 
 **Release 0.6.2 is published and verified (2026-11-27).**

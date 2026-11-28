@@ -1,0 +1,21 @@
+#!/bin/bash
+L=$(cd "$(dirname "$0")" && pwd)
+export LC_ALL=C
+quiet=0
+while [ "$quiet" -lt 3 ]; do
+  load=$(sysctl -n vm.loadavg | awk '{print $2}')
+  busy=$(pgrep -x rustc; pgrep -x cargo; pgrep -x clang; ps -Ao pcpu=,comm= | awk '$2 ~ /rust-analyzer$/ && $1 >= 5 {print $2}')
+  if [ -z "$busy" ] && awk -v l="$load" 'BEGIN{exit !(l<3)}'; then quiet=$((quiet+1)); else quiet=0; fi
+  echo "$(date -u +%H:%M:%S) load=$load quiet=$quiet" >> "$L/wait.log"
+  [ "$quiet" -lt 3 ] && sleep 60
+done
+date -u +%Y-%m-%dT%H:%M:%SZ > "$L/started.txt"
+modes=(versioned memory0 memory4)
+for r in 0 1 2 3 4; do
+  for k in 0 1 2; do
+    m=${modes[$(( (r + k) % 3 ))]}
+    echo "$r $m $(date -u +%H:%M:%S) load=$(sysctl -n vm.loadavg | awk '{print $2}')" >> "$L/runs.txt"
+    "$L/bin/memory_benchmark" "$m" > "$L/round-$r-$m.json"
+  done
+done
+date -u +%Y-%m-%dT%H:%M:%SZ > "$L/finished.txt"

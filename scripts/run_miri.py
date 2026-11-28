@@ -39,6 +39,11 @@ def main():
          ['independent_python_corpus_and_rust_snapshot_passages_agree'], True),
         ('profile-config', ['--no-default-features', '--features', 'pilot', '--example', 'reference_workspace',
                             'reference_profiles::configuration_tests::'], [], True),
+        ('memory', ['--no-default-features', '--features', 'memory', '--test', 'memory'],
+         ['m1_retention_never_loses_records_silently_and_dry_run_changes_nothing',
+          'm2_seeded_conflicts_are_all_reported_without_false_positives',
+          'm3_changed_and_removed_sources_are_all_detected_without_false_stale',
+          'm4_random_operation_sequences_preserve_invariants_and_json_round_trips'], False),
     ]
     full_scope = [name for name, *_ in cases]
     if args.groups:

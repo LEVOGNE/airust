@@ -1,0 +1,12 @@
+{
+  "frozen_at": "2026-11-28T11:07:58Z",
+  "criteria": "docs/validation-0.6.4/SCOPE.md section 6 M5 (frozen 2026-11-28T11:01:52Z)",
+  "binary_sha256": "ace6835115c9a183a052fcf6514d335f425aea8850136311b25e83e7e9e97671",
+  "design": "5 rounds; each round runs the three modes versioned, memory0 and memory4 as separate processes in rotating order (round r starts at mode r mod 3). 100000 records per process; every operation is timed. memory modes also time 20 freshness_report passes over 100000 records (1000 sources, 10% changed) and 20 apply_retention passes (each removing 1000 records).",
+  "metrics": "Pooled nearest-rank p95 of all timed operations per mode across the 5 rounds. Ratios: memory0 p95 / versioned p95 (limit 1.25) and memory4 p95 / versioned p95 (limit 2.0). Memory: median over rounds of (rss_after_build - rss_baseline) per mode; memory0 / versioned limit 1.5. Freshness and retention: pooled p95 of pass times, limit 1000 ms each.",
+  "host": "start only after 3 consecutive minutes without rustc/cargo/clang, rust-analyzer each below 5 % CPU and load below 3; monitor recorded.",
+  "rule": "Every criterion reported; a failed criterion stays failed; no threshold change after results.",
+  "run": 2,
+  "frozen_at_run2": "2026-11-28T11:36:46Z",
+  "change_since_run1": "Memory store keeps claims as moved Statements and indexes them by subject then predicate with &str lookups; no behavior change (all memory tests pass). Run 1 failed M5.2 (3.94x) and remains recorded; same thresholds and design."
+}

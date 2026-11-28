@@ -1,0 +1,36 @@
+{
+  "rounds": {
+    "versioned": 5,
+    "memory0": 5,
+    "memory4": 5
+  },
+  "op_p50_us": {
+    "versioned": 1.875,
+    "memory0": 2.25,
+    "memory4": 5.375
+  },
+  "op_p95_us": {
+    "versioned": 2.875,
+    "memory0": 3.291,
+    "memory4": 7.667
+  },
+  "remember0_over_upsert_p95": 1.1446956521739131,
+  "remember4_over_upsert_p95": 2.666782608695652,
+  "rss_growth_median_bytes": {
+    "versioned": 223772672,
+    "memory0": 260997120,
+    "memory4": 374784000
+  },
+  "memory0_over_versioned_rss": 1.1663493922975545,
+  "freshness_pass_p95_ms": 14.144375,
+  "retention_pass_p95_ms": 5.58025,
+  "gates": {
+    "M5.1_remember0_le_1_25": true,
+    "M5.2_amended_remember4_p95_le_20us": true,
+    "M5.3_memory_le_1_5": true,
+    "M5.4_freshness_le_1000ms": true,
+    "M5.5_retention_le_1000ms": true
+  },
+  "M5_passed": true,
+  "info_original_M5_2_ratio_le_2_0": false
+}

@@ -35,6 +35,7 @@ Compatibility paths preserve existing callers. They are not silently removed. Th
 | `embedded-knowledge` | compatibility | 1.89 | [Explicitly embeds the sample training knowledge through build.rs.](../STARTUP.md) |
 | `embeddings` | optional | 1.89 | [Provider-neutral validated vectors and exact cosine retrieval.](SEMANTIC.md) |
 | `evidence-freshness` | optional | 1.89 | [Explicit evidence revision and freshness assessments.](EVIDENCE-FRESHNESS.md) |
+| `memory` | optional | 1.89 | [Memory lifecycle: provenance, claims, conflict policies, reported retention and source freshness.](MEMORY.md) |
 | `execution` | optional | 1.89 | [Cooperative cancellation, monotonic deadlines and progress.](EXECUTION.md) |
 | `feedback` | optional | 1.89 | [Explicit local feedback ledger and bounded preference adjustment.](FEEDBACK.md) |
 | `graph` | optional | 1.89 | [Application-owned relationships and bounded traversal.](GRAPH.md) |

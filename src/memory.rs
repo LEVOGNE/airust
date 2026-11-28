@@ -1,0 +1,674 @@
+#![doc = include_str!("../docs/MEMORY.md")]
+use crate::evidence_freshness::SourceVersion;
+use crate::reasoning::Statement;
+use crate::versioning::{ChangeMetadata, ExpectedRevision, Revision, VersionError, VersionedIndex};
+use crate::KnowledgeEntry;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, thiserror::Error)]
+pub enum MemoryError {
+    #[error(transparent)]
+    Version(#[from] VersionError),
+    #[error("invalid memory input: {0}")]
+    Invalid(&'static str),
+    #[error("memory limit exceeded: {0}")]
+    Limit(&'static str),
+    #[error("memory write rejected by conflict policy ({} conflicts)", .0.len())]
+    Rejected(Vec<MemoryConflict>),
+    #[error("invalid memory snapshot: {0}")]
+    InvalidData(&'static str),
+    #[error("unsupported memory snapshot format: {0}")]
+    UnsupportedVersion(u32),
+    #[error("memory snapshot exceeds its input byte limit")]
+    InputLimit,
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConflictPolicy {
+    Report,
+    Reject,
+    SupersedeOlder,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConflictKind {
+    Opposite,
+    SingleValued,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemoryConflict {
+    pub kind: ConflictKind,
+    pub existing_record: String,
+    pub existing: Statement,
+    pub incoming: Statement,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RememberOutcome {
+    pub revision: Revision,
+    pub conflicts: Vec<MemoryConflict>,
+    pub superseded: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MemoryLimits {
+    pub max_records: usize,
+    pub max_provenance: usize,
+    pub max_claims: usize,
+    pub max_single_valued: usize,
+}
+
+impl Default for MemoryLimits {
+    fn default() -> Self {
+        Self {
+            max_records: 1_000_000,
+            max_provenance: 16,
+            max_claims: 32,
+            max_single_valued: 1024,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RetentionPolicy {
+    pub max_records: Option<usize>,
+    pub max_age_seconds: Option<u64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RetentionReason {
+    Age,
+    Capacity,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RetentionReport {
+    pub removed: Vec<(String, RetentionReason)>,
+    pub kept_pinned: usize,
+    pub dry_run: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Freshness {
+    Current,
+    Stale {
+        changed: Vec<String>,
+    },
+    MissingSource {
+        missing: Vec<String>,
+        changed: Vec<String>,
+    },
+    Unverifiable,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct SourceCatalog {
+    versions: BTreeMap<String, String>,
+}
+
+impl SourceCatalog {
+    pub fn new(sources: impl IntoIterator<Item = SourceVersion>) -> Result<Self, MemoryError> {
+        let mut versions = BTreeMap::new();
+        for source in sources {
+            if versions
+                .insert(source.id().to_owned(), source.version().to_owned())
+                .is_some()
+            {
+                return Err(MemoryError::Invalid("duplicate source in catalog"));
+            }
+        }
+        Ok(Self { versions })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct MemoryHit<'a> {
+    pub entry: &'a KnowledgeEntry,
+    pub score: f64,
+    pub freshness: Freshness,
+    pub superseded_by: Option<&'a str>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Claim {
+    subject: String,
+    predicate: String,
+    object: String,
+    negative: bool,
+}
+
+impl Claim {
+    fn from_statement(statement: &Statement) -> Self {
+        Self {
+            subject: statement.subject().to_owned(),
+            predicate: statement.predicate().to_owned(),
+            object: statement.object().to_owned(),
+            negative: statement.negative(),
+        }
+    }
+
+    fn statement(&self) -> Result<Statement, MemoryError> {
+        Statement::new(&self.subject, &self.predicate, &self.object)
+            .map(|s| s.with_negative(self.negative))
+            .map_err(|_| MemoryError::InvalidData("claim"))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoredMeta {
+    provenance: Vec<(String, String)>,
+    claims: Vec<Claim>,
+    created_at: u64,
+    updated_at: u64,
+    pinned: bool,
+    superseded_by: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+struct Meta {
+    provenance: Vec<(String, String)>,
+    claims: Vec<Statement>,
+    created_at: u64,
+    updated_at: u64,
+    pinned: bool,
+    superseded_by: Option<String>,
+}
+
+impl Meta {
+    fn stored(&self) -> StoredMeta {
+        StoredMeta {
+            provenance: self.provenance.clone(),
+            claims: self.claims.iter().map(Claim::from_statement).collect(),
+            created_at: self.created_at,
+            updated_at: self.updated_at,
+            pinned: self.pinned,
+            superseded_by: self.superseded_by.clone(),
+        }
+    }
+}
+
+#[derive(Default)]
+struct ClaimIndex {
+    by_subject: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
+}
+
+impl ClaimIndex {
+    fn records(&self, subject: &str, predicate: &str) -> Option<&BTreeSet<String>> {
+        self.by_subject.get(subject)?.get(predicate)
+    }
+
+    fn insert(&mut self, statement: &Statement, id: &str) {
+        let predicates = match self.by_subject.get_mut(statement.subject()) {
+            Some(predicates) => predicates,
+            None => self
+                .by_subject
+                .entry(statement.subject().to_owned())
+                .or_default(),
+        };
+        let records = match predicates.get_mut(statement.predicate()) {
+            Some(records) => records,
+            None => predicates
+                .entry(statement.predicate().to_owned())
+                .or_default(),
+        };
+        if !records.contains(id) {
+            records.insert(id.to_owned());
+        }
+    }
+
+    fn remove(&mut self, statement: &Statement, id: &str) {
+        let Some(predicates) = self.by_subject.get_mut(statement.subject()) else {
+            return;
+        };
+        if let Some(records) = predicates.get_mut(statement.predicate()) {
+            records.remove(id);
+            if records.is_empty() {
+                predicates.remove(statement.predicate());
+            }
+        }
+        if predicates.is_empty() {
+            self.by_subject.remove(statement.subject());
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Snapshot {
+    format: u32,
+    policy: ConflictPolicy,
+    single_valued: BTreeSet<String>,
+    versioned: String,
+    meta: BTreeMap<String, StoredMeta>,
+}
+
+pub struct MemoryStore {
+    index: VersionedIndex,
+    meta: BTreeMap<String, Meta>,
+    claims: ClaimIndex,
+    single_valued: BTreeSet<String>,
+    policy: ConflictPolicy,
+    limits: MemoryLimits,
+}
+
+impl Default for MemoryStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl MemoryStore {
+    pub fn new() -> Self {
+        Self {
+            index: VersionedIndex::new(),
+            meta: BTreeMap::new(),
+            claims: ClaimIndex::default(),
+            single_valued: BTreeSet::new(),
+            policy: ConflictPolicy::Report,
+            limits: MemoryLimits::default(),
+        }
+    }
+
+    pub fn with_history_limit(mut self, limit: usize) -> Self {
+        self.index = self.index.with_history_limit(limit);
+        self
+    }
+
+    pub fn with_policy(mut self, policy: ConflictPolicy) -> Self {
+        self.policy = policy;
+        self
+    }
+
+    pub fn with_limits(mut self, limits: MemoryLimits) -> Result<Self, MemoryError> {
+        if limits.max_records == 0 || limits.max_single_valued < self.single_valued.len() {
+            return Err(MemoryError::Invalid("memory limits"));
+        }
+        self.limits = limits;
+        Ok(self)
+    }
+
+    pub fn with_single_valued(
+        mut self,
+        predicates: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Result<Self, MemoryError> {
+        for predicate in predicates {
+            let predicate = predicate.into();
+            if !crate::text::Identifier::label(&predicate, 256) {
+                return Err(MemoryError::Invalid("single-valued predicate"));
+            }
+            self.single_valued.insert(predicate);
+        }
+        if self.single_valued.len() > self.limits.max_single_valued {
+            return Err(MemoryError::Limit("single-valued predicates"));
+        }
+        Ok(self)
+    }
+
+    pub fn policy(&self) -> ConflictPolicy {
+        self.policy
+    }
+
+    pub fn versioned(&self) -> &VersionedIndex {
+        &self.index
+    }
+
+    pub fn len(&self) -> usize {
+        self.meta.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.meta.is_empty()
+    }
+
+    pub fn is_pinned(&self, id: &str) -> Option<bool> {
+        self.meta.get(id).map(|meta| meta.pinned)
+    }
+
+    pub fn superseded_by(&self, id: &str) -> Option<&str> {
+        self.meta.get(id)?.superseded_by.as_deref()
+    }
+
+    pub fn conflicts_for(&self, claims: &[Statement], excluding: &str) -> Vec<MemoryConflict> {
+        let mut found = Vec::new();
+        for incoming in claims {
+            let Some(records) = self
+                .claims
+                .records(incoming.subject(), incoming.predicate())
+            else {
+                continue;
+            };
+            for record in records.iter().filter(|record| record.as_str() != excluding) {
+                let Some(meta) = self.meta.get(record) else {
+                    continue;
+                };
+                if meta.superseded_by.is_some() {
+                    continue;
+                }
+                for existing in meta.claims.iter().filter(|e| {
+                    e.subject() == incoming.subject() && e.predicate() == incoming.predicate()
+                }) {
+                    let kind = if existing.object() == incoming.object()
+                        && existing.negative() != incoming.negative()
+                    {
+                        Some(ConflictKind::Opposite)
+                    } else if self.single_valued.contains(incoming.predicate())
+                        && !existing.negative()
+                        && !incoming.negative()
+                        && existing.object() != incoming.object()
+                    {
+                        Some(ConflictKind::SingleValued)
+                    } else {
+                        None
+                    };
+                    if let Some(kind) = kind {
+                        found.push(MemoryConflict {
+                            kind,
+                            existing_record: record.clone(),
+                            existing: existing.clone(),
+                            incoming: incoming.clone(),
+                        });
+                    }
+                }
+            }
+        }
+        found
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn remember(
+        &mut self,
+        entry: KnowledgeEntry,
+        provenance: Vec<SourceVersion>,
+        claims: Vec<Statement>,
+        expected: ExpectedRevision,
+        change: ChangeMetadata,
+        now: u64,
+    ) -> Result<RememberOutcome, MemoryError> {
+        if provenance.len() > self.limits.max_provenance {
+            return Err(MemoryError::Limit("provenance items"));
+        }
+        if claims.len() > self.limits.max_claims {
+            return Err(MemoryError::Limit("claims"));
+        }
+        let mut sources = BTreeSet::new();
+        if !provenance.iter().all(|source| sources.insert(source.id())) {
+            return Err(MemoryError::Invalid("duplicate provenance source"));
+        }
+        let existing = self
+            .meta
+            .get(&entry.id)
+            .map(|meta| (meta.created_at, meta.pinned));
+        if existing.is_none() && self.meta.len() >= self.limits.max_records {
+            return Err(MemoryError::Limit("records"));
+        }
+        let conflicts = self.conflicts_for(&claims, &entry.id);
+        if self.policy == ConflictPolicy::Reject && !conflicts.is_empty() {
+            return Err(MemoryError::Rejected(conflicts));
+        }
+        let id = entry.id.clone();
+        let revision = self.index.upsert(entry, expected, change)?;
+        self.release(&id);
+        for claim in &claims {
+            self.claims.insert(claim, &id);
+        }
+        let meta = Meta {
+            provenance: provenance
+                .iter()
+                .map(|source| (source.id().to_owned(), source.version().to_owned()))
+                .collect(),
+            claims,
+            created_at: existing.map_or(now, |(created_at, _)| created_at),
+            updated_at: now,
+            pinned: existing.is_some_and(|(_, pinned)| pinned),
+            superseded_by: None,
+        };
+        self.meta.insert(id.clone(), meta);
+        let mut superseded = Vec::new();
+        if self.policy == ConflictPolicy::SupersedeOlder {
+            for record in conflicts
+                .iter()
+                .map(|c| c.existing_record.clone())
+                .collect::<BTreeSet<_>>()
+            {
+                if let Some(meta) = self.meta.get_mut(&record) {
+                    meta.superseded_by = Some(id.clone());
+                    superseded.push(record);
+                }
+            }
+        }
+        Ok(RememberOutcome {
+            revision,
+            conflicts,
+            superseded,
+        })
+    }
+
+    pub fn pin(&mut self, id: &str, pinned: bool) -> Result<(), MemoryError> {
+        let meta = self
+            .meta
+            .get_mut(id)
+            .ok_or(MemoryError::Invalid("unknown memory record"))?;
+        meta.pinned = pinned;
+        Ok(())
+    }
+
+    pub fn forget(
+        &mut self,
+        id: &str,
+        expected: ExpectedRevision,
+        change: ChangeMetadata,
+    ) -> Result<Revision, MemoryError> {
+        let revision = self.index.delete(id, expected, change)?;
+        self.release(id);
+        Ok(revision)
+    }
+
+    pub fn apply_retention(
+        &mut self,
+        policy: &RetentionPolicy,
+        now: u64,
+        dry_run: bool,
+    ) -> Result<RetentionReport, MemoryError> {
+        let mut removed: Vec<(String, RetentionReason)> = Vec::new();
+        let mut removing = BTreeSet::new();
+        if let Some(max_age) = policy.max_age_seconds {
+            for (id, meta) in &self.meta {
+                if !meta.pinned && now.saturating_sub(meta.updated_at) > max_age {
+                    removing.insert(id.clone());
+                    removed.push((id.clone(), RetentionReason::Age));
+                }
+            }
+        }
+        if let Some(max_records) = policy.max_records {
+            let remaining = self.meta.len() - removing.len();
+            if remaining > max_records {
+                let mut candidates: Vec<_> = self
+                    .meta
+                    .iter()
+                    .filter(|(id, meta)| !meta.pinned && !removing.contains(*id))
+                    .map(|(id, meta)| (meta.updated_at, id.clone()))
+                    .collect();
+                candidates.sort();
+                for (_, id) in candidates.into_iter().take(remaining - max_records) {
+                    removing.insert(id.clone());
+                    removed.push((id, RetentionReason::Capacity));
+                }
+            }
+        }
+        let kept_pinned = self.meta.values().filter(|meta| meta.pinned).count();
+        if !dry_run {
+            for (id, _) in &removed {
+                let current = self
+                    .index
+                    .revision(id)
+                    .ok_or(MemoryError::InvalidData("retention head"))?;
+                self.index.delete(
+                    id,
+                    ExpectedRevision::Exact(current),
+                    ChangeMetadata::default().with_reason("retention")?,
+                )?;
+                self.release(id);
+            }
+        }
+        Ok(RetentionReport {
+            removed,
+            kept_pinned,
+            dry_run,
+        })
+    }
+
+    pub fn freshness(&self, id: &str, catalog: &SourceCatalog) -> Option<Freshness> {
+        let meta = self.meta.get(id)?;
+        if meta.provenance.is_empty() {
+            return Some(Freshness::Unverifiable);
+        }
+        let mut changed = Vec::new();
+        let mut missing = Vec::new();
+        for (source, version) in &meta.provenance {
+            match catalog.versions.get(source) {
+                None => missing.push(source.clone()),
+                Some(current) if current != version => changed.push(source.clone()),
+                Some(_) => {}
+            }
+        }
+        Some(if !missing.is_empty() {
+            Freshness::MissingSource { missing, changed }
+        } else if !changed.is_empty() {
+            Freshness::Stale { changed }
+        } else {
+            Freshness::Current
+        })
+    }
+
+    pub fn freshness_report(&self, catalog: &SourceCatalog) -> Vec<(String, Freshness)> {
+        self.meta
+            .keys()
+            .filter_map(|id| self.freshness(id, catalog).map(|f| (id.clone(), f)))
+            .collect()
+    }
+
+    pub fn search_with_status(
+        &self,
+        query: &str,
+        limit: usize,
+        catalog: &SourceCatalog,
+    ) -> Vec<MemoryHit<'_>> {
+        self.index
+            .index()
+            .search(query, limit)
+            .into_iter()
+            .map(|hit| MemoryHit {
+                freshness: self
+                    .freshness(&hit.entry.id, catalog)
+                    .unwrap_or(Freshness::Unverifiable),
+                superseded_by: self.superseded_by(&hit.entry.id),
+                entry: hit.entry,
+                score: hit.score,
+            })
+            .collect()
+    }
+
+    pub fn to_json(&self) -> Result<String, MemoryError> {
+        Ok(serde_json::to_string(&Snapshot {
+            format: 1,
+            policy: self.policy,
+            single_valued: self.single_valued.clone(),
+            versioned: self.index.to_json()?,
+            meta: self
+                .meta
+                .iter()
+                .map(|(id, meta)| (id.clone(), meta.stored()))
+                .collect(),
+        })?)
+    }
+
+    pub fn from_json(input: &str) -> Result<Self, MemoryError> {
+        Self::from_json_with_limit(input, 64 * 1024 * 1024)
+    }
+
+    pub fn from_json_with_limit(input: &str, max_bytes: usize) -> Result<Self, MemoryError> {
+        if input.len() > max_bytes {
+            return Err(MemoryError::InputLimit);
+        }
+        let snapshot: Snapshot = serde_json::from_str(input)?;
+        if snapshot.format != 1 {
+            return Err(MemoryError::UnsupportedVersion(snapshot.format));
+        }
+        let index = VersionedIndex::from_json_with_limit(&snapshot.versioned, max_bytes)?;
+        let mut store = Self {
+            index,
+            meta: BTreeMap::new(),
+            claims: ClaimIndex::default(),
+            single_valued: BTreeSet::new(),
+            policy: snapshot.policy,
+            limits: MemoryLimits::default(),
+        }
+        .with_single_valued(snapshot.single_valued)
+        .map_err(|_| MemoryError::InvalidData("single-valued predicates"))?;
+        let live: BTreeSet<&str> = store
+            .index
+            .index()
+            .entries()
+            .map(|e| e.id.as_str())
+            .collect();
+        if live.len() != snapshot.meta.len()
+            || snapshot.meta.keys().any(|id| !live.contains(id.as_str()))
+        {
+            return Err(MemoryError::InvalidData("records and metadata disagree"));
+        }
+        if snapshot.meta.len() > store.limits.max_records {
+            return Err(MemoryError::Limit("records"));
+        }
+        for (id, meta) in snapshot.meta {
+            let mut sources = BTreeSet::new();
+            if meta.provenance.len() > store.limits.max_provenance
+                || meta.claims.len() > store.limits.max_claims
+                || meta.created_at > meta.updated_at
+                || meta
+                    .provenance
+                    .iter()
+                    .any(|(s, v)| SourceVersion::new(s, v).is_err() || !sources.insert(s.as_str()))
+                || meta.superseded_by.as_ref().is_some_and(|other| {
+                    *other == id || !crate::text::Identifier::label(other, 4096)
+                })
+            {
+                return Err(MemoryError::InvalidData("record metadata"));
+            }
+            let claims = meta
+                .claims
+                .iter()
+                .map(Claim::statement)
+                .collect::<Result<Vec<_>, _>>()?;
+            for claim in &claims {
+                store.claims.insert(claim, &id);
+            }
+            store.meta.insert(
+                id,
+                Meta {
+                    provenance: meta.provenance,
+                    claims,
+                    created_at: meta.created_at,
+                    updated_at: meta.updated_at,
+                    pinned: meta.pinned,
+                    superseded_by: meta.superseded_by,
+                },
+            );
+        }
+        Ok(store)
+    }
+
+    fn release(&mut self, id: &str) {
+        if let Some(meta) = self.meta.remove(id) {
+            for claim in &meta.claims {
+                self.claims.remove(claim, id);
+            }
+        }
+    }
+}

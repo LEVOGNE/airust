@@ -1,0 +1,52 @@
+import json
+import math
+import statistics
+import sys
+from pathlib import Path
+
+
+class M5Analysis:
+    def __init__(self, directory):
+        self.directory = Path(directory)
+
+    @staticmethod
+    def rank(values, p):
+        ordered = sorted(values)
+        return ordered[math.ceil(len(ordered) * p) - 1]
+
+    def runs(self, mode):
+        return [json.loads(path.read_text()) for path in sorted(self.directory.glob(f"round-*-{mode}.json"))]
+
+    def run(self):
+        data = {mode: self.runs(mode) for mode in ("versioned", "memory0", "memory4")}
+        p95 = {mode: self.rank([v for run in runs for v in run["op_latency_us"]], 0.95) for mode, runs in data.items()}
+        p50 = {mode: self.rank([v for run in runs for v in run["op_latency_us"]], 0.50) for mode, runs in data.items()}
+        growth = {mode: statistics.median(run["extra"]["rss_after_build_bytes"] - run["rss_baseline_bytes"] for run in runs) for mode, runs in data.items()}
+        freshness = [v for mode in ("memory0", "memory4") for run in data[mode] for v in run["extra"]["freshness_pass_ms"]]
+        retention = [v for mode in ("memory0", "memory4") for run in data[mode] for v in run["extra"]["retention_pass_ms"]]
+        result = {
+            "rounds": {mode: len(runs) for mode, runs in data.items()},
+            "op_p50_us": p50,
+            "op_p95_us": p95,
+            "remember0_over_upsert_p95": p95["memory0"] / p95["versioned"],
+            "remember4_over_upsert_p95": p95["memory4"] / p95["versioned"],
+            "rss_growth_median_bytes": growth,
+            "memory0_over_versioned_rss": growth["memory0"] / growth["versioned"],
+            "freshness_pass_p95_ms": self.rank(freshness, 0.95),
+            "retention_pass_p95_ms": self.rank(retention, 0.95),
+        }
+        result["gates"] = {
+            "M5.1_remember0_le_1_25": result["remember0_over_upsert_p95"] <= 1.25,
+            "M5.2_amended_remember4_p95_le_20us": result["op_p95_us"]["memory4"] <= 20.0,
+            "M5.3_memory_le_1_5": result["memory0_over_versioned_rss"] <= 1.5,
+            "M5.4_freshness_le_1000ms": result["freshness_pass_p95_ms"] <= 1000,
+            "M5.5_retention_le_1000ms": result["retention_pass_p95_ms"] <= 1000,
+        }
+        result["M5_passed"] = all(result["gates"].values())
+        result["info_original_M5_2_ratio_le_2_0"] = result["remember4_over_upsert_p95"] <= 2.0
+        (self.directory / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
+        print(json.dumps(result, indent=2))
+
+
+if __name__ == "__main__":
+    M5Analysis(sys.argv[1]).run()

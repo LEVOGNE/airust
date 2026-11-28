@@ -23,6 +23,7 @@ lexical = [
     "airust/cache",
 ]
 pdf = ["airust/pdf"]
+memory = ["airust/memory"]
 
 [[bin]]
 name = "lexical"
@@ -46,6 +47,14 @@ path = "fuzz_targets/knowledge.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "memory"
+path = "fuzz_targets/memory.rs"
+test = false
+doc = false
+bench = false
+required-features = ["memory"]
 
 [[bin]]
 name = "model_worker"

@@ -55,6 +55,7 @@ disk-index = ["sqlite-storage", "retrieval", "rusqlite/hooks"]
 training-pipeline = ["feedback", "learned-ranking", "quality-gates"]
 rank-explanations = ["learned-ranking", "feedback"]
 evidence-freshness = ["reasoning"]
+memory = ["versioning", "evidence-freshness"]
 quality-gates = ["quality", "dep:sha2"]
 reasoning = ["dep:sha2"]
 learned-ranking = ["reranking", "dep:sha2", "serde_json/float_roundtrip"]
@@ -416,3 +417,7 @@ required-features = ["local-reranking"]
 [[example]]
 name = "native_pool_throughput"
 required-features = ["local-reranking"]
+
+[[example]]
+name = "memory_benchmark"
+required-features = ["memory"]
