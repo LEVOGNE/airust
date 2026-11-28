@@ -13,23 +13,28 @@ Read this first, then [WORK-PROGRAM-NEXT.json](WORK-PROGRAM-NEXT.json), [ROADMAP
 - Receipts are in `local-lab/release-0.6.4-2026-11-28/final-closeout.json`, and the gates and limits in [validation-0.6.4/RELEASE.md](validation-0.6.4/RELEASE.md).
 - Never republish or move the tag.
 
-**Next (approved by the user): 0.6.5 DOS-style web terminal.**
+**0.6.5 DOS-style web terminal: PAUSED by the user on 2026-11-28 (moving to another server).**
 
-- The work is on branch `web-redesign` in the worktree `../airust-web`. It is uncommitted.
-- Changes so far:
-  - a single-column terminal with the `AIRust>` prompt and the commands HELP/?, CLS/CLEAR, VER, STATUS, KB, NEW and ASK
-  - DOS errors for unknown commands
-  - a CRT overlay, the VT323 font (OFL) and the new logo
-  - static assets served via `StaticAsset`
-  - CSP now enforced
-  - a README screenshot `assets/airust-terminal.png`
-- Remaining work:
-  - remove unused starter classes and translate the leftover German strings
-  - adapt the web tests
-  - update SECURITY.md and CHANGELOG for the enforced CSP
-  - run `quick` and `full`
-  - commit, merge to `master` and push, only with the user's approval
-  - remove the worktree
+- **Done:**
+  - Merged to `master` and pushed as `19a29ed`. The release commit is `84dc0dd`.
+  - Version 0.6.5 is set everywhere.
+  - CHANGELOG, SECURITY.md (CSP enforced) and the README are updated, including the screenshot and the measured size note.
+  - The `quick` run passed: 960 tests.
+  - The web worktree and branch were removed after the merge.
+- **Not done:** no tag, no crates.io publish and no GitHub release.
+  - `full` was started on `19a29ed` and aborted by the user before any result. It counts as not run.
+  - The stale lock and the isolated worktree were removed.
+- **Resume, only with the user's renewed go-ahead:**
+  - Run `full` on the release commit.
+  - Run the package and dry run, the audit, and the extracted consumers (core and memory on 1.89/1.92, native with the worker on 1.92).
+  - Push the tag `v0.6.5` and run the tag CI.
+  - Publish to crates.io.
+  - Compare the published bytes and run a registry consumer.
+  - Create the GitHub release with SHA256SUMS and the manifest.
+  - Check docs.rs.
+  - Write the closeout to `local-lab/release-0.6.5-2026-11-28/`.
+- **Size claim:** the README states 13.1 MB stripped and about 12 MB idle RSS on macOS arm64. The receipt is in `local-lab/release-0.6.5-2026-11-28/size-measurement.json`. Re-measure if the code changes, and do not claim Linux numbers without measuring them.
+- **Local only:** `local-lab/` (release receipts, models, ONNX Runtime, consumers, preview data), `.testctl/` state and the original `airust.db` are not in Git. Copy them manually when moving servers.
 
 **0.6.4 memory lifecycle (2026-11-28, committed as `68d4037`):**
 
