@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.6.5 — 2026-11-28: DOS-style web terminal
+
+Replace the web dashboard with a single-column, DOS-style terminal:
+- the `AIRust>` prompt with the commands `HELP`/`?`, `CLS`/`CLEAR`, `VER`, `STATUS`, `KB [filter]`, `NEW` and `ASK <text>`
+- DOS-style errors for unknown commands or unexpected parameters
+- direct questions in plain text
+- a CRT overlay and the bundled VT323 pixel font (SIL OFL 1.1, `src/web/static/VT323-OFL.txt`)
+- the new logo as favicon, app icon and boot logo
+
+The interface has no inline script, inline handlers or inline styles, so the web server now enforces its `Content-Security-Policy` instead of sending it as report-only. Interface files are served from a fixed embedded list, and every other dotted path returns 404. The JSON API is unchanged.
+
 ## 0.6.4 — 2026-11-28: memory lifecycle
 
 Add the optional `memory` feature ([guide](docs/MEMORY.md)): `MemoryStore` over `VersionedIndex` with per-record provenance, caller-declared claims, conflict policies `Report` (default), `Reject` and `SupersedeOlder` for explicit opposites and declared single-valued predicates, caller-invoked retention with report and dry run, source freshness per record and in search results, and bounded format-1 JSON. No new dependency; default features unchanged. Criteria were frozen before testing ([scope](docs/validation-0.6.4/SCOPE.md), [results](docs/validation-0.6.4/RESULTS.md)): M1–M4 and M6 passed; M5.2 failed in three runs under the original ratio (3.94, 2.81, 2.75) and passed in a fourth run under a user-approved absolute budget (7.67 µs ≤ 20 µs per record with four claims). A copy-reducing optimization cut that cost by about 30 %.

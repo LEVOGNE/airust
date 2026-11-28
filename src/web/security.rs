@@ -202,7 +202,7 @@ pub async fn protect(
     if let Some(value) = policy.and_then(|policy| policy.parse().ok()) {
         response
             .headers_mut()
-            .insert("content-security-policy-report-only", value);
+            .insert("content-security-policy", value);
     }
     response
         .headers_mut()

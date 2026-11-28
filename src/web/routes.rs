@@ -41,16 +41,48 @@ impl FieldLimit {
     }
 }
 
-pub async fn index(State(state): State<SharedState>) -> Html<String> {
-    let s = state.read().await;
-    let html = include_str!("static/index.html").replace("{{AIRUST_VERSION}}", crate::VERSION);
-    if s.show_landing {
-        Html(html.to_string())
-    } else {
-        Html(html.replace(
-            "</head>",
-            "<style>#landing{display:none!important}</style></head>",
-        ))
+pub async fn index() -> Html<String> {
+    Html(include_str!("static/index.html").replace("{{AIRUST_VERSION}}", crate::VERSION))
+}
+
+pub struct StaticAsset;
+
+impl StaticAsset {
+    const FILES: [(&'static str, &'static str, &'static [u8]); 6] = [
+        (
+            "/manifest.webmanifest",
+            "application/manifest+json",
+            include_bytes!("static/manifest.webmanifest"),
+        ),
+        ("/vt323.ttf", "font/ttf", include_bytes!("static/vt323.ttf")),
+        (
+            "/app.js",
+            "text/javascript; charset=utf-8",
+            include_bytes!("static/app.js"),
+        ),
+        (
+            "/styles.css",
+            "text/css; charset=utf-8",
+            include_bytes!("static/styles.css"),
+        ),
+        ("/logo.png", "image/png", include_bytes!("static/logo.png")),
+        (
+            "/favicon.png",
+            "image/png",
+            include_bytes!("static/favicon.png"),
+        ),
+    ];
+
+    pub async fn serve(uri: axum::http::Uri) -> axum::response::Response {
+        use axum::response::IntoResponse;
+        let path = uri.path();
+        if let Some((_, kind, bytes)) = Self::FILES.iter().find(|(name, _, _)| *name == path) {
+            return ([(axum::http::header::CONTENT_TYPE, *kind)], *bytes).into_response();
+        }
+        if path.starts_with("/api/") || path.contains('.') {
+            return StatusCode::NOT_FOUND.into_response();
+        }
+        index().await.into_response()
     }
 }
 
