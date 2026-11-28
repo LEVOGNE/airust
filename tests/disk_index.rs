@@ -135,6 +135,22 @@ fn unrelated_database_and_namespace_are_rejected_without_rewriting_data() {
     let path = folder.path().join("index.db");
     drop(DiskIndex::open(&path, "n", DiskOptions::default()).unwrap());
     assert!(DiskIndex::open(&path, "other", DiskOptions::default()).is_err());
+    let path = folder.path().join("lookalike.db");
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    connection
+        .execute("CREATE TABLE sqlitex(secret TEXT)", [])
+        .unwrap();
+    drop(connection);
+    assert!(DiskIndex::open(&path, "n", DiskOptions::default()).is_err());
+    let connection = rusqlite::Connection::open(&path).unwrap();
+    let application: i64 = connection
+        .query_row("PRAGMA application_id", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(application, 0);
+    let tables: i64 = connection
+        .query_row("SELECT count(*) FROM sqlite_master", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(tables, 1);
 }
 #[test]
 fn query_syntax_is_data_and_unicode_text_is_preserved() {

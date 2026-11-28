@@ -181,7 +181,7 @@ impl DiskIndex {
             let tx = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
             let app: i64 = tx.query_row("PRAGMA application_id", [], |r| r.get(0))?;
             let objects: i64 = tx.query_row(
-                "SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'",
+                "SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
                 [],
                 |r| r.get(0),
             )?;
@@ -207,7 +207,7 @@ impl DiskIndex {
                 if app != APP_ID || version != 1 {
                     return Err(DiskError::Invalid("unrelated database/schema"));
                 }
-                let unexpected:i64=tx.query_row("SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND (type NOT IN ('table') OR name NOT IN ('meta','records','search','search_data','search_idx','search_content','search_docsize','search_config'))",[],|r|r.get(0))?;
+                let unexpected:i64=tx.query_row("SELECT count(*) FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND (type NOT IN ('table') OR name NOT IN ('meta','records','search','search_data','search_idx','search_content','search_docsize','search_config'))",[],|r|r.get(0))?;
                 if unexpected != 0 {
                     return Err(DiskError::Invalid("unexpected schema objects"));
                 }

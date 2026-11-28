@@ -150,7 +150,7 @@ impl SqliteStore {
 }
 fn check_schema(connection: &Connection) -> Result<bool, StorageError> {
     let mut statement = connection.prepare(
-        "SELECT type,name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name",
+        "SELECT type,name FROM sqlite_master WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name",
     )?;
     let rows = statement
         .query_map([], |row| {

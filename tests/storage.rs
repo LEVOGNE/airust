@@ -407,6 +407,19 @@ mod sqlite_tests {
                 .unwrap(),
             "keep"
         );
+        let lookalike = dir.path().join("lookalike.db");
+        let foreign = Connection::open(&lookalike).unwrap();
+        foreign
+            .execute_batch("CREATE TABLE sqlitex(value TEXT);INSERT INTO sqlitex VALUES('keep');")
+            .unwrap();
+        assert!(SqliteStore::open(&lookalike, "test").is_err());
+        assert_eq!(
+            foreign
+                .query_row("SELECT count(*) FROM sqlite_master", [], |r| r
+                    .get::<_, i64>(0))
+                .unwrap(),
+            1
+        );
         let path = dir.path().join("store.db");
         let mut store = SqliteStore::open(&path, "test").unwrap();
         let rev = store.revision().unwrap();
