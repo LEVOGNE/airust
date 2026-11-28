@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4 — 2026-11-28: memory lifecycle
+
+Add the optional `memory` feature ([guide](docs/MEMORY.md)): `MemoryStore` over `VersionedIndex` with per-record provenance, caller-declared claims, conflict policies `Report` (default), `Reject` and `SupersedeOlder` for explicit opposites and declared single-valued predicates, caller-invoked retention with report and dry run, source freshness per record and in search results, and bounded format-1 JSON. No new dependency; default features unchanged. Criteria were frozen before testing ([scope](docs/validation-0.6.4/SCOPE.md), [results](docs/validation-0.6.4/RESULTS.md)): M1–M4 and M6 passed; M5.2 failed in three runs under the original ratio (3.94, 2.81, 2.75) and passed in a fourth run under a user-approved absolute budget (7.67 µs ≤ 20 µs per record with four claims). A copy-reducing optimization cut that cost by about 30 %.
+
 ## 0.6.3 — 2026-11-28: operational robustness of the process worker
 
 0.6.3 operational robustness (criteria in [docs/validation-0.6.3/CRITERIA.md](docs/validation-0.6.3/CRITERIA.md)): optional `ProcessPool` with an explicit worker limit, bounded wait queue and the new `RerankError::Busy`; `native_worker_soak` and `native_pool_throughput` examples with fault injection and `scripts/analyze_worker_soak.py`; a Linux CI job that verifies pinned model and runtime artifacts and runs a shortened soak. Results: the three-hour fault-injection soak passed every criterion in a third run on a host without foreign load (4529 cycles, 1359 faults, 0 leftovers, p95 drift 0.9995); two earlier runs under foreign load failed the drift criterion (1.32, 1.50) and remain recorded; the Linux job passed. See [results](docs/validation-0.6.3/RESULTS.md).

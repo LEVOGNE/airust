@@ -1,6 +1,6 @@
 # Start AIRust
 
-Choose the task you need below. AIRust 0.6.3 keeps the bounded local pilot/live profiles, reranking settings, offline preflight and resource controls, the opt-in native-model process owner of 0.6.2, and adds a bounded worker pool and security fixes. Registry examples select 0.6.3. See [release validation and open limits](docs/validation-0.6.3/RELEASE.md). Use Rust 1.89 for provider-neutral code, Rust 1.92 for local ONNX adapters, and Python 3.11 or newer for the repository checks.
+Choose the task you need below. AIRust 0.6.4 adds the optional `memory` lifecycle and keeps the bounded local pilot/live profiles, reranking settings, offline preflight and resource controls, the opt-in native-model process owner of 0.6.2, and adds a bounded worker pool and security fixes. Registry examples select 0.6.4. See [release validation and open limits](docs/validation-0.6.4/RELEASE.md). Use Rust 1.89 for provider-neutral code, Rust 1.92 for local ONNX adapters, and Python 3.11 or newer for the repository checks.
 
 ## Search records
 
@@ -37,7 +37,7 @@ An MCP client launches the compiled example executable with `serve` and the abso
 For the published executable:
 
 ```bash
-cargo install airust --version 0.6.3 --locked --no-default-features --features mcp --bin airust-mcp
+cargo install airust --version 0.6.4 --locked --no-default-features --features mcp --bin airust-mcp
 airust-mcp --knowledge /absolute/path/knowledge.json
 ```
 
