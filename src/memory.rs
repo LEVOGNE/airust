@@ -594,6 +594,17 @@ impl MemoryStore {
     }
 
     pub fn from_json_with_limit(input: &str, max_bytes: usize) -> Result<Self, MemoryError> {
+        Self::from_json_with_limits(input, max_bytes, MemoryLimits::default())
+    }
+
+    pub fn from_json_with_limits(
+        input: &str,
+        max_bytes: usize,
+        limits: MemoryLimits,
+    ) -> Result<Self, MemoryError> {
+        if limits.max_records == 0 {
+            return Err(MemoryError::Invalid("memory limits"));
+        }
         if input.len() > max_bytes {
             return Err(MemoryError::InputLimit);
         }
@@ -608,7 +619,7 @@ impl MemoryStore {
             claims: ClaimIndex::default(),
             single_valued: BTreeSet::new(),
             policy: snapshot.policy,
-            limits: MemoryLimits::default(),
+            limits,
         }
         .with_single_valued(snapshot.single_valued)
         .map_err(|_| MemoryError::InvalidData("single-valued predicates"))?;

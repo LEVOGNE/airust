@@ -445,6 +445,139 @@ fn m4_corrupted_or_oversized_snapshots_and_limits_are_rejected() {
     ));
 }
 
+#[test]
+fn snapshots_restore_under_the_limits_the_caller_declares() {
+    let limits = MemoryLimits {
+        max_records: 2,
+        max_provenance: 20,
+        max_claims: 40,
+        max_single_valued: 2000,
+    };
+    let mut store = MemoryStore::new().with_limits(limits).unwrap();
+    Fixture::remember(
+        &mut store,
+        "a",
+        (0..20)
+            .map(|i| Fixture::source(&format!("s{i}"), "v1"))
+            .collect(),
+        (0..40)
+            .map(|i| Fixture::claim("x", &format!("p{i}"), "y"))
+            .collect(),
+        1,
+    );
+    let json = store.to_json().unwrap();
+    assert!(
+        matches!(
+            MemoryStore::from_json(&json),
+            Err(MemoryError::InvalidData(_))
+        ),
+        "the default limits still reject a larger record"
+    );
+    let mut restored = MemoryStore::from_json_with_limits(&json, 1 << 20, limits).unwrap();
+    assert_eq!(restored.to_json().unwrap(), json);
+    Fixture::remember(&mut restored, "b", vec![], vec![], 2);
+    assert!(
+        matches!(
+            restored.remember(
+                KnowledgeEntry::new("c", "t"),
+                vec![],
+                vec![],
+                ExpectedRevision::Absent,
+                ChangeMetadata::default(),
+                3
+            ),
+            Err(MemoryError::Limit(_))
+        ),
+        "the restored store keeps the declared limits"
+    );
+    for tighter in [
+        MemoryLimits {
+            max_claims: 39,
+            ..limits
+        },
+        MemoryLimits {
+            max_provenance: 19,
+            ..limits
+        },
+    ] {
+        assert!(matches!(
+            MemoryStore::from_json_with_limits(&json, 1 << 20, tighter),
+            Err(MemoryError::InvalidData(_))
+        ));
+    }
+    let two = restored.to_json().unwrap();
+    assert!(matches!(
+        MemoryStore::from_json_with_limits(
+            &two,
+            1 << 20,
+            MemoryLimits {
+                max_records: 1,
+                ..limits
+            }
+        ),
+        Err(MemoryError::Limit(_))
+    ));
+    assert!(matches!(
+        MemoryStore::from_json_with_limits(
+            &json,
+            1 << 20,
+            MemoryLimits {
+                max_records: 0,
+                ..limits
+            }
+        ),
+        Err(MemoryError::Invalid(_))
+    ));
+    assert!(matches!(
+        MemoryStore::from_json_with_limits(&json, 10, limits),
+        Err(MemoryError::InputLimit)
+    ));
+}
+
+#[test]
+fn a_supersession_marker_outlives_its_forgotten_superseding_record() {
+    let mut store = MemoryStore::new()
+        .with_policy(ConflictPolicy::SupersedeOlder)
+        .with_single_valued(["capital"])
+        .unwrap();
+    Fixture::remember(
+        &mut store,
+        "x",
+        vec![],
+        vec![Fixture::claim("france", "capital", "paris")],
+        0,
+    );
+    Fixture::remember(
+        &mut store,
+        "y",
+        vec![],
+        vec![Fixture::claim("france", "capital", "lyon")],
+        1,
+    );
+    let head = store.versioned().revision("y").unwrap();
+    store
+        .forget(
+            "y",
+            ExpectedRevision::Exact(head),
+            ChangeMetadata::default(),
+        )
+        .unwrap();
+    assert_eq!(
+        store.superseded_by("x"),
+        Some("y"),
+        "documented limit: the marker is not cleared when its target is forgotten"
+    );
+    assert!(store.versioned().index().get("x").is_some());
+    assert!(
+        store
+            .conflicts_for(&[Fixture::claim("france", "capital", "berlin")], "z")
+            .is_empty(),
+        "documented limit: the still-marked record raises no conflict"
+    );
+    let restored = MemoryStore::from_json(&store.to_json().unwrap()).unwrap();
+    assert_eq!(restored.superseded_by("x"), Some("y"));
+}
+
 #[path = "support/fuzz_memory.rs"]
 mod fuzz_memory;
 

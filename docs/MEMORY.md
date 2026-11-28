@@ -60,6 +60,8 @@ Free text without claims is never compared. Records already superseded do not ra
 
 No policy decides which statement is true.
 
+A `superseded_by` marker is set once and is not re-evaluated. It stays when the superseding record is later forgotten, removed by retention or rewritten with different claims, and the marked record continues to raise no new conflicts. It is cleared only when the marked record itself is stored again. An application that removes superseding records must check `superseded_by` against the live records and store the affected records again when they should take part in conflict detection.
+
 ## Retention
 
 `apply_retention(&policy, now, dry_run)` removes records only when the caller calls it.
@@ -95,6 +97,8 @@ Import validates all of the following and rejects unknown fields:
 - that no record supersedes itself.
 
 `MemoryLimits` bounds records (default 1,000,000), provenance items per record, claims per record and single-valued predicates. These bound the representation, not exact RAM use. All operations are synchronous.
+
+The limits are not stored in the snapshot. `from_json` and `from_json_with_limit` validate against the default limits and return a store with the default limits. A store that was configured with `with_limits` is restored with `from_json_with_limits(input, max_bytes, limits)`: the snapshot is validated against the supplied limits and the restored store keeps them. A snapshot written under raised limits is rejected by the default-limit functions and stays readable through this one.
 
 ## Scope
 
