@@ -124,10 +124,14 @@ impl ProcessReranker {
         let model_directory = model_directory.canonicalize().map_err(provider)?;
         let runtime_library = runtime_library.canonicalize().map_err(provider)?;
         let snapshot_parent = snapshots.canonicalize().map_err(provider)?;
-        let snapshot = tempfile::Builder::new()
-            .prefix("airust-model-")
-            .tempdir_in(snapshot_parent)
-            .map_err(provider)?;
+        let mut builder = tempfile::Builder::new();
+        builder.prefix("airust-model-");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            builder.permissions(std::fs::Permissions::from_mode(0o700));
+        }
+        let snapshot = builder.tempdir_in(snapshot_parent).map_err(provider)?;
         let runtime_copy = match &options.runtime {
             Some((bytes, sha256)) => {
                 let suffix = runtime_library

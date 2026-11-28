@@ -43,9 +43,24 @@ open(os.path.join(init['model_directory'],'closed'),'w').write('yes')
 "#,
         version = crate::VERSION
     );
-    fs::write(&worker, script).unwrap();
-    fs::set_permissions(&worker, fs::Permissions::from_mode(0o700)).unwrap();
+    install(&worker, &script);
     (root, worker, runtime)
+}
+
+// A separate process writes the executable. A file this multi-threaded test
+// process had open for writing can still be held by a concurrently forked
+// child, and Linux then refuses to execute it (ETXTBSY).
+fn install(worker: &Path, script: &str) {
+    let source = worker.with_extension("source");
+    fs::write(&source, script).unwrap();
+    assert!(Command::new("/bin/cp")
+        .arg(&source)
+        .arg(worker)
+        .status()
+        .unwrap()
+        .success());
+    fs::remove_file(&source).unwrap();
+    fs::set_permissions(worker, fs::Permissions::from_mode(0o700)).unwrap();
 }
 
 fn gone(pid: u32) -> bool {
@@ -237,11 +252,10 @@ fn explicit_recreation_after_crashes_reuses_the_parent_without_retaining_workers
     let copies = root.path().join("copies");
     fs::create_dir(&copies).unwrap();
     for mode in ["crash", "good", "crash", "good"] {
-        fs::write(
+        install(
             &worker,
-            script.replace("mode=\"crash\"", &format!("mode={mode:?}")),
-        )
-        .unwrap();
+            &script.replace("mode=\"crash\"", &format!("mode={mode:?}")),
+        );
         let mut model = ProcessReranker::multilingual_minilm_v2_from_snapshot(
             ProcessOptions::new(&worker),
             root.path(),
@@ -405,4 +419,57 @@ fn pool_bounds_live_workers_rejects_overflow_and_replaces_failed_workers() {
         4
     )
     .is_err());
+}
+
+#[test]
+fn a_lease_stays_failed_after_a_later_locally_rejected_request() {
+    let (root, worker, runtime) = fixture("good");
+    let copies = root.path().join("copies");
+    fs::create_dir(&copies).unwrap();
+    let pool = ProcessPool::multilingual_minilm_v2_from_snapshot(
+        ProcessOptions::new(&worker),
+        root.path(),
+        &runtime,
+        2,
+        &copies,
+        1,
+        1,
+    )
+    .unwrap();
+    let mut lease = pool.acquire(Duration::from_secs(5)).unwrap();
+    let pid = lease.worker_id().unwrap();
+    assert!(Command::new("/bin/kill")
+        .args(["-9", &pid.to_string()])
+        .status()
+        .unwrap()
+        .success());
+    assert!(lease.score("q", &["a"]).is_err());
+    assert_eq!(lease.score(" ", &["a"]), Err(RerankError::EmptyQuery));
+    drop(lease);
+    let mut replacement = pool.acquire(Duration::from_secs(5)).unwrap();
+    assert_ne!(replacement.worker_id(), Some(pid));
+    assert_eq!(replacement.score("q", &["a"]).unwrap().len(), 1);
+}
+
+#[test]
+fn the_private_snapshot_directory_is_accessible_to_its_owner_only() {
+    let (root, worker, runtime) = fixture("good");
+    let copies = root.path().join("copies");
+    fs::create_dir(&copies).unwrap();
+    let reranker = ProcessReranker::multilingual_minilm_v2_from_snapshot(
+        ProcessOptions::new(&worker),
+        root.path(),
+        &runtime,
+        2,
+        &copies,
+    )
+    .unwrap();
+    let snapshots: Vec<_> = fs::read_dir(&copies)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(snapshots.len(), 1);
+    let mode = fs::metadata(&snapshots[0]).unwrap().permissions().mode();
+    assert_eq!(mode & 0o077, 0, "mode {mode:o}");
+    drop(reranker);
 }

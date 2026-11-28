@@ -210,7 +210,9 @@ impl Reranker for PooledReranker {
             .ok_or(RerankError::Output("pooled worker already released"))?;
         let result = worker.score(query, documents);
         if let Err(error) = &result {
-            self.failed = !matches!(
+            // Sticky: a later locally rejected request must not clear an earlier
+            // transport failure and return the stopped process to the pool.
+            self.failed |= !matches!(
                 error,
                 RerankError::Budget(_) | RerankError::Configuration(_) | RerankError::EmptyQuery
             );

@@ -113,9 +113,14 @@ pub(super) fn convert(
     }
     let started = Instant::now();
     started.checked_add(timeout).ok_or("timeout is too large")?;
-    let folder = tempfile::Builder::new()
-        .prefix("airust-pdf-worker-")
-        .tempdir()?;
+    let mut builder = tempfile::Builder::new();
+    builder.prefix("airust-pdf-worker-");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        builder.permissions(std::fs::Permissions::from_mode(0o700));
+    }
+    let folder = builder.tempdir()?;
     let result_path = folder.path().join("result.json");
     let mut command = Command::new(std::env::current_exe()?);
     for (name, value) in [
