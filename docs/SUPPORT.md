@@ -7,8 +7,9 @@ AIRust keeps a small default lexical library and explicit optional capabilities.
 | Platform | Automated scope |
 | --- | --- |
 | Linux on GitHub-hosted `ubuntu-latest` | Default/all-feature tests, strict Clippy/docs, isolated features, Rust 1.89 provider-neutral checks, Rust 1.92 all-target checks and packaging. |
-| macOS on GitHub-hosted `macos-latest` | Core, MCP, persistence, reference CLI/stdio, complete feature checks, strict Clippy/docs and packaging. |
-| Local macOS ARM64 reference host | Explicit model-backed reference evaluation with recorded hardware, runtime, assets, raw results and process RSS. |
+| macOS on GitHub-hosted `macos-15` (ARM64) | Core, MCP, persistence, reference CLI/stdio, complete feature checks, strict Clippy/docs and packaging. |
+| Local macOS ARM64 reference host (until 2026-11-28) | Explicit model-backed reference evaluation with recorded hardware, runtime, assets, raw results and process RSS. Published size and latency figures come from this host. |
+| Local Linux x86_64 host (since 2026-11-28) | The resource-aware test control: quick suite, fuzzing, Miri and the checks listed in the [0.6.5 validation record](validation-0.6.5/README.md). No model-backed run and no size or latency measurement has been made on this host. |
 | Other targets, including Windows | No current CI validation claim. Consumers validate their own target and native integrations. |
 
 Hosted runner labels identify the configured test environment, not a minimum operating-system deployment version. The actual compiler/host and job result belong to that run. A configured job is reported as passed only after its exact-commit run completes.

@@ -5,6 +5,10 @@
 )]
 #![forbid(unsafe_code)]
 
+#[cfg(all(doctest, feature = "documents"))]
+#[doc = include_str!("../docs/QUICKSTART.md")]
+struct QuickstartExamples;
+
 #[cfg(feature = "documents")]
 pub mod documents;
 
@@ -79,7 +83,7 @@ pub fn version_info() -> String {
 }
 
 pub fn library_description() -> String {
-    "AIRust: A Modular Knowledge Intelligence Engine — find knowledge, compare text, suggest connections".to_string()
+    "AIRust: a Rust-native knowledge and memory engine — find knowledge, compare text, suggest connections".to_string()
 }
 
 #[cfg(feature = "hnsw")]

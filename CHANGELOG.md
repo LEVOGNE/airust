@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased: on top of the unpublished 0.6.5 source
+
+Robustness fixes from a source review on 2026-11-28. Each has a regression test that failed before the fix.
+
+- **MCP pending limit.** A cancelled request whose reply is not yet written keeps counting against `max_pending_requests`. Before, a client that stopped reading could cancel every request and keep an unbounded number of unsent replies queued, up to the session request limit, without reaching the pending limit.
+- **`ProcessPool` leases.** A lease stays failed after a transport failure. Before, a later locally rejected request (empty query or budget) cleared the failure and the stopped worker went back into the pool for the next caller.
+- **Atomic file publication.** The destination directory is opened before the rename or link. A directory that cannot be opened for the durability sync now fails while the original file is intact; before, the error arrived after the file had been replaced. A sync error after the replacement is still reported: the new content is then visible and its durability is unknown.
+- **Private worker directories.** The model snapshot directory and the supervised PDF worker directory are created with mode `0700` on Unix instead of `0777` minus the umask. The `tempfile` requirement is now 3.9; the lock file is unchanged.
+- **SQLite schema guard.** `DiskIndex` and `SqliteStore` no longer skip schema objects whose names only start with `sqlite` (an unescaped `_` wildcard). Such foreign databases are rejected and left unchanged.
+- **Memory snapshots under declared limits.** The new `MemoryStore::from_json_with_limits(input, max_bytes, limits)` validates a snapshot against caller-declared `MemoryLimits` and keeps them on the restored store. Before, a store configured with raised limits wrote snapshots that no function could restore. `from_json` and `from_json_with_limit` keep the default limits; format 1 is unchanged.
+
+Documented limit, no behaviour change: a memory `superseded_by` marker stays when its superseding record is forgotten, removed by retention or rewritten, and the marked record then raises no new conflicts ([guide](docs/MEMORY.md)). A test pins the current behaviour until the semantics are decided.
+
+Test control after the move from the macOS arm64 host to a Linux x86_64 host:
+
+- `docs/testplan.json` no longer pins `aarch64-apple-darwin`; the controller detects the host and records it in every fingerprint. With the pin, every fuzz build on another host targeted the wrong platform.
+- `fuzz/Cargo.lock` still recorded `airust 0.6.4`, so every `--locked` fuzz build of 0.6.5 failed. The lock is updated and `scripts/check_support.py` now rejects a fuzz lock that does not match the package version.
+- The worker-process test fixture wrote its executable from the multi-threaded test process and ran it at once. On Linux this failed sporadically with `Text file busy` (5 of 30 and 6 of 100 repeated runs); a separate process now writes the file (0 of 200).
+- [TESTPLAN.md](docs/TESTPLAN.md) lists the host prerequisites, including the OpenSSL development files that the `web`, `bots` and `pilot` features need on Linux.
+
+Documentation and metadata. No API or behaviour changes apart from two description strings:
+
+- AIRust is described as a Rust-native knowledge and memory engine in the README opening, the crate description and keywords, `library_description()` and the CLI banner. The README, the roadmap and the architecture guide state which knowledge and memory functions are implemented and that automatic "intelligent memory" functions are not.
+- The new [quickstart](docs/QUICKSTART.md) covers install, record, search, source passage and an optional MCP connection. Its Rust examples run as doctests in the all-feature test run.
+- The README and cookbook feature tables list `versioning` and `memory`; the startup guide has a memory section and the architecture guide describes the memory lifecycle.
+- The roadmap records 0.6.5 as the web terminal and moves the conditional observability, resource and security targets by one patch number.
+- Independent validation reports can be submitted through a new issue form, described in [INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
+
 ## 0.6.5 — 2026-11-28: DOS-style web terminal
 
 Replace the web dashboard with a single-column, DOS-style terminal:

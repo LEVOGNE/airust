@@ -2,6 +2,10 @@
 
 This protocol makes the next product gates observable. It is prepared procedure, not an assertion that an independent developer, reviewer or customer has participated. Use [ROADMAP.md](../ROADMAP.md) for priorities and [WORK-PROGRAM-NEXT.json](WORK-PROGRAM-NEXT.json) for current states. Preserve every failed attempt and the original inputs. Work under a new ignored `local-lab/independent-validation/ATTEMPT_ID/` directory, outside Cargo target output.
 
+## How to submit an attempt
+
+Open an issue with the [independent validation report form](https://github.com/LEVOGNE/airust/issues/new?template=independent_validation.yml). It asks for the version, environment, relation to the project, elapsed time, unedited commands and output, problems, and for search questions their reviewed sources. Reports are public: leave out private documents and questions. A submitted report is evidence to review, not a passed gate; the maintainers record its provenance and result in the work program before any status changes.
+
 ## Attempt identity and independence
 
 Record date, repository/tag/registry checksum, OS/CPU/RAM, Rust/Cargo/Python versions, exact commands, locks, relevant feature/model/runtime identities and the participant's declared role. Record prior AIRust/reference-corpus exposure and author assistance. A different automated agent or an assistant-authored review is not an independent human participant. Caller-declared independence in a pilot JSON file is a claim requiring provenance review, not independent verification by the validator.
@@ -12,11 +16,11 @@ Keep raw command output, elapsed-time observations and observed errors, includin
 
 Use a clean supported environment with the declared Rust prerequisite. Start the 15-minute clock when the participant starts reading the installation/example instructions. Record whether Rust and network/registry access were already available; record toolchain installation separately if necessary. Stop only after a real query returns the expected original record. Record help, undocumented changes and source edits. Success requires no manual source correction and elapsed time at most 15 minutes. An author-driven smoke test is useful engineering evidence but does not pass this independent gate.
 
-Create a normal Cargo binary and select the release explicitly:
+Create a normal Cargo binary and select the newest published release explicitly (0.6.4 when this was written; check [crates.io](https://crates.io/crates/airust)). The [quickstart](QUICKSTART.md) is the documented path under test:
 
 ```toml
 [dependencies]
-airust = { version = "=0.6.0", default-features = false }
+airust = { version = "=0.6.4", default-features = false }
 ```
 
 The minimal program uses no server, MCP or model:

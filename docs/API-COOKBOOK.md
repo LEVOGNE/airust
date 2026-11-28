@@ -15,6 +15,8 @@ Start with the operation your application needs and enable its smallest feature 
 | Combine lexical and semantic ranks | `HybridSource`, `HybridSearchOptions` | `hybrid`; add `retrieval` for `HybridSource` |
 | Rescore a selected candidate prefix | `Reranker`, `RerankOptions` | `reranking` |
 | Publish consistent search, vector and source views | `DatasetManager` | `snapshots` |
+| Keep record revisions with expected-revision checks and bounded history | `VersionedIndex`, `ExpectedRevision` | `versioning` |
+| Keep memory records with provenance, declared claims, retention and source freshness | `MemoryStore`, `SourceCatalog`, `RetentionPolicy` | `memory` |
 
 The [support matrix](SUPPORT.md) covers every declared feature, including storage, graph, learning and compatibility adapters. Provider-neutral APIs require Rust 1.89; optional local ONNX adapters require Rust 1.92 and explicitly supplied files.
 

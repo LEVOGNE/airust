@@ -1,6 +1,6 @@
 # Start AIRust
 
-Choose the task you need below. AIRust 0.6.5 adds the DOS-style web terminal with an enforced Content Security Policy. It keeps the optional `memory` lifecycle of 0.6.4, the bounded local pilot/live profiles, reranking settings, offline preflight and resource controls, the opt-in native-model process owner of 0.6.2, and adds a bounded worker pool and security fixes. Registry examples select 0.6.5. See [release validation and open limits](docs/validation-0.6.4/RELEASE.md). Use Rust 1.89 for provider-neutral code, Rust 1.92 for local ONNX adapters, and Python 3.11 or newer for the repository checks.
+Choose the task you need below. AIRust 0.6.5 adds the DOS-style web terminal with an enforced Content Security Policy. It keeps the optional `memory` lifecycle of 0.6.4, the bounded local pilot/live profiles, reranking settings, offline preflight and resource controls, the opt-in native-model process owner of 0.6.2, and adds a bounded worker pool and security fixes. Registry examples select 0.6.5. See the [0.6.5 validation record](docs/validation-0.6.5/README.md) for its checks and publication state, and the [0.6.4 release validation](docs/validation-0.6.4/RELEASE.md) for the open limits. New to AIRust? Start with the [quickstart](docs/QUICKSTART.md). Use Rust 1.89 for provider-neutral code, Rust 1.92 for local ONNX adapters, and Python 3.11 or newer for the repository checks.
 
 ## Search records
 
@@ -18,6 +18,15 @@ cargo run --locked --features retrieval --example checked_evidence
 ```
 
 The first example retains document revision and original UTF-8 positions. The second checks citations against the exact delivered response. Follow the [task cookbook](docs/API-COOKBOOK.md) when combining those APIs.
+
+## Keep versioned memory records
+
+```bash
+cargo run --locked --features versioning --example versioning
+cargo test --locked --features memory --test memory
+```
+
+`versioning` adds conflict-checked record revisions and a bounded history. `memory` builds on it: each record carries its source versions and optional caller-declared claims, conflicts are reported at write time, retention runs only when called, and search hits show whether their sources are still current. The [memory guide](docs/MEMORY.md) contains a complete tested example.
 
 ## Import a Markdown collection and connect MCP
 

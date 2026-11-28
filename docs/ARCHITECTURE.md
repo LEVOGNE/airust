@@ -1,6 +1,6 @@
 # AIRust architecture
 
-The calling application owns its content, presentation, accounts, and storage. AIRust provides retrieval and comparison through a shared in-memory knowledge index.
+AIRust is a knowledge and memory engine. The calling application owns its content, presentation, accounts, and storage. AIRust provides retrieval and comparison through a shared in-memory knowledge index, and optional layers for versioned memory records, source-bound evidence and agent transport. It contains no language model and needs no server; the [roadmap](../ROADMAP.md#product-position) separates what is implemented from what is not.
 
 ```mermaid
 flowchart LR
@@ -141,6 +141,10 @@ HNSW topology shares immutable vector buffers with the semantic index. The wrapp
 ## Revision and history boundary
 
 The independent versioning wrapper owns the existing lexical engine and revision heads. Private mutation prevents bypassing expected-version checks. Default tracking retains no old text; optional bounded committed snapshots permit restoration. Change metadata uses shared immutable storage. Versioned JSON is caller-owned history data, separate from portable entries and the derived cache. Database commits, semantic refresh and provenance validity remain application-owned. See [VERSIONING.md](VERSIONING.md).
+
+## Memory lifecycle (0.6.4)
+
+The optional `memory` module composes existing parts instead of adding an engine. `MemoryStore` owns a `VersionedIndex`, so every write is a conflict-checked revision, and adds per record: provenance (`SourceVersion` items), caller-declared claims (`reasoning::Statement`), creation and update times from a caller-supplied clock, a pin flag and a supersession marker. A claim index by subject and predicate finds explicit opposites and declared single-valued conflicts at write time; the policy reports, rejects or supersedes. Retention is a versioned deletion that runs only when called and lists every removal. Freshness compares stored provenance with a caller-supplied source catalog and is also attached to search hits without changing their ranking. Format-1 JSON embeds the versioned snapshot and is validated against explicit limits on import. The module reads no clock, starts no background work, extracts nothing from text and decides no truth. See [MEMORY.md](MEMORY.md).
 
 ## Quality and application boundaries
 

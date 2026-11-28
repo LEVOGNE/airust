@@ -345,7 +345,7 @@ fn handle_cli(args: &[String]) -> CliResult {
 
 fn print_help() {
     println!(
-        "{} — Modular Knowledge Intelligence Engine",
+        "{} — Rust-Native Knowledge & Memory Engine",
         airust::version_info()
     );
     println!(

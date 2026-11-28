@@ -6,6 +6,20 @@ For a new session, start with [SESSION-HANDOFF.md](docs/SESSION-HANDOFF.md), the
 
 The current release is **0.6.4** (authorized 2026-11-28); [release verification](docs/validation-0.6.4/RELEASE.md) and the [release page](https://github.com/LEVOGNE/airust/releases/tag/v0.6.4) govern its publication status. It adds the optional [memory lifecycle](docs/MEMORY.md) on top of 0.6.3's process-worker robustness. Earlier releases remain immutable. No release closes the independent quality/onboarding gates.
 
+The **0.6.5** source is on `master` and is **not published**: there is no `v0.6.5` tag, registry version or GitHub release. Its release was paused on 2026-11-28 before the release gates ran, and the project moved from the macOS arm64 host to a Linux x86_64 host. The [0.6.5 validation record](docs/validation-0.6.5/README.md) lists what has been checked on the new host and what a release still needs. Publishing requires a new explicit authorization.
+
+## Product position
+
+AIRust is a Rust-native knowledge and memory engine for AI systems. Three terms are kept apart, and only the first two are claimed:
+
+| Term | Meaning | State in this source |
+| --- | --- | --- |
+| Knowledge engine | Manages and searches knowledge records. | Implemented: the default lexical core; optional documents, retrieval, embeddings, hybrid ranking, reranking and MCP. |
+| Memory engine | Keeps information durable and retrievable for applications. | Implemented as optional features: versioned records, the memory lifecycle, original-record storage, snapshots and bounded JSON formats. The application invokes persistence, retention and source synchronization. |
+| Intelligent memory | Automatic relevance scoring, consolidation, conflict detection from text and controlled forgetting. | **Not implemented.** Conflicts cover caller-declared claims only, retention runs only when called, and nothing is consolidated or extracted automatically. New work here needs a demonstrated need and frozen criteria first. |
+
+AIRust is not a generative model and not a complete AI platform. The core works without a language model, a server or a cloud service.
+
 AIRust 0.6.0 completes the engineering work for the bounded local pilot and explicit CLI/MCP search profiles. It includes the pilot originally planned for 0.5.4; no intermediate release was omitted from testing. The [release receipts](https://github.com/LEVOGNE/airust/releases/tag/v0.6.0), [validation](docs/validation-0.6.0/README.md) and [measurement record](docs/measurements/pilot-0.6.0/README.md) establish the actual source, checks and publication state. Original evidence is not rewritten when final documentation changes.
 
 Prioritize memory safety and performance together with stability, robustness and honesty. Plan roughly 70% of effort for quality, documentation, integration and actual usage, and 30% for justified new capabilities. This is a planning preference, not measured time accounting. Keep default features empty. Extend existing configuration, cancellation, deadlines, admission, storage and model interfaces before adding another layer. Do not add a database, tensor framework or search algorithm without an observed workload need and comparative evidence.
@@ -35,9 +49,10 @@ The third version component is a patch; 0.5 to 0.6 is a minor boundary. The 0.6.
 | 0.6.2 | Native model lifetime and focused resource diagnostics | Explicit verified-file worker, bounded messages/timeouts, safe teardown/recreation and measured repeated load/use/drop. Retain direct-allocator failures and latency regressions. Broader D1 diagnostics remain conditional. | Release authorized 2026-11-27; [release verification](docs/validation-0.6.2/RELEASE.md) governs publication status. Memory gates pass; the warm-recovery cost gate failed in 4 of 11 serial comparisons and is released as a documented limit. |
 | 0.6.3 | Operational robustness of the process worker | Frozen criteria before testing: multi-hour fault-injection soak, bounded worker pool, Linux native job. Failed runs stay recorded. | Released 2026-11-28; R1 passed in a third run on a quiet host after two failures under foreign load; R2/R3 passed. [Results](docs/validation-0.6.3/RESULTS.md). |
 | 0.6.4 | Memory lifecycle | Provenance, explicit conflicts, reported retention and source freshness over existing versioning/reasoning/freshness APIs; frozen criteria. | Released 2026-11-28; M5.2 passed only under an amended absolute budget after three failures (recorded). [Results](docs/validation-0.6.4/RESULTS.md). |
-| 0.6.5 | Observability | Opt-in timing/resource/quality observations with bounded storage/cardinality and measured overhead. Distinguish request cost from retrieval and reference labels from actual user outcomes. | Planned conditionally. |
-| 0.6.6 | Resource management | Extend existing admission, queue, byte/count limits, cancellation and absolute deadlines with adversarial/recovery controls. State cooperative limits accurately; hard CPU/RAM isolation needs a separately verified mechanism. | Planned conditionally. |
-| 0.6.7 | Security hardening | Review actual import/MCP/backend trust boundaries, malformed inputs, scopes, floods and recovery. Retain audit/provenance/feature gates; security checks also apply to every earlier release. | Planned conditionally. |
+| 0.6.5 | DOS-style web terminal and enforced Content Security Policy | Replace the dashboard interface without inline script, handlers or styles; serve interface files from a fixed embedded list; keep the JSON API. Plus the review fixes listed in the changelog. | Source complete on `master`, **not published**; release paused 2026-11-28. [Validation record](docs/validation-0.6.5/README.md). |
+| 0.6.6 | Observability | Opt-in timing/resource/quality observations with bounded storage/cardinality and measured overhead. Distinguish request cost from retrieval and reference labels from actual user outcomes. Moved twice: 0.6.4 took the memory lifecycle and 0.6.5 the web terminal. | Planned conditionally. |
+| 0.6.7 | Resource management | Extend existing admission, queue, byte/count limits, cancellation and absolute deadlines with adversarial/recovery controls. State cooperative limits accurately; hard CPU/RAM isolation needs a separately verified mechanism. | Planned conditionally. |
+| 0.6.8 | Security hardening | Review actual import/MCP/backend trust boundaries, malformed inputs, scopes, floods and recovery. Retain audit/provenance/feature gates; security checks also apply to every earlier release. | Planned conditionally. |
 | **0.7.0** | Knowledge pipeline | Import/update/index source revisions atomically with retained old readers and failure recovery; scope from real pilot failures and reuse existing storage/snapshot APIs. | Await pilot evidence. |
 | 0.7.1 | Incremental sync | Reprocess changed content only, with deterministic revision invalidation, deletion/rename/restart recovery and compatible data. | Conditional on pipeline contract. |
 | 0.7.2 | Retrieval quality | Publish the independent comparison under G3/G4 and all individual losses. Start collection now; do not delay it until this version or retune frozen v1. | Await independent inputs. |
@@ -47,8 +62,8 @@ The third version component is a patch; 0.5 to 0.6 is a minor boundary. The 0.6.
 
 ## Start the next work here
 
-1. **R061 — preserve the published 0.6.1 release.** Its source/tag/package/registry receipts are complete. Do not republish or move tags; the unavailable duplicate macOS tag job remains unavailable.
-2. **R062 — preserve the 0.6.2 release.** Verify its receipts in `local-lab/release-0.6.2-2026-11-27/` and the release page; do not republish or move tags. The process mode's failed warm-recovery latency gate remains an open cost item; a new measurement needs a frozen policy and a host checked for foreign load.
+1. **R064 — preserve the published releases.** 0.6.4 and earlier are immutable; never republish or move a tag. Their receipts are on the release pages; the local `local-lab/` receipts stayed on the earlier host.
+2. **R065 — decide the paused 0.6.5 release.** The source, review fixes and the checks recorded in the [0.6.5 validation record](docs/validation-0.6.5/README.md) are ready for a decision. Tag, registry publication and GitHub release need a new explicit authorization and the remaining gates listed there.
 3. **Q1 / DX1 — actual independently reviewed questions and onboarding.** At least fifty genuine source-reviewed cases and a separate developer's timed setup are still missing. Use [PILOT.md](docs/PILOT.md) and [the independent protocol](docs/INDEPENDENT-VALIDATION.md). Synthetic resource cases, conversation replays and automated consumers do not supply those inputs.
 4. **D1 — diagnostics from observed failures.** Inventory existing typed errors/stats/preflight and the retained startup/latency variation before adding structured output. Resource ownership work does not automatically complete observability, hard quotas or security milestones.
 5. **QA1 — independent reproduction and compatible alternatives.** Reproduce the public source/CSV/policies on another supported environment; compare a concrete workload with existing tools under a frozen policy. Keep all failures and source/compiler/model/lock differences.
@@ -57,7 +72,7 @@ External human-input tasks may remain awaiting inputs while independent engineer
 
 ## Component boundaries
 
-AIRust is the project and knowledge-engine library. `airust` is the small core crate. MCP transport, import/search/check CLI workflows and optional local-model adapters are conceptual components. The current `airust-mcp` executable and optional `airust-model-worker` helper are shipped in the main crate. Separate `airust-cli` and `airust-model` crates are not asserted to exist. Keep default builds independent of HTTP, PDF, databases and models; do not split working modules merely to match a product diagram.
+AIRust is the project and the knowledge and memory engine library. `airust` is the small core crate. MCP transport, import/search/check CLI workflows and optional local-model adapters are conceptual components. The current `airust-mcp` executable and optional `airust-model-worker` helper are shipped in the main crate. Separate `airust-cli` and `airust-model` crates are not asserted to exist. Keep default builds independent of HTTP, PDF, databases and models; do not split working modules merely to match a product diagram.
 
 ## Completed engineering foundation: 0.6.0
 

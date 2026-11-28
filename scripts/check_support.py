@@ -20,7 +20,7 @@ fuzz_lock = tomllib.loads((root / 'fuzz/Cargo.lock').read_text())
 locked = [entry['version'] for entry in fuzz_lock['package'] if entry['name'] == package['name']]
 if locked != [package['version']]:
     raise SystemExit(f"fuzz/Cargo.lock records {package['name']} {locked}, not {package['version']}; every --locked fuzz build would fail.")
-entry_points = ['README.md', 'STARTUP.md', 'docs/API-COOKBOOK.md', 'docs/REFERENCE-APPLICATION.md', 'docs/SUPPORT.md', 'docs/PDF-MAINTENANCE.md']
+entry_points = ['README.md', 'STARTUP.md', 'docs/QUICKSTART.md', 'docs/API-COOKBOOK.md', 'docs/REFERENCE-APPLICATION.md', 'docs/SUPPORT.md', 'docs/PDF-MAINTENANCE.md']
 for name in entry_points:
     path = root / name
     for target in re.findall(r'\[[^\]]+\]\(([^)]+)\)', path.read_text()):

@@ -1,0 +1,88 @@
+name: Independent validation report
+description: Report your own onboarding attempt, reference-application run, reviewed search questions or cost reproduction
+labels: ["validation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to report an attempt described in [docs/INDEPENDENT-VALIDATION.md](https://github.com/LEVOGNE/airust/blob/master/docs/INDEPENDENT-VALIDATION.md).
+        Failed and incomplete attempts are as useful as successful ones. Please do not correct the output or leave out errors.
+        Do not paste private documents, questions or credentials. Everything in this issue is public.
+  - type: dropdown
+    id: gate
+    attributes:
+      label: What did you try
+      options:
+        - "G1: first use of the library (install, add a record, search)"
+        - "G2: complete reference application (import, query, MCP client)"
+        - "G3: search questions with reviewed sources"
+        - "G4: reproduction of published measurements"
+        - "G5: upgrade or compatibility check"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AIRust version or commit
+      placeholder: "0.6.4 from crates.io, or a commit hash"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system, CPU, RAM, Rust and Cargo versions
+      placeholder: "Ubuntu 24.04, x86_64, 16 GB, rustc 1.89.0, cargo 1.89.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: relation
+    attributes:
+      label: Your relation to the project
+      description: Independent gates count only reports from people who did not write or review this code.
+      options:
+        - "No earlier contact with the project or its maintainers"
+        - "I have used AIRust before"
+        - "I contributed code, documentation or reviews"
+        - "The attempt was run by an automated agent or AI assistant"
+    validations:
+      required: true
+  - type: textarea
+    id: assistance
+    attributes:
+      label: Help you used
+      description: Earlier knowledge of AIRust or its reference documents, help from a maintainer, AI assistance.
+    validations:
+      required: true
+  - type: input
+    id: elapsed
+    attributes:
+      label: Elapsed time
+      description: For G1, start when you begin reading the instructions and stop when a real query returns the expected record. Name anything you installed first.
+      placeholder: "11 minutes; Rust was already installed"
+  - type: textarea
+    id: commands
+    attributes:
+      label: Exact commands and unedited output
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: problems
+    attributes:
+      label: What failed, confused you or needed a change the documentation did not mention
+    validations:
+      required: true
+  - type: textarea
+    id: questions
+    attributes:
+      label: Search questions and their sources (G3)
+      description: One question per line with the source file, its revision or hash and the lines or bytes that answer it. Include questions the collection cannot answer and mark them as unsupported. Say who checked the sources.
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Confirmation
+      options:
+        - label: The commands and output above are unedited, including errors.
+          required: true
+        - label: This report may be quoted as public validation evidence.
+          required: true

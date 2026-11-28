@@ -2,25 +2,25 @@
 
 # AIRust
 
-A Rust library for finding records and returning inspectable source evidence. Start with lexical search. Add document revisions, bounded excerpts, embeddings or an agent transport when your application needs them.
+**The Memory Layer for Intelligent Systems.**
+
+AIRust is a modular Rust-native knowledge and memory engine for AI agents and local LLM applications. Its small core indexes application records in memory and finds them with lexical search (BM25 or TF-IDF), without a language model, a server or a cloud service. Optional Cargo features add versioned memory records with provenance, persistent record storage, application-supplied embeddings with hybrid ranking, source evidence bound to exact document revisions, and a read-only MCP server for agents.
+
+AIRust stores, finds and returns evidence. It does not generate answers and it is not a complete AI platform: the application or its model writes the answer.
+
+| Term | What it means here | State |
+| --- | --- | --- |
+| **Knowledge engine** | Manage and search knowledge records. | Implemented: the default lexical core, plus optional documents, retrieval, embeddings, hybrid ranking, reranking and MCP. |
+| **Memory engine** | Keep information durable and retrievable for an application. | Implemented as optional features: versioned records, the [memory lifecycle](docs/MEMORY.md), record storage, snapshots and bounded JSON formats. The application decides when to persist, retain and refresh. |
+| **Intelligent memory** | Automatic relevance scoring, consolidation, conflict detection from text and controlled forgetting. | Not implemented. Conflicts cover caller-declared claims only, and retention runs only when the application calls it. |
 
 **Small by design.** With the optional `web` feature, AIRust is a single server binary of about 13 MB with a built-in DOS-style terminal, using about 12 MB of memory when idle (macOS arm64, stripped release build, measured for 0.6.5). No Python, Node, Docker or external AI service is required.
 
 <p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.5/assets/airust-terminal.png" alt="AIRust web terminal showing HELP and an answered question" width="720"></p>
 
-**AIRust 0.6.5** replaces the web dashboard with a DOS-style terminal and enforces the web Content Security Policy. See the [changelog](CHANGELOG.md).
+## Start in 15 minutes
 
-AIRust 0.6.4 added an optional [memory lifecycle](docs/MEMORY.md): per-record provenance, caller-declared claims with explicit conflict policies, reported retention and source freshness in search results. Read [scope and criteria](docs/validation-0.6.4/SCOPE.md) and [release validation](docs/validation-0.6.4/RELEASE.md).
-
-AIRust 0.6.3 added operational robustness for the process worker: an optional bounded `ProcessPool`, fault-injection soak validation (passed on a host without foreign load; two earlier loaded runs failed the latency-drift criterion and remain recorded), a Linux native CI job, and security fixes (admin mode requires a token, reduced worker environment, optional runtime identity, web size limits). Read [scope](docs/CHANGES-0.6.3.md) and [release validation](docs/validation-0.6.3/RELEASE.md).
-
-AIRust 0.6.2 added an opt-in [native-model process owner](docs/LOCAL-MODEL-PROCESSES.md) for predictable repeated MiniLM unload/reload, plus review fixes and resource-aware test control. Read [scope](docs/CHANGES-0.6.2.md), [migration](docs/MIGRATION-0.6.2.md) and [release validation and open limits](docs/validation-0.6.2/RELEASE.md). AIRust 0.6.1 added bounded reranking batch/candidate settings, offline `profile-check`, shared training snapshots, bounded file/diagnostic costs and optional verified native file loading ([scope](docs/CHANGES-0.6.1.md), [migration](docs/MIGRATION-0.6.1.md), [configuration ownership](docs/CONFIGURATION.md)).
-
-The bounded local pilot and explicit live search profiles introduced in 0.6.0 remain compatible. [Actual local answer attempts and retained measurements](docs/measurements/profile-practical-0.6.0/README.md) precede these changes; the [final-source confirmation](docs/measurements/configuration-0.6.1-final/README.md) records costs and regressions. Native models still exceed 1 GiB here, and independently reviewed retrieval quality remains unestablished. Engineering validation is separate from those product-readiness gates.
-
-The published **0.5.3 baseline** provides the reference workflow, frozen evaluation and measured maintenance improvements used for comparison. Its [release verification](docs/validation-0.5.3/README.md) remains reproducible. The published [0.5.2 baseline](docs/validation-0.5.2/closeout.json) remains reproducible.
-
-The 0.6.2 process owner requires a matching trusted worker and a verified private file snapshot. It keeps unloaded-parent memory stable across repeated load/drop, but its warm-recovery latency tail is **not** established within 10 % of direct loading: that gate failed in 4 of 11 serial comparisons. See the [before/after evidence and latency regressions](docs/measurements/native-lifecycle-0.6.2/README.md).
+The [quickstart](docs/QUICKSTART.md) goes from an empty directory to a searched record, a returned source passage and an optional MCP connection. Its Rust examples are compiled and run by the test suite. The shortest start follows.
 
 ## Search application records
 
@@ -103,6 +103,8 @@ Default Cargo features are empty. Enable only the capabilities used by the appli
 | Local ONNX model adapters | `local-embeddings`, `local-reranking` | [Local embeddings](docs/LOCAL-EMBEDDINGS.md), [local reranking](docs/LOCAL-RERANKING.md) |
 | Original-record persistence or SQLite full-text search | `storage`, `sqlite-storage`, `disk-index` | [Storage](docs/STORAGE.md), [disk index](docs/DISK-INDEX.md) |
 | Consistent concurrent search/vector/source readers | `snapshots` | [Snapshots](docs/SNAPSHOTS.md) |
+| Versioned records with expected-revision checks and bounded history | `versioning` | [Versioning](docs/VERSIONING.md) |
+| Memory records with provenance, declared claims, conflict policies, reported retention and source freshness | `memory` | [Memory lifecycle](docs/MEMORY.md) |
 | Relationships, provenance, feedback or explicit rules | Select the corresponding module | [Complete feature and support matrix](docs/SUPPORT.md) |
 
 The provider-neutral library supports Rust 1.89. Local ONNX adapters require Rust 1.92 and explicitly supplied assets. Builds do not download model weights or ONNX Runtime binaries. Historical `Agent`, `KnowledgeBase` and dashboard interfaces remain compatibility paths; start new record-search integrations with `Engine` and `Retriever`.
@@ -112,6 +114,22 @@ The provider-neutral library supports Rust 1.89. Local ONNX adapters require Rus
 The [reference application](docs/REFERENCE-APPLICATION.md) declares its use case and acceptance thresholds. Its dataset contains 150 explicitly authored questions over frozen documentation, with development and evaluation source families separated. The [reference report](docs/measurements/reference-v1/README.md) retains configuration costs and individual regressions. These reference results do not establish customer adoption or general retrieval superiority.
 
 The [historical 0.4.4 comparison](docs/HONEST-COMPARISON-0.4.4.md) found no general hybrid-quality or token-saving advantage over SQLite plus the same embeddings. It remains historical evidence. Larger synthetic capacity and prior performance campaigns retain their original scope in the [benchmark guide](docs/BENCHMARKS.md) and [change history](CHANGELOG.md).
+
+## Recent releases
+
+**AIRust 0.6.5** replaces the web dashboard with a DOS-style terminal and enforces the web Content Security Policy. See the [changelog](CHANGELOG.md).
+
+AIRust 0.6.4 added an optional [memory lifecycle](docs/MEMORY.md): per-record provenance, caller-declared claims with explicit conflict policies, reported retention and source freshness in search results. Read [scope and criteria](docs/validation-0.6.4/SCOPE.md) and [release validation](docs/validation-0.6.4/RELEASE.md).
+
+AIRust 0.6.3 added operational robustness for the process worker: an optional bounded `ProcessPool`, fault-injection soak validation (passed on a host without foreign load; two earlier loaded runs failed the latency-drift criterion and remain recorded), a Linux native CI job, and security fixes (admin mode requires a token, reduced worker environment, optional runtime identity, web size limits). Read [scope](docs/CHANGES-0.6.3.md) and [release validation](docs/validation-0.6.3/RELEASE.md).
+
+AIRust 0.6.2 added an opt-in [native-model process owner](docs/LOCAL-MODEL-PROCESSES.md) for predictable repeated MiniLM unload/reload, plus review fixes and resource-aware test control. Read [scope](docs/CHANGES-0.6.2.md), [migration](docs/MIGRATION-0.6.2.md) and [release validation and open limits](docs/validation-0.6.2/RELEASE.md). AIRust 0.6.1 added bounded reranking batch/candidate settings, offline `profile-check`, shared training snapshots, bounded file/diagnostic costs and optional verified native file loading ([scope](docs/CHANGES-0.6.1.md), [migration](docs/MIGRATION-0.6.1.md), [configuration ownership](docs/CONFIGURATION.md)).
+
+The bounded local pilot and explicit live search profiles introduced in 0.6.0 remain compatible. [Actual local answer attempts and retained measurements](docs/measurements/profile-practical-0.6.0/README.md) precede these changes; the [final-source confirmation](docs/measurements/configuration-0.6.1-final/README.md) records costs and regressions. Native models still exceed 1 GiB here, and independently reviewed retrieval quality remains unestablished. Engineering validation is separate from those product-readiness gates.
+
+The published **0.5.3 baseline** provides the reference workflow, frozen evaluation and measured maintenance improvements used for comparison. Its [release verification](docs/validation-0.5.3/README.md) remains reproducible. The published [0.5.2 baseline](docs/validation-0.5.2/closeout.json) remains reproducible.
+
+The 0.6.2 process owner requires a matching trusted worker and a verified private file snapshot. It keeps unloaded-parent memory stable across repeated load/drop, but its warm-recovery latency tail is **not** established within 10 % of direct loading: that gate failed in 4 of 11 serial comparisons. See the [before/after evidence and latency regressions](docs/measurements/native-lifecycle-0.6.2/README.md).
 
 ## Build and validate
 
