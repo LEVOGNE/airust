@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "milestone": "after-0.6.0-to-1.0",
+  "milestone": "after-0.6.4-to-1.0",
   "direction": "Evidence-led evolution; conditional version targets, no blanket future publication authorization.",
   "priorities": [
     "memory safety",
@@ -28,6 +28,241 @@
         "local-lab/release-0.6.1-2026-11-25/final-closeout.json",
         "v0.6.1 release-manifest.json/public verification receipts",
         "local-lab/release-0.6.1-2026-11-25/source-ci-coverage.json"
+      ],
+      "category": 9
+    },
+    {
+      "id": "R065",
+      "priority": "P0",
+      "category": 9,
+      "name": "Decide the paused 0.6.5 release",
+      "status": "source_complete_unpublished_awaiting_user_authorization",
+      "authorization": "None. The user paused the release on 2026-11-28; tag, registry publication and GitHub release need a new explicit instruction.",
+      "acceptance": "Remaining gates in docs/validation-0.6.5/README.md pass on the release commit; source, tag, package and registry identities agree. Never republish or move an existing tag.",
+      "evidence": [
+        "docs/validation-0.6.5/README.md",
+        "docs/SESSION-HANDOFF.md"
+      ],
+      "rehearsal": "On 5a529f7: cargo package and publish --dry-run passed (crate SHA-256 7cd8489d..., 4221 files); extracted-package consumers passed on Rust 1.89.0 and 1.92.0; RustSec audit found no vulnerability in the three locks. These identities belong to 5a529f7 and must be repeated on the release commit."
+    },
+    {
+      "id": "HOST1",
+      "priority": "P1",
+      "category": 9,
+      "name": "Re-establish the test control on the Linux x86_64 host",
+      "status": "complete",
+      "observed": "The plan pinned aarch64-apple-darwin and fuzz/Cargo.lock recorded airust 0.6.4, so no fuzz target built with --locked; all-feature builds failed without OpenSSL development files; the worker test fixture failed sporadically with ETXTBSY (5/30, 6/100; 0/200 after the fix).",
+      "acceptance": "Host detected from rustc; stale fuzz lock rejected by scripts/check_support.py; quick suite and short fuzz runs pass on the host; prerequisites documented.",
+      "evidence": [
+        "docs/TESTPLAN.md#host-prerequisites",
+        "tests/testctl_test.py::TestRepositoryPlan",
+        "commit 9ed2e44",
+        "commit 121669f"
+      ]
+    },
+    {
+      "id": "REV1",
+      "priority": "P1",
+      "category": 7,
+      "name": "MCP: unsent replies of cancelled requests count as pending",
+      "status": "complete",
+      "also_categories": [
+        2
+      ],
+      "acceptance": "A client that never reads and cancels each request fails closed at max_pending_requests.",
+      "evidence": [
+        "tests/mcp.rs::cancelled_requests_with_unsent_replies_still_count_as_pending",
+        "commit f52cfce"
+      ]
+    },
+    {
+      "id": "REV2",
+      "priority": "P1",
+      "category": 3,
+      "name": "Process pool: failed leases stay failed; private worker directories use 0700",
+      "status": "complete",
+      "also_categories": [
+        1
+      ],
+      "acceptance": "A stopped worker never returns to the pool after a later locally rejected request; snapshot and PDF worker directories are owner-only on Unix.",
+      "evidence": [
+        "src/reranking/process/tests.rs::a_lease_stays_failed_after_a_later_locally_rejected_request",
+        "src/reranking/process/tests.rs::the_private_snapshot_directory_is_accessible_to_its_owner_only",
+        "commit 121669f"
+      ],
+      "not_covered": "The PDF worker directory mode has no dedicated test; it uses the same builder call."
+    },
+    {
+      "id": "REV3",
+      "priority": "P1",
+      "category": 4,
+      "name": "Atomic publication fails before replacing when the directory cannot be opened",
+      "status": "complete",
+      "acceptance": "With an unreadable parent directory the write fails, the original content stays and no temporary file remains.",
+      "evidence": [
+        "src/persistence.rs::an_unreadable_parent_directory_fails_before_the_original_is_replaced",
+        "commit 66b04b6"
+      ],
+      "remaining_limit": "A directory-sync error after the rename is still reported with the new content visible; its durability is unknown."
+    },
+    {
+      "id": "REV4",
+      "priority": "P1",
+      "category": 4,
+      "name": "SQLite schema guard rejects look-alike object names",
+      "status": "complete",
+      "evidence": [
+        "tests/disk_index.rs::unrelated_database_and_namespace_are_rejected_without_rewriting_data",
+        "tests/storage.rs (lookalike.db)",
+        "commit 795e7ec"
+      ]
+    },
+    {
+      "id": "MEM1",
+      "priority": "P1",
+      "category": 5,
+      "name": "Memory snapshots restore under caller-declared limits",
+      "status": "complete",
+      "also_categories": [
+        4
+      ],
+      "acceptance": "A snapshot written under raised MemoryLimits restores byte-identically through from_json_with_limits and keeps those limits; tighter limits reject it.",
+      "evidence": [
+        "tests/memory.rs::snapshots_restore_under_the_limits_the_caller_declares",
+        "docs/MEMORY.md",
+        "commit efb6c57"
+      ]
+    },
+    {
+      "id": "MEM2",
+      "priority": "P2",
+      "category": 5,
+      "name": "Lifetime of memory supersession markers",
+      "status": "documented_limit_awaiting_user_decision",
+      "observed": "After forgetting (or retention-removing, or rewriting) the superseding record, the older record stays marked superseded_by a record that no longer conflicts or exists, and raises no new conflicts although it is live and searchable.",
+      "proposal": "Keep a reverse index from superseding to superseded records; clear markers when the superseding record is removed or no longer conflicts; report cleared markers through an additive accessor. Needs a decision because RememberOutcome and RetentionReport have public fields and cannot report the change without an API addition.",
+      "evidence": [
+        "tests/memory.rs::a_supersession_marker_outlives_its_forgotten_superseding_record",
+        "docs/MEMORY.md"
+      ]
+    },
+    {
+      "id": "DOC1",
+      "priority": "P2",
+      "category": 10,
+      "name": "Product position and tested quickstart",
+      "status": "complete",
+      "acceptance": "README, crate metadata, library description, architecture and roadmap use one description and separate implemented knowledge/memory functions from unimplemented intelligent-memory functions; quickstart examples run in the all-feature doctests.",
+      "evidence": [
+        "README.md",
+        "docs/QUICKSTART.md",
+        "ROADMAP.md#product-position",
+        "commit 5a529f7"
+      ],
+      "not_established": "No independent developer has timed the quickstart (DX1)."
+    },
+    {
+      "id": "VAL1",
+      "priority": "P2",
+      "category": 10,
+      "name": "Submission path for independent validation reports",
+      "status": "prepared_awaiting_participants",
+      "depends_on": [
+        "DX1",
+        "Q1"
+      ],
+      "acceptance": "A real external report arrives through the issue form and its provenance is reviewed before any gate status changes.",
+      "evidence": [
+        ".github/ISSUE_TEMPLATE/independent_validation.yml",
+        "docs/INDEPENDENT-VALIDATION.md"
+      ],
+      "external_setup": "The form names the label 'validation'; it must be created in the GitHub repository for the label to apply."
+    },
+    {
+      "id": "TLS1",
+      "priority": "P2",
+      "category": 7,
+      "name": "System OpenSSL requirement of web, bots and pilot on Linux",
+      "status": "documented_awaiting_user_decision",
+      "observed": "reqwest uses the platform TLS stack; on Linux every all-feature build fails in openssl-sys without the OpenSSL development package.",
+      "options": [
+        "Keep and document the prerequisite (done in docs/TESTPLAN.md)",
+        "Switch reqwest to rustls: a dependency and lock change that needs MSRV, size and audit checks"
+      ]
+    },
+    {
+      "id": "DEEP1",
+      "priority": "P1",
+      "category": 9,
+      "name": "Deep checks on the new host for the 0.6.5 candidate",
+      "status": "complete_next_due_2026-12-05",
+      "acceptance": "full profile on the candidate commit; Miri groups, deep fuzz, repeated concurrency and stress recorded with executed, reused, skipped and incomplete separated.",
+      "evidence": [
+        "docs/validation-0.6.5/README.md"
+      ],
+      "observed": "On candidate 5a529f7: full profile passed (266 default, 969 all-feature, test.sh 1532 overlapping passes, Rust 1.89/1.92, backend); Miri 13 groups / 133 tests passed; concurrency 25 release repetitions with 2450 passes; stress passed; worker-protocol fuzz 900 s without a crash. Deep ASAN fuzzing found no crash: knowledge 19,614 executions in 1,201 s, lexical 16,175 in 1,201 s, memory 468,080 in 1,201 s, PDF 21,462 in 1,502 s.",
+      "limits": "Finite searches, not proofs. Linux x86_64 only; hosted CI has not run because nothing was pushed. Fuzz corpora start from the versioned seeds on this host."
+    },
+    {
+      "id": "ASSET1",
+      "priority": "P2",
+      "category": 9,
+      "name": "Local evidence and model assets left on the earlier host",
+      "status": "blocked_on_user",
+      "observed": "local-lab/ (release receipts 0.6.0 to 0.6.5, MiniLM and ONNX Runtime assets, consumers, private pilot data) and .testctl/ were not moved. Native-model runs, the worker soak and the latency item cannot run on this host until the pinned assets are supplied or downloaded with approval."
+    },
+    {
+      "id": "LAT1",
+      "priority": "P3",
+      "category": 8,
+      "name": "Process-mode warm-recovery latency gate",
+      "status": "open_cost_failure_blocked_on_assets_and_quiet_host",
+      "depends_on": [
+        "ASSET1"
+      ],
+      "observed": "Failed in 4 of 19 serial comparisons on the earlier host. Freeze a policy before any new measurement; numbers from the new host are a new configuration."
+    },
+    {
+      "id": "SIZE1",
+      "priority": "P3",
+      "category": 8,
+      "name": "Size and idle-memory claim is measured on macOS arm64 only",
+      "status": "linux_observed_once_readme_unchanged",
+      "acceptance": "Measure the stripped web binary and idle RSS on Linux before stating Linux numbers; re-measure when web code changes.",
+      "observed": "Linux x86_64, shared host under load, single observation: stripped web binary 16,215,528 bytes; RSS 14,168 kB 30 s after the first page load. The README keeps its macOS arm64 figures; a Linux claim needs a quiet repeat."
+    },
+    {
+      "id": "PERF1",
+      "priority": "P3",
+      "category": 8,
+      "name": "First start of the web server with a new database is slow on a rotational disk",
+      "status": "observed_once_not_profiled",
+      "observed": "Linux host, rotational data disk, under load: the first start in an empty directory answered after 37 s, a second start after 0.24 s. The seeding in src/web/db.rs runs without one enclosing transaction; that this causes the delay is likely and unverified.",
+      "acceptance": "Measure first-start time before and after on the same disk without foreign load; keep the created database content byte-identical or document the difference."
+    },
+    {
+      "id": "SCHED1",
+      "priority": "P2",
+      "category": 9,
+      "name": "No scheduler runs the nightly profile",
+      "status": "awaiting_user_decision",
+      "options": [
+        "systemd --user timer or cron on the Linux host",
+        "scheduled GitHub workflow with cached .testctl state"
+      ]
+    },
+    {
+      "id": "OBS1",
+      "priority": "P3",
+      "category": 1,
+      "name": "Review observations not acted on",
+      "status": "recorded_no_change",
+      "observed": [
+        "ProcessPool retires a healthy worker when a caller passes a whitespace-only document directly to score (not reachable through rerank).",
+        "serde_json runs without float_roundtrip outside learned-ranking; metadata floats may differ in the last digit after a storage round trip (not demonstrated).",
+        "The admin table listing in src/web/routes.rs uses the same unescaped LIKE pattern (hides tables named like sqlitex; no integrity effect).",
+        "The web fallback answers non-GET requests for unknown undotted paths with the interface page.",
+        "Web UI behaviour has no browser end-to-end test; no Loom models exist (docs/TESTPLAN.md gaps)."
       ]
     },
     {
@@ -46,7 +281,8 @@
         "docs/validation-0.6.2/README.md",
         "local-lab/native-lifecycle-2026-11-25/PROGRESS.json",
         "local-lab/native-lifecycle-2026-11-25/final-closeout.json"
-      ]
+      ],
+      "category": 2
     },
     {
       "id": "R0",
@@ -59,7 +295,8 @@
         "local-lab/release-0.6.0-2026-11-24/",
         "v0.6.0 release assets",
         "local-lab/release-0.6.0-2026-11-24/final-closeout.json"
-      ]
+      ],
+      "category": 9
     },
     {
       "id": "DX0",
@@ -70,7 +307,8 @@
         "docs/INDEPENDENT-VALIDATION.md",
         "docs/SESSION-HANDOFF.md",
         "ROADMAP.md"
-      ]
+      ],
+      "category": 10
     },
     {
       "id": "PRACT1",
@@ -87,7 +325,8 @@
       ],
       "acceptance": "Complete real local model attempts and retain answers/failures/citations/source identities; distinguish replayed questions from independent traffic/review. Optimize only with compatible repeated paired measurements, unchanged candidate/token bounds and visible quality regressions. Then scope C1 from observed configuration issues.",
       "independently_reviewed_cases": 0,
-      "observed": "16 local answer attempts retain quotation and incomplete-roadmap failures; 32 native options and six 150-query controls are complete. Earlier 1920 checkpoint / 2560 primary timed MCP requests remain separate. Final paired cohort: 600 timed + 600 initial requests; p95 895.581 / 900.440 to 229.610 / 228.034 ms with unchanged model, 20 candidates and max512, using eight versus two CPU threads. No rank/source/known-quote loss. All regressions retained; zero independently reviewed real cases."
+      "observed": "16 local answer attempts retain quotation and incomplete-roadmap failures; 32 native options and six 150-query controls are complete. Earlier 1920 checkpoint / 2560 primary timed MCP requests remain separate. Final paired cohort: 600 timed + 600 initial requests; p95 895.581 / 900.440 to 229.610 / 228.034 ms with unchanged model, 20 candidates and max512, using eight versus two CPU threads. No rank/source/known-quote loss. All regressions retained; zero independently reviewed real cases.",
+      "category": 6
     },
     {
       "id": "DX1",
@@ -95,7 +334,8 @@
       "name": "Independent timed onboarding and complete reference application",
       "status": "awaiting_independent_participant",
       "acceptance": "Observed independent default-library onboarding <=15 minutes and clean application/MCP attempt without undocumented source patches; actual external LLM-client run recorded separately.",
-      "existing_engineering_evidence": "Nine-line Rust 1.89 consumer and automated real CLI/stdio workflow; these do not establish independent usability."
+      "existing_engineering_evidence": "Nine-line Rust 1.89 consumer and automated real CLI/stdio workflow; these do not establish independent usability.",
+      "category": 10
     },
     {
       "id": "Q1",
@@ -109,7 +349,8 @@
         "three unreviewed historical user-question replays",
         "synthetic format/failure fixtures"
       ],
-      "acceptance": "Reviewed provenance, >=50 eligible unique cases including unsupported, disjoint source-family split, frozen judgments/policy/resource budgets before candidate execution; input freeze alone is not a quality pass."
+      "acceptance": "Reviewed provenance, >=50 eligible unique cases including unsupported, disjoint source-family split, frozen judgments/policy/resource budgets before candidate execution; input freeze alone is not a quality pass.",
+      "category": 6
     },
     {
       "id": "C1",
@@ -132,14 +373,16 @@
       ],
       "tested_engineering_commit": "b875707dea03fa16a24eb7e0a489de9741d32f1b",
       "source_ci_url": "https://github.com/LEVOGNE/airust/actions/runs/45569309470",
-      "release_task": "R061"
+      "release_task": "R061",
+      "category": 2
     },
     {
       "id": "QA1",
       "priority": "P1",
       "name": "Independent reproduction and workload-specific alternatives comparison",
       "status": "awaiting_independent_environment_and_review",
-      "acceptance": "Comparable sources/features/models/locks/cost boundaries; raw samples, individual regressions, unavailable observations and all failures retained. No unmeasured advantage claim."
+      "acceptance": "Comparable sources/features/models/locks/cost boundaries; raw samples, individual regressions, unavailable observations and all failures retained. No unmeasured advantage claim.",
+      "category": 8
     },
     {
       "id": "Q2",
@@ -156,7 +399,8 @@
         "scope_leaks": 0,
         "optional_profile_gain_and_cost": "predeclared before execution; development selection precedes reserved evaluation",
         "evaluation_ready": false
-      }
+      },
+      "category": 6
     },
     {
       "id": "D1",
@@ -168,7 +412,8 @@
         "C1"
       ],
       "acceptance": "Observed failure/use case, existing control inventory, compatible bounded implementation, measured overhead and adversarial/recovery checks. Security and safety gates remain cross-cutting.",
-      "existing_candidate_work": "Private bounded input/diagnostic helpers, training COW, explicit small-host admission and verified native snapshots address observed memory problems within0.6.1. Native repeated-load default allocator budget failed twice; optional process policy has separate measured evidence. This does not complete diagnostics/observability/security roadmap versions."
+      "existing_candidate_work": "Private bounded input/diagnostic helpers, training COW, explicit small-host admission and verified native snapshots address observed memory problems within0.6.1. Native repeated-load default allocator budget failed twice; optional process policy has separate measured evidence. This does not complete diagnostics/observability/security roadmap versions.",
+      "category": 2
     },
     {
       "id": "P1",
@@ -176,7 +421,8 @@
       "name": "Knowledge refresh pipeline and incremental sync",
       "target": "0.7 conditional",
       "status": "awaiting_observed_pilot_failures",
-      "acceptance": "Reuse existing storage/snapshots; atomic source revisions, retained readers and deletion/rename/restart recovery; no new database by default."
+      "acceptance": "Reuse existing storage/snapshots; atomic source revisions, retained readers and deletion/rename/restart recovery; no new database by default.",
+      "category": 4
     },
     {
       "id": "M1",
@@ -184,7 +430,8 @@
       "name": "Justified model extensions and external SDK integrations",
       "target": "0.8-0.9 conditional",
       "status": "awaiting_concrete_external_consumer_need",
-      "acceptance": "Extend existing optional providers, explicit assets/identities and supported integration contracts; no duplicate tensor framework or nominal crate split."
+      "acceptance": "Extend existing optional providers, explicit assets/identities and supported integration contracts; no duplicate tensor framework or nominal crate split.",
+      "category": 7
     },
     {
       "id": "S1",
@@ -197,11 +444,24 @@
         "Q2",
         "QA1"
       ],
-      "acceptance": "G1-G5 observed, reviewed API/data compatibility guarantees, supported-platform operational experience outside the authored reference corpus."
+      "acceptance": "G1-G5 observed, reviewed API/data compatibility guarantees, supported-platform operational experience outside the authored reference corpus.",
+      "category": 9
     }
   ],
-  "next_action": "Release 0.6.4 (memory lifecycle) authorized 2026-11-28. Follow docs/validation-0.6.4/RELEASE.md; resume from local-lab/release-0.6.4-2026-11-28/PROGRESS.json; never republish or move tags. Afterwards: local-LLM answer comparison (authored questions, labelled); Q1/DX1 need genuine independent inputs.",
+  "next_action": "0.6.5 is unpublished and its release is paused. The branch review-0.6.5-linux-host holds the review fixes, the Linux test-control repair, the product-position documentation and the validation record; merging, pushing, tagging and publishing need explicit user instructions. Open user decisions: R065 (release), MEM2 (supersession semantics), TLS1, SCHED1, ASSET1. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Later publications need explicit authorization.",
-  "active_work_receipt": "local-lab/release-0.6.4-2026-11-28/final-closeout.json",
-  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.1"
+  "active_work_receipt": "docs/validation-0.6.5/README.md",
+  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.4",
+  "categories": {
+    "1": "critical defects and security",
+    "2": "memory and resource management",
+    "3": "concurrency, workers and process lifecycle",
+    "4": "data integrity and persistence",
+    "5": "knowledge and memory functions",
+    "6": "retrieval and search quality",
+    "7": "MCP and external integration",
+    "8": "performance and scaling",
+    "9": "tests, releases and platform compatibility",
+    "10": "documentation and developer experience"
+  }
 }
