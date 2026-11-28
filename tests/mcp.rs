@@ -707,6 +707,42 @@ async fn pending_request_limit_stops_session_and_its_worker() {
 }
 
 #[tokio::test]
+async fn cancelled_requests_with_unsent_replies_still_count_as_pending() {
+    let server = McpServer::from_entries(
+        entries(),
+        McpLimits {
+            max_concurrent: 2,
+            max_pending_requests: 2,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let mut client = Client::with_capacity(server, 1024);
+    client.initialize().await;
+    for id in 1..=12 {
+        for message in [
+            json!({"jsonrpc":"2.0","id":id,"method":"tools/list"}),
+            json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":id}}),
+        ] {
+            let mut bytes = serde_json::to_vec(&message).unwrap();
+            bytes.push(b'\n');
+            if client.writer.write_all(&bytes).await.is_err() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    }
+    let result = tokio::time::timeout(Duration::from_secs(3), client.task)
+        .await
+        .expect("a client that never reads must not retain unsent replies behind cancellations")
+        .unwrap();
+    assert!(result
+        .unwrap_err()
+        .to_string()
+        .contains("pending request count limit"));
+}
+
+#[tokio::test]
 async fn stalled_reader_cannot_keep_progress_workers_alive() {
     let server = heavy();
     let observer = server.clone();

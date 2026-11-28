@@ -60,6 +60,9 @@ struct State {
     total_bytes: usize,
     seen: BTreeSet<String>,
     pending: BTreeSet<String>,
+    // Replies handed to the transport and not yet written. They keep counting
+    // against the pending limit after a cancellation removed their request.
+    sending: BTreeSet<String>,
     reason: Option<&'static str>,
     closing: bool,
 }
@@ -107,6 +110,7 @@ impl Session {
                 total_bytes: 0,
                 seen: BTreeSet::new(),
                 pending: BTreeSet::new(),
+                sending: BTreeSet::new(),
                 reason: None,
                 closing: false,
             }),
@@ -180,7 +184,8 @@ impl Session {
                     if !s.seen.insert(key.clone()) {
                         return Err("request ID reuse");
                     }
-                    if s.pending.len() >= self.limits.max_pending_requests {
+                    let unsent = s.sending.difference(&s.pending).count();
+                    if s.pending.len() + unsent >= self.limits.max_pending_requests {
                         return Err("pending request count limit");
                     }
                     s.pending.insert(key);
@@ -197,9 +202,36 @@ impl Session {
             Ok(())
         })
     }
-    fn responded(&self, key: &str) {
+    fn sending(&self, key: &str) {
         if let Ok(mut s) = self.state.lock() {
-            s.pending.remove(key);
+            s.sending.insert(key.to_owned());
+        }
+    }
+    fn sent(&self, key: &str, delivered: bool) {
+        if let Ok(mut s) = self.state.lock() {
+            s.sending.remove(key);
+            if delivered {
+                s.pending.remove(key);
+            }
+        }
+    }
+}
+
+struct Reply {
+    session: Arc<Session>,
+    key: Option<String>,
+}
+impl Reply {
+    fn delivered(mut self) {
+        if let Some(key) = self.key.take() {
+            self.session.sent(&key, true);
+        }
+    }
+}
+impl Drop for Reply {
+    fn drop(&mut self) {
+        if let Some(key) = &self.key {
+            self.session.sent(key, false);
         }
     }
 }
@@ -266,14 +298,18 @@ impl<T: Transport<RoleServer, Error = io::Error> + 'static> Transport<RoleServer
             JsonRpcMessage::Error(r) => r.id.as_ref().map(id_key),
             _ => None,
         };
-        let session = self.session.clone();
+        if let Some(key) = &key {
+            self.session.sending(key);
+        }
+        let reply = Reply {
+            session: self.session.clone(),
+            key,
+        };
         let send = self.inner.send(message);
         async move {
-            let result = tokio::select! {biased;_=session.stop.cancelled()=>Err(io::Error::other("MCP session closed")),result=send=>result};
+            let result = tokio::select! {biased;_=reply.session.stop.cancelled()=>Err(io::Error::other("MCP session closed")),result=send=>result};
             if result.is_ok() {
-                if let Some(key) = key {
-                    session.responded(&key);
-                }
+                reply.delivered();
             }
             result
         }
