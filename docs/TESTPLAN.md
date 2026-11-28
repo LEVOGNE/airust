@@ -10,7 +10,7 @@ This plan decides which checks run after a change, which deep checks are due, an
 | --- | --- |
 | Crates | `airust` (library, CLI/MCP/model-worker binaries, 78 examples, 57 Rust integration-test files, 8 Python workflow tests); separate `crates/airust-pdf-backend` 0.3.5 with its own lock; separate `fuzz/` crate (4 libFuzzer targets, own lock). |
 | Module dependencies | One library crate with 40 Cargo features and an empty default set. Feature edges are declared in `Cargo.toml` and checked by `scripts/check_support.py`, `scripts/check_features.py` and `scripts/check_mcp_dependencies.py`. Changes are therefore scoped conservatively at crate level: any source, test, example or fixture change invalidates every check of the main crate. |
-| Platforms | Local: macOS arm64 (`aarch64-apple-darwin`), stable, nightly (Miri, ASAN fuzzing), 1.89.0 (MSRV), 1.92.0 (native local models). Hosted CI (`.github/workflows/ci.yml`): Ubuntu + macOS 15 arm64 run `test.sh`, MSRV, Rust 1.92 and backend jobs on every push. Windows and Intel are not available. |
+| Platforms | Local until 2026-11-28: macOS arm64 (`aarch64-apple-darwin`). Local since 2026-11-28: Linux x86_64 (`x86_64-unknown-linux-gnu`, Ubuntu 26.04); see [host prerequisites](#host-prerequisites). Both use stable, nightly (Miri, ASAN fuzzing), 1.89.0 (MSRV) and 1.92.0 (native local models). The plan pins no host triple: the controller detects it from `rustc -vV`, records it in every fingerprint and therefore never reuses a result across hosts. Hosted CI (`.github/workflows/ci.yml`): Ubuntu + macOS 15 arm64 run `test.sh`, MSRV, Rust 1.92 and backend jobs on every push. Windows and Intel macOS are not available. |
 | `unsafe` | Owned library code uses `#![forbid(unsafe_code)]`; the fuzz model-worker target also forbids it. Native FFI lives in dependencies (ONNX Runtime, SQLite, PDF backend C ABI) and is outside Miri. |
 | Parsers / decoders / import | Knowledge/training JSON, bounded input reader, documents, lexical cache files, disk index, PDF import and page tree, MCP framing, model-worker protocol. |
 | Persistence | `src/persistence.rs` (atomic publish), caches, snapshots, SQLite storage, disk index, web database. |
@@ -18,6 +18,13 @@ This plan decides which checks run after a change, which deep checks are due, an
 | Property-style tests | Seeded/permutation tests (`tests/knowledge_snapshots.rs`, reranking permutation and seeded reference cases, stability state). There is no `proptest` dependency; none is added without a concrete purpose. |
 | Fuzz regressions | Minimized seeds in `tests/fixtures/fuzz-seeds/v0.5.2/` are replayed by stable `cargo test` (`tests/fuzz_seeds.rs`, `tests/fuzz_seeds_pdf.rs`). |
 | Not available | `cargo-fuzz` (targets are built directly with nightly sanitizer flags), Loom, `cargo-audit` (advisories were checked from a cloned RustSec database during releases). |
+
+## Host prerequisites
+
+- Toolchains named `1.89.0`, `1.92.0` and `nightly` (with the `miri` and `rust-src` components) beside the default stable toolchain. They may live in a separate `RUSTUP_HOME`; export it before calling the controller. A missing toolchain is reported as **unavailable** and fails the run.
+- A C and C++ compiler for bundled SQLite, the PDF backend and libFuzzer.
+- Linux only: the `web`, `bots` and `pilot` features link the system OpenSSL through `reqwest`. Install the OpenSSL development package (`libssl-dev` on Debian/Ubuntu) and `pkg-config`, or export `OPENSSL_INCLUDE_DIR` and `OPENSSL_LIB_DIR` pointing to headers and libraries of the installed OpenSSL version. Without them every all-feature build fails in `openssl-sys`; the default library and the `mcp` feature are not affected.
+- No model, ONNX Runtime or service is needed for any profile. Native-model runs are separate explicit operations.
 
 ## Profiles
 
@@ -60,7 +67,7 @@ For `BIN WEG <duration>` sessions run `full`, then `nightly --budget-minutes <re
 
 ## Scheduling
 
-No automatic nightly trigger is installed. Until one is set up explicitly, start `nightly` manually (or during `BIN WEG`). Options: a user `launchd` agent on this Mac calling `uv run --no-project scripts/testctl.py nightly`, or a scheduled GitHub workflow with a cached `.testctl/` (Linux needs no `DYLD_LIBRARY_PATH` for the ASAN runtime). Neither is active.
+No automatic nightly trigger is installed. Until one is set up explicitly, start `nightly` manually (or during `BIN WEG`). Options: a user-level timer on the local host (`launchd` on macOS, a `systemd --user` timer or cron entry on Linux) calling `uv run --no-project scripts/testctl.py nightly`, or a scheduled GitHub workflow with a cached `.testctl/` (Linux needs no `DYLD_LIBRARY_PATH` for the ASAN runtime). None is active.
 
 ## Areas
 
@@ -110,6 +117,6 @@ No automatic nightly trigger is installed. Until one is set up explicitly, start
 
 - No Loom models; synchronisation relies on repeated release-mode tests and existing stress examples.
 - Miri excludes native FFI, OS subprocesses, HTTP/Tokio paths and large workloads (see `scripts/run_miri.py` exclusions).
-- Fuzzing is instrumented with ASAN only; LeakSanitizer is off on macOS and native libraries are not instrumented.
-- Windows and Intel targets are unavailable; Linux runs only in hosted CI.
+- Fuzzing is instrumented with ASAN only; leak detection is disabled (`-detect_leaks=0`) on every host and native libraries are not instrumented.
+- Windows and Intel macOS targets are unavailable. Since the move to the Linux x86_64 host, macOS arm64 runs only in hosted CI; results recorded on the earlier macOS host are not carried over.
 - Web UI behaviour has no browser end-to-end tests.

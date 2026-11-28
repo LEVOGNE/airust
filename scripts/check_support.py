@@ -15,6 +15,11 @@ for name, entry in support['features'].items():
     expected = '1.92' if name in {'local-embeddings', 'local-reranking'} else manifest['package']['rust-version']
     if entry['minimum_rust'] != expected:
         raise SystemExit('Minimum Rust declaration differs: ' + name)
+package = manifest['package']
+fuzz_lock = tomllib.loads((root / 'fuzz/Cargo.lock').read_text())
+locked = [entry['version'] for entry in fuzz_lock['package'] if entry['name'] == package['name']]
+if locked != [package['version']]:
+    raise SystemExit(f"fuzz/Cargo.lock records {package['name']} {locked}, not {package['version']}; every --locked fuzz build would fail.")
 entry_points = ['README.md', 'STARTUP.md', 'docs/API-COOKBOOK.md', 'docs/REFERENCE-APPLICATION.md', 'docs/SUPPORT.md', 'docs/PDF-MAINTENANCE.md']
 for name in entry_points:
     path = root / name

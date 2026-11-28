@@ -1,6 +1,5 @@
 {
   "format_version": 1,
-  "host_triple": "aarch64-apple-darwin",
   "budgets": {
     "quick_target_seconds": 300,
     "nightly_minutes": 90,
@@ -62,7 +61,7 @@
       "purpose": "Architecture and dependency rules: feature/support matrix, entry-point links, MCP dependency boundary.",
       "kind": "check",
       "profiles": ["quick", "full"],
-      "inputs": ["@toolchain", "@contracts", "@scripts"],
+      "inputs": ["@toolchain", "@contracts", "@scripts", "fuzz/Cargo.lock"],
       "configs": {"default": {"commands": [["{python}", "-B", "scripts/check_support.py"], ["{python}", "-B", "scripts/check_mcp_dependencies.py"]], "timeout_seconds": 600, "estimate_seconds": 15}}
     },
     {

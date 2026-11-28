@@ -386,6 +386,14 @@ class TestControllerSelection(unittest.TestCase):
             self.box.controller()
 
 
+class TestRepositoryPlan(unittest.TestCase):
+    def test_repository_plan_pins_no_host_and_uses_the_detected_one(self):
+        plan = testctl.Plan(ROOT / "docs" / "testplan.json")
+        self.assertNotIn("host_triple", plan.raw)
+        self.assertIsNotNone(plan.host)
+        self.assertEqual(plan.host, testctl.Tools.host_triple())
+
+
 class TestPatterns(unittest.TestCase):
     def test_single_star_stays_in_one_directory_and_double_star_recurses(self):
         paths = testctl.PathSet(["docs/*.md", "src/**", "!src/skip.rs"])
