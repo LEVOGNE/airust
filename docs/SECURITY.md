@@ -38,7 +38,12 @@ The SQL administration interface is a trusted administrative capability. Enable 
 
 ## Content Security Policy
 
-Since 0.6.3, every web response carries `Content-Security-Policy-Report-Only` with a same-origin policy: scripts and styles from the server only, no objects or framing, and WebSocket connections only to the console port. Browsers report violations without blocking them. The current interface still uses an inline script and inline event handlers, so the policy is not enforced yet; enforcement requires rewriting the interface without them.
+Every web response carries an enforced `Content-Security-Policy` with a same-origin policy:
+- scripts, styles, fonts and images come from the server only
+- no objects and no framing
+- WebSocket connections go only to the console port
+
+0.6.3 introduced the policy as `Content-Security-Policy-Report-Only`. 0.6.5 replaced the interface with a DOS-style terminal that has no inline script, inline handlers or inline styles, and now enforces the policy. The server delivers interface files only from a fixed embedded list. Any other path containing a dot, and any unknown `/api/` path, returns 404. Tests in `tests/web_security.rs` check the policy, the file list and the absence of inline code.
 
 ## Request and message limits
 

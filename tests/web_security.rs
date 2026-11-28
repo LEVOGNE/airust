@@ -255,7 +255,7 @@ fn crawler_rejects_private_addresses_and_unsafe_url_schemes() {
 }
 
 #[test]
-fn report_only_policy_allows_only_same_origin_and_the_console_socket() {
+fn enforced_policy_allows_only_same_origin_and_the_console_socket() {
     let config =
         SecurityConfig::new("127.0.0.1".parse().unwrap(), 7070, None, vec![], false).unwrap();
     let policy = config
@@ -265,4 +265,76 @@ fn report_only_policy_allows_only_same_origin_and_the_console_socket() {
     assert!(policy.contains("connect-src 'self' ws://localhost:7071 wss://localhost:7071;"));
     assert!(policy.contains("frame-ancestors 'none'"));
     assert!(!policy.contains("unsafe"));
+}
+
+fn served(path: &str) -> (StatusCode, Option<String>, Vec<u8>) {
+    tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap()
+        .block_on(async {
+            let response = airust::web::routes::StaticAsset::serve(path.parse().unwrap()).await;
+            let status = response.status();
+            let kind = response
+                .headers()
+                .get("content-type")
+                .map(|value| value.to_str().unwrap().to_string());
+            let body = axum::body::to_bytes(response.into_body(), 1 << 20)
+                .await
+                .unwrap()
+                .to_vec();
+            (status, kind, body)
+        })
+}
+
+#[test]
+fn static_assets_are_served_with_their_types_and_unknown_files_are_not_found() {
+    for (path, kind) in [
+        ("/app.js", "text/javascript; charset=utf-8"),
+        ("/styles.css", "text/css; charset=utf-8"),
+        ("/vt323.ttf", "font/ttf"),
+        ("/logo.png", "image/png"),
+        ("/favicon.png", "image/png"),
+        ("/manifest.webmanifest", "application/manifest+json"),
+    ] {
+        let (status, served_kind, body) = served(path);
+        assert_eq!(status, StatusCode::OK, "{path}");
+        assert_eq!(served_kind.as_deref(), Some(kind), "{path}");
+        assert!(!body.is_empty(), "{path}");
+    }
+    for path in [
+        "/api/unknown",
+        "/secret.db",
+        "/../Cargo.toml",
+        "/static/app.js.map",
+    ] {
+        assert_eq!(served(path).0, StatusCode::NOT_FOUND, "{path}");
+    }
+    let (status, _, body) = served("/any/page");
+    assert_eq!(status, StatusCode::OK);
+    let page = String::from_utf8(body).unwrap();
+    assert!(page.contains(&format!("data-version=\"{}\"", airust::VERSION)));
+    assert!(!page.contains("{{AIRUST_VERSION}}"));
+}
+
+#[test]
+fn interface_markup_has_no_inline_script_handler_or_style_blocked_by_the_policy() {
+    let (_, _, body) = served("/");
+    let page = String::from_utf8(body).unwrap().to_lowercase();
+    assert_eq!(
+        page.matches("<script").count(),
+        page.matches("<script src=\"/app.js\"></script>").count()
+    );
+    assert!(!page.contains("<style"));
+    assert!(!page.contains(" style="));
+    assert!(!page.contains("javascript:"));
+    for attribute in page
+        .split_whitespace()
+        .filter(|word| word.starts_with("on"))
+    {
+        assert!(!attribute.contains('='), "inline handler {attribute}");
+    }
+    let (_, _, script) = served("/app.js");
+    let script = String::from_utf8(script).unwrap();
+    assert!(!script.contains("innerHTML"));
+    assert!(!script.contains("eval("));
 }

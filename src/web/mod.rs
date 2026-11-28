@@ -197,6 +197,7 @@ fn build_main_router(state: SharedState) -> axum::Router {
             "/api/import/tatoeba",
             axum::routing::post(routes::import_tatoeba),
         )
+        .fallback(routes::StaticAsset::serve)
         .with_state(state)
 }
 

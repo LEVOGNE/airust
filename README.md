@@ -1,10 +1,16 @@
-<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.4/assets/airust-logo-512.png" alt="AIRust logo" width="180"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.5/assets/airust-logo-512.png" alt="AIRust logo" width="180"></p>
 
 # AIRust
 
 A Rust library for finding records and returning inspectable source evidence. Start with lexical search. Add document revisions, bounded excerpts, embeddings or an agent transport when your application needs them.
 
-**AIRust 0.6.4** adds an optional [memory lifecycle](docs/MEMORY.md): per-record provenance, caller-declared claims with explicit conflict policies, reported retention and source freshness in search results. Read [scope and criteria](docs/validation-0.6.4/SCOPE.md) and [release validation](docs/validation-0.6.4/RELEASE.md).
+**Small by design.** With the optional `web` feature, AIRust is a single server binary of about 13 MB with a built-in DOS-style terminal, using about 12 MB of memory when idle (macOS arm64, stripped release build, measured for 0.6.5). No Python, Node, Docker or external AI service is required.
+
+<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.5/assets/airust-terminal.png" alt="AIRust web terminal showing HELP and an answered question" width="720"></p>
+
+**AIRust 0.6.5** replaces the web dashboard with a DOS-style terminal and enforces the web Content Security Policy. See the [changelog](CHANGELOG.md).
+
+AIRust 0.6.4 added an optional [memory lifecycle](docs/MEMORY.md): per-record provenance, caller-declared claims with explicit conflict policies, reported retention and source freshness in search results. Read [scope and criteria](docs/validation-0.6.4/SCOPE.md) and [release validation](docs/validation-0.6.4/RELEASE.md).
 
 AIRust 0.6.3 added operational robustness for the process worker: an optional bounded `ProcessPool`, fault-injection soak validation (passed on a host without foreign load; two earlier loaded runs failed the latency-drift criterion and remain recorded), a Linux native CI job, and security fixes (admin mode requires a token, reduced worker environment, optional runtime identity, web size limits). Read [scope](docs/CHANGES-0.6.3.md) and [release validation](docs/validation-0.6.3/RELEASE.md).
 
@@ -22,7 +28,7 @@ Use Rust 1.89 or newer. Add the published library:
 
 ```toml
 [dependencies]
-airust = { version = "=0.6.4", default-features = false }
+airust = { version = "=0.6.5", default-features = false }
 ```
 
 ```rust
@@ -64,7 +70,7 @@ Keep the snapshot together with its passages. Resolve citations against that rev
 Install the published read-only MCP executable:
 
 ```bash
-cargo install airust --version 0.6.4 --locked --no-default-features --features mcp --bin airust-mcp
+cargo install airust --version 0.6.5 --locked --no-default-features --features mcp --bin airust-mcp
 airust-mcp --knowledge /absolute/path/knowledge.json
 ```
 

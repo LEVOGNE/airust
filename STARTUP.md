@@ -1,6 +1,6 @@
 # Start AIRust
 
-Choose the task you need below. AIRust 0.6.4 adds the optional `memory` lifecycle and keeps the bounded local pilot/live profiles, reranking settings, offline preflight and resource controls, the opt-in native-model process owner of 0.6.2, and adds a bounded worker pool and security fixes. Registry examples select 0.6.4. See [release validation and open limits](docs/validation-0.6.4/RELEASE.md). Use Rust 1.89 for provider-neutral code, Rust 1.92 for local ONNX adapters, and Python 3.11 or newer for the repository checks.
+Choose the task you need below. AIRust 0.6.5 adds the DOS-style web terminal with an enforced Content Security Policy. It keeps the optional `memory` lifecycle of 0.6.4, the bounded local pilot/live profiles, reranking settings, offline preflight and resource controls, the opt-in native-model process owner of 0.6.2, and adds a bounded worker pool and security fixes. Registry examples select 0.6.5. See [release validation and open limits](docs/validation-0.6.4/RELEASE.md). Use Rust 1.89 for provider-neutral code, Rust 1.92 for local ONNX adapters, and Python 3.11 or newer for the repository checks.
 
 ## Search records
 
@@ -37,7 +37,7 @@ An MCP client launches the compiled example executable with `serve` and the abso
 For the published executable:
 
 ```bash
-cargo install airust --version 0.6.4 --locked --no-default-features --features mcp --bin airust-mcp
+cargo install airust --version 0.6.5 --locked --no-default-features --features mcp --bin airust-mcp
 airust-mcp --knowledge /absolute/path/knowledge.json
 ```
 
@@ -132,7 +132,7 @@ cargo run --locked --features cli --bin airust -- cli query tfidf "What is AIRus
 cargo run --locked --features web --bin airust
 ```
 
-The dashboard listens on `127.0.0.1:7070`, with its console on `127.0.0.1:7071`. `--port 8080` changes them to 8080 and 8081. `--help` lists commands. The dashboard database is `airust.db` in the working directory; preserve a backup when changing an existing installation.
+The dashboard is a DOS-style terminal: type `HELP` (or `?`) for its commands, `KB [filter]` to list knowledge, `CLS` to clear the screen, or just ask a question. It listens on `127.0.0.1:7070`, with its console on `127.0.0.1:7071`. `--port 8080` changes them to 8080 and 8081. `--help` lists commands. The dashboard database is `airust.db` in the working directory; preserve a backup when changing an existing installation.
 
 Non-loopback operation requires `AIRUST_API_TOKEN`, containing 32..256 ASCII letters, digits, hyphens or underscores. A configured token also protects loopback operation. For example:
 
