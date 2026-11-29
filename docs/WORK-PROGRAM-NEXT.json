@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "milestone": "after-0.6.6-to-1.0",
+  "milestone": "after-0.6.7-to-1.0",
   "direction": "Evidence-led evolution; conditional version targets, no blanket future publication authorization.",
   "priorities": [
     "memory safety",
@@ -65,13 +65,13 @@
       "priority": "P0",
       "category": 9,
       "name": "Release 0.6.7",
-      "status": "prepared_release_gates_running",
+      "status": "published_verified",
       "authorization": "Standing authorization of 2026-11-29 for versions that pass the complete release gates.",
-      "acceptance": "The gates in docs/validation-0.6.7/RELEASE.md pass on the release commit; source, tag, package and registry identities agree. Never republish or move an existing tag.",
       "evidence": [
         "docs/validation-0.6.7/RELEASE.md",
         "docs/validation-0.6.7/README.md"
-      ]
+      ],
+      "result": "Tag v0.6.7 on 408cc21; crates.io checksum 0c4bb03c16b9c2b8b93f9ae40cb108a58eff2fa921e9cf90336ee2bf490e0638, anonymous download byte-identical; GitHub release with crate, SHA256SUMS and manifest; branch CI 46282061054, master CI 46282692806 and tag CI 46298394718 passed 6 of 6 jobs. The first candidate 2cddd32 failed the Miri group core by timeout; fixed in bb2c298 and every gate repeated."
     },
     {
       "id": "HOST1",
@@ -689,10 +689,10 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 and 0.6.6 are published and closed. 0.6.7 (OPT11, OPT06 step 1 and the second OPT02 candidate, all measured) is prepared and is released under the standing authorization once every gate of docs/validation-0.6.7/RELEASE.md has passed on the release commit; verify tag, registry version, release page and local-lab/release-0.6.7-2026-11-29/ before repeating a step. Keep every background command under two hours: full with a deep budget of about 80 minutes, then nightly per focus. Next engineering work: a third OPT07 candidate if wanted, the unmeasured OPT items, MEMCOST1, SCHED1. OPT01 needs a user decision. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5, 0.6.6 and 0.6.7 are published and closed. Next engineering work: a third OPT07 candidate if wanted (leave the whole-ASCII path untouched, bound the fallback cost), the unmeasured OPT items (OPT03, OPT04, OPT08, OPT10, OPT12, OPT13, OPT05), MEMCOST1, SCHED1. OPT01 needs a user decision. Keep every background command under two hours and measure a new test of a Miri group in the interpreter before merging it. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.7/RELEASE.md",
-  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.6",
+  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.7",
   "categories": {
     "1": "critical defects and security",
     "2": "memory and resource management",
