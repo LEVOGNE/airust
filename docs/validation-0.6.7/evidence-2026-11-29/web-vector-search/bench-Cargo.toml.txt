@@ -1,0 +1,14 @@
+[package]
+name = "opt06-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+airust = { path = "../src-baseline", default-features = false, features = ["web"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[workspace]

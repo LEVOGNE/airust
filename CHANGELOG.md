@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.7 — 2026-11-29: measured optimizations of relation search, fuzzy matching and web vector search
+
+Two changes that keep every result and score bit. Each was measured as a single commit against 0.6.6 under a rule frozen before the measurement; rules, programs, all samples and limits are in the [validation record](docs/validation-0.6.7/README.md). The workloads are synthetic.
+
+- **`relate` and fuzzy matching.** `relate` builds explanations only for the returned targets: it counts shared terms by merging the two sorted term tables instead of building a term set, owned shared terms and owned IDs for every candidate. Fuzzy matching applies its length filter before it computes the token score. Scores keep their bits; checkpoints and progress notifications keep their number and order.
+  - **Measured** on 20,000 generated records, seven alternating process pairs: the median of a `relate` call fell from 45.32 ms to 27.40 ms (−39.5 %), of a fuzzy match from 34.99 ms to 23.68 ms (−32.3 %); both were faster in seven of seven pairs.
+  - **Control.** The algorithmically unchanged token-overlap path differed by −9.9 % in the median and +0.9 % in the p95. It is not reported as a gain; effects of that size can come from code layout alone.
+- **Web vector search.** `similarity_search` of the optional web interface scores over sparse term weights instead of one dense vector of the whole vocabulary per entry, and copies text and metadata only for the returned hits. Public functions and the stored format are unchanged.
+  - **Measured** on eight generated in-memory collections of 16 to 4,096 entries: the median search time fell by 66.7 % to 98.0 %, in every case in seven of seven pairs. The smallest gain was 16 short entries with a fixed vocabulary (0.216 ms to 0.072 ms); 256 entries of 400 terms fell from 104.1 ms to 32.33 ms; 4,096 entries with a growing vocabulary fell from 956.2 ms to 19.00 ms.
+  - **Not changed:** the search still loads and tokenizes the whole collection on every query, and insertion still stores a dense vector.
+
+Not included, recorded as a negative result: keeping the norm of every stored vector made exact semantic search 49 % to 59 % faster but raised the insertion p95 by up to a factor of 1.235 against a frozen limit of 1.10. The change was not accepted.
+
 ## 0.6.6 — 2026-11-29: supersession-marker lifetime and web database initialization
 
 Two fixes, each with tests that failed before. Evidence and measurements are in the [validation record](docs/validation-0.6.6/README.md).

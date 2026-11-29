@@ -1,0 +1,51 @@
+{
+  "correctness": {
+    "fuzzy": true,
+    "relate": true,
+    "token": true
+  },
+  "rows": [
+    {
+      "corpus": "fuzzy",
+      "metric": "call_ms",
+      "samples_per_arm": 420,
+      "baseline_median": 34.992,
+      "candidate_median": 23.684,
+      "median_change_pct": -32.32,
+      "baseline_p95": 154.018,
+      "candidate_p95": 139.324,
+      "p95_ratio": 0.9046,
+      "cost_gate_pass": true,
+      "candidate_faster_pairs": "7/7",
+      "gain_stated": true
+    },
+    {
+      "corpus": "relate",
+      "metric": "call_ms",
+      "samples_per_arm": 630,
+      "baseline_median": 45.322,
+      "candidate_median": 27.401,
+      "median_change_pct": -39.54,
+      "baseline_p95": 57.121,
+      "candidate_p95": 33.971,
+      "p95_ratio": 0.5947,
+      "cost_gate_pass": true,
+      "candidate_faster_pairs": "7/7",
+      "gain_stated": true
+    },
+    {
+      "corpus": "token",
+      "metric": "call_ms",
+      "samples_per_arm": 420,
+      "baseline_median": 27.085,
+      "candidate_median": 24.393,
+      "median_change_pct": -9.94,
+      "baseline_p95": 50.402,
+      "candidate_p95": 50.847,
+      "p95_ratio": 1.0088,
+      "cost_gate_pass": true,
+      "candidate_faster_pairs": "7/7",
+      "gain_stated": true
+    }
+  ]
+}

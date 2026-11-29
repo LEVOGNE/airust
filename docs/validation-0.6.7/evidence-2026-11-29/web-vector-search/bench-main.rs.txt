@@ -1,0 +1,99 @@
+use airust::web::db::VectorEntryRow;
+use airust::web::vectordb::similarity_search;
+use std::hint::black_box;
+use std::time::Instant;
+
+const FIXED: [&str; 32] = [
+    "rust", "ownership", "memory", "index", "search", "query", "source", "revision", "record",
+    "evidence", "retrieval", "ranking", "local", "engine", "knowledge", "cache", "worker",
+    "process", "limit", "bytes", "data", "speicher", "suche", "wissen", "größe", "straße",
+    "lösung", "qualität", "vector", "collection", "token", "score",
+];
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> usize {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (self.0 >> 33) as usize
+    }
+}
+
+fn collection(entries: usize, words: usize, growing: bool) -> Vec<VectorEntryRow> {
+    let mut rng = Rng(0x0006_5eed ^ (entries as u64) << 8 ^ words as u64 ^ u64::from(growing));
+    (0..entries)
+        .map(|n| {
+            let mut terms: Vec<String> = (0..words).map(|_| FIXED[rng.next() % FIXED.len()].to_owned()).collect();
+            if growing {
+                terms.push(format!("unique{n:05}"));
+            }
+            VectorEntryRow {
+                id: (entries - n) as i64,
+                collection_id: 1,
+                content: terms.join(" "),
+                metadata_json: format!("{{\"n\":{n}}}"),
+                embedding_json: "[]".to_owned(),
+                created_at: String::new(),
+            }
+        })
+        .collect()
+}
+
+fn fnv(hash: &mut u64, bytes: &[u8]) {
+    for byte in bytes {
+        *hash ^= u64::from(*byte);
+        *hash = hash.wrapping_mul(0x100000001b3);
+    }
+}
+
+fn percentile(sorted: &[f64], fraction: f64) -> f64 {
+    sorted[((sorted.len() - 1) as f64 * fraction).ceil() as usize]
+}
+
+fn main() {
+    let arm = std::env::args().nth(1).expect("arm");
+    let cases = [
+        (16usize, 12usize, false), (16, 12, true),
+        (256, 12, false), (256, 12, true),
+        (4096, 12, false), (4096, 12, true),
+        (256, 400, false), (256, 400, true),
+    ];
+    for (entries, words, growing) in cases {
+        let rows = collection(entries, words, growing);
+        let rare = if growing { format!("unique{:05}", entries / 3) } else { "straße".to_owned() };
+        let queries = [
+            "rust".to_owned(),
+            rare.clone(),
+            "unfindableterm".to_owned(),
+            format!("rust {rare} wissen unfindableterm"),
+        ];
+        let mut fixture = 0xcbf29ce484222325u64;
+        for row in &rows {
+            fnv(&mut fixture, row.content.as_bytes());
+        }
+        let mut signature = 0xcbf29ce484222325u64;
+        for query in &queries {
+            for hit in similarity_search(query, &rows, 5) {
+                fnv(&mut signature, &hit.entry_id.to_le_bytes());
+                fnv(&mut signature, &hit.score.to_bits().to_le_bytes());
+                fnv(&mut signature, hit.content.as_bytes());
+                fnv(&mut signature, hit.metadata_json.as_bytes());
+            }
+        }
+        let mut samples = Vec::new();
+        for _ in 0..5 {
+            for query in &queries {
+                let start = Instant::now();
+                black_box(similarity_search(black_box(query), black_box(&rows), 5));
+                samples.push(start.elapsed().as_secs_f64() * 1000.0);
+            }
+        }
+        let raw = samples.clone();
+        samples.sort_by(f64::total_cmp);
+        let case = format!("{entries}x{words}-{}", if growing { "growing" } else { "fixed" });
+        println!(
+            "{{\"arm\":\"{arm}\",\"case\":\"{case}\",\"fixture\":\"{fixture:016x}\",\"signature\":\"{signature:016x}\",\"call_ms\":{raw:?},\"median_ms\":{},\"p95_ms\":{}}}",
+            percentile(&samples, 0.5),
+            percentile(&samples, 0.95)
+        );
+    }
+}

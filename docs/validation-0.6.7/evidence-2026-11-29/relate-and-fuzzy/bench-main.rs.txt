@@ -1,0 +1,98 @@
+use airust::{Engine, KnowledgeEntry, MatchOptions, MatchStrategy};
+use std::hint::black_box;
+use std::time::Instant;
+
+const WORDS: &[&str] = &[
+    "Rust", "ownership", "memory", "index", "search", "query", "source", "revision", "record",
+    "evidence", "retrieval", "ranking", "the", "and", "with", "for", "local", "engine", "knowledge",
+    "cache", "worker", "process", "limit", "bytes", "data", "Grüße", "Straße", "Größe", "Übung",
+    "Speicher", "Suche", "für", "über", "Lösung", "Gedächtnis", "Schlüssel", "Wörter", "der", "die",
+    "und", "Qualität", "Dokumentation", "Abhängigkeit", "Geschwindigkeit", "topic", "group",
+];
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> usize {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (self.0 >> 33) as usize
+    }
+}
+
+fn percentile(sorted: &[f64], fraction: f64) -> f64 {
+    sorted[((sorted.len() - 1) as f64 * fraction).ceil() as usize]
+}
+
+fn report(arm: &str, case: &str, signature: u64, mut samples: Vec<f64>) {
+    let raw = samples.clone();
+    samples.sort_by(f64::total_cmp);
+    println!(
+        "{{\"arm\":\"{arm}\",\"case\":\"{case}\",\"signature\":\"{signature:016x}\",\"call_ms\":{raw:?},\"median_ms\":{},\"p95_ms\":{}}}",
+        percentile(&samples, 0.5),
+        percentile(&samples, 0.95)
+    );
+}
+
+fn fnv(hash: &mut u64, bytes: &[u8]) {
+    for byte in bytes {
+        *hash ^= u64::from(*byte);
+        *hash = hash.wrapping_mul(0x100000001b3);
+    }
+}
+
+fn main() {
+    let arm = std::env::args().nth(1).expect("arm");
+    let mut rng = Rng(0x0011_5eed);
+    let entries: Vec<KnowledgeEntry> = (0..20_000)
+        .map(|n| {
+            let length = 4 + rng.next() % 40;
+            let body = (0..length).map(|_| WORDS[rng.next() % WORDS.len()]).collect::<Vec<_>>().join(" ");
+            KnowledgeEntry::new(format!("doc-{n:06}"), body)
+        })
+        .collect();
+    let index = Engine::from_entries(entries.clone()).unwrap();
+    let sources: Vec<String> = (0..30).map(|n| format!("doc-{:06}", n * 641)).collect();
+    let mut signature = 0xcbf29ce484222325u64;
+    for id in &sources {
+        for suggestion in index.relate(id, 10).unwrap() {
+            fnv(&mut signature, suggestion.target_id.as_bytes());
+            fnv(&mut signature, &suggestion.score.to_bits().to_le_bytes());
+            for term in &suggestion.shared_terms {
+                fnv(&mut signature, term.as_bytes());
+            }
+        }
+    }
+    let mut samples = Vec::new();
+    for _ in 0..3 {
+        for id in &sources {
+            let start = Instant::now();
+            black_box(index.relate(black_box(id), 10).unwrap());
+            samples.push(start.elapsed().as_secs_f64() * 1000.0);
+        }
+    }
+    report(&arm, "relate", signature, samples);
+    let queries: Vec<String> = (0..20).map(|n| entries[n * 997].text.clone()).collect();
+    for (case, strategy, threshold) in [
+        ("fuzzy", MatchStrategy::Fuzzy, 0.8),
+        ("token", MatchStrategy::TokenOverlap, 0.5),
+    ] {
+        let options = MatchOptions { strategy, min_similarity: threshold, limit: 5 };
+        let mut signature = 0xcbf29ce484222325u64;
+        for query in &queries {
+            for hit in index.match_with_options(query, &options).unwrap() {
+                fnv(&mut signature, hit.entry.id.as_bytes());
+                fnv(&mut signature, &hit.score.to_bits().to_le_bytes());
+                fnv(&mut signature, &hit.similarity.character.to_bits().to_le_bytes());
+                fnv(&mut signature, &hit.similarity.token.to_bits().to_le_bytes());
+            }
+        }
+        let mut samples = Vec::new();
+        for _ in 0..3 {
+            for query in &queries {
+                let start = Instant::now();
+                black_box(index.match_with_options(black_box(query), &options).unwrap());
+                samples.push(start.elapsed().as_secs_f64() * 1000.0);
+            }
+        }
+        report(&arm, case, signature, samples);
+    }
+}

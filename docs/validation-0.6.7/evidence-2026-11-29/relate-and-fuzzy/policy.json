@@ -1,0 +1,19 @@
+{
+  "item": "OPT-11 on the release candidate: relation ranking before explanations and fuzzy length pruning first",
+  "frozen_before_first_measurement": true,
+  "baseline": {"commit": "0d426c7b1c85176d7377c3a30e68d2a012457648", "source": "git archive into src-baseline"},
+  "candidate": {"commit": "2e8c0475d70f25da4131c6aadd787c269194f755 (opt/OPT-11, frozen)", "source": "git archive into src-candidate"},
+  "earlier_dataset": "local-lab/opt-OPT-11 (07a7b0b against 06ce9bf) stays as a separate record and is not merged",
+  "toolchain": "rustc 1.100.1, cargo 1.100.1; release, thin LTO, 1 codegen unit, --locked --offline, default features, separate target directories, identical harness source and lock (harness unchanged from the earlier dataset)",
+  "workload": "synthetic seeded corpus of 20,000 records with 4-43 words from a 46-word ASCII/German vocabulary including stopwords; relate for 30 fixed sources with limit 10; match_with_options for 20 queries copied from records, Fuzzy at 0.8 and TokenOverlap at 0.5, limit 5; index construction outside the timer",
+  "metric": "wall time of one relate or match_with_options call; 1 untimed signature pass, then 3 timed passes (90 relate samples, 60 samples per match case and process)",
+  "design": "7 process pairs, alternating order (even pair: baseline first; odd pair: candidate first); samples pooled per arm over 7 processes",
+  "estimator": "pooled median and pooled p95 on ascending sorted samples, 0-based rank ceil((n-1)*f), not the usual ceil(n*f); per-pair medians reported",
+  "gates": {
+    "correctness": "result signature (relation targets, score bits and shared terms; match IDs, score bits and similarity bits) identical between arms in every process and case",
+    "cost": "for every case including token, candidate pooled p95 <= 1.10 x baseline pooled p95",
+    "benefit": "a gain is stated only for relate and fuzzy, and only if the candidate pooled median is lower and the candidate median is lower in at least 6 of 7 pairs; token is an algorithmically unchanged control and is never reported as a gain"
+  },
+  "host_rule": "start only after AIRust's 'frei zum Messen' in thread dc2b2f25 and with no /srv/az5-runner/projekte/airust/.testctl/lock; record load and the ten most CPU-intensive processes before every process; foreign load is reported and never turns a failure into a pass; no repetition to obtain a better result",
+  "raw_data": "runs.jsonl, host.jsonl, summary.json in this directory"
+}

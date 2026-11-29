@@ -61,6 +61,19 @@
       ]
     },
     {
+      "id": "R067",
+      "priority": "P0",
+      "category": 9,
+      "name": "Release 0.6.7",
+      "status": "prepared_release_gates_running",
+      "authorization": "Standing authorization of 2026-11-29 for versions that pass the complete release gates.",
+      "acceptance": "The gates in docs/validation-0.6.7/RELEASE.md pass on the release commit; source, tag, package and registry identities agree. Never republish or move an existing tag.",
+      "evidence": [
+        "docs/validation-0.6.7/RELEASE.md",
+        "docs/validation-0.6.7/README.md"
+      ]
+    },
+    {
       "id": "HOST1",
       "priority": "P1",
       "category": 9,
@@ -318,12 +331,17 @@
         2
       ],
       "name": "Web vector search builds a dense vector over the whole vocabulary per entry",
-      "status": "step_1_handed_over_12be759_review_and_measurement_open",
+      "status": "step_1_complete_accepted_for_0.6.7_storage_format_and_locking_open",
       "observed": "src/web/vectordb.rs similarity_search tokenizes every entry three times, builds one dense TF-IDF vector of vocabulary length per entry and sorts all results before truncating; the stored embedding_json is not used for scoring. compute_embedding_for_storage stores a dense vector of the vocabulary size at insertion time.",
       "acceptance": "A sparse computation in the same term order returns identical entry IDs, score bits and order as the dense reference for empty texts, unknown words, Unicode, ties and several collection sizes; search time and database bytes are measured before and after. The stored format is a separate decision.",
       "boundary": "The functions of web::vectordb are public; signatures and stored bytes stay unchanged in the first step.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
-      "handover": "opt/OPT-06 at 12be759, quick candidate run 20261129T095140Z-677c4c6a by the analysis agent; an earlier uncompiled draft was read and found equivalent to the dense computation"
+      "handover": "opt/OPT-06 at 12be759, quick candidate run 20261129T095140Z-677c4c6a by the analysis agent; an earlier uncompiled draft was read and found equivalent to the dense computation",
+      "result": "Commit 12be759 against 0d426c7, seven alternating process pairs, eight synthetic in-memory collections: median search time -66.7 % to -98.0 %, each case in 7 of 7 pairs; cost rule held; identical hits. Only the scoring changed.",
+      "evidence": [
+        "docs/validation-0.6.7/evidence-2026-11-29/web-vector-search/",
+        "src/web/vectordb.rs (unit test against the dense reference)"
+      ]
     },
     {
       "id": "OPT03",
@@ -346,11 +364,16 @@
       "priority": "P2",
       "category": 8,
       "name": "Reuse vector norms in exact vector search",
-      "status": "handed_over_23190f5_read_and_found_correct_timing_measurement_open",
+      "status": "first_candidate_23190f5_rejected_insertion_cost_rule_failed_second_candidate_proposed",
       "observed": "cosine_similarity recomputes the query norm and the document norm for every admitted vector (src/semantic.rs, exact re-scoring in src/ann.rs).",
       "acceptance": "Identical IDs and score bits for exact, hybrid and ANN search over filters, thresholds, replace, delete and cache round trip; p50/p95 and the added memory per vector reported as a pair.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
-      "handover": "opt/OPT-02 at 23190f5, quick candidate run 20261129T091516Z-68c13a2e by the analysis agent"
+      "handover": "opt/OPT-02 at 23190f5, quick candidate run 20261129T091516Z-68c13a2e by the analysis agent",
+      "result": "Commit 23190f5 against 0d426c7: exact search median -49.3 % to -59.0 % and cache load within the rule, but insertion p95 ratio 1.235 (20,000 x 768) and 1.192 (2,000 x 384) against a frozen limit of 1.10. Not accepted.",
+      "proposal": "Compute the norm on first use per vector instead of on insertion, so that insertion is unchanged; measure insertion, cache load, first search and later searches under the same rule. Not written.",
+      "evidence": [
+        "docs/validation-0.6.7/evidence-2026-11-29/stored-vector-norms-rejected/"
+      ]
     },
     {
       "id": "OPT07",
@@ -371,11 +394,16 @@
         2
       ],
       "name": "Fewer temporary allocations in relate and fuzzy matching",
-      "status": "handed_over_2e8c047_read_and_found_correct_timing_measurement_open",
+      "status": "complete_accepted_for_0.6.7",
       "observed": "relate builds word sets and copies explanations before the top-k selection; the fuzzy path computes the word overlap before the length filter and decodes the query repeatedly (src/index.rs, src/matching.rs).",
       "acceptance": "Identical IDs, score bits, shared terms and similarity for frequent words, stop words, Unicode, ties, limits and cancellation; cancellation returns no partial result; allocations and time measured separately for both paths.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
-      "handover": "opt/OPT-11 at 2e8c047, quick candidate run 20261129T092926Z-306c11c3 by the analysis agent"
+      "handover": "opt/OPT-11 at 2e8c047, quick candidate run 20261129T092926Z-306c11c3 by the analysis agent",
+      "result": "Commit 2e8c047 against 0d426c7, seven alternating process pairs, synthetic 20,000-record corpus: relate median 45.32 ms to 27.40 ms (-39.5 %), fuzzy 34.99 ms to 23.68 ms (-32.3 %), each in 7 of 7 pairs; cost rule held; identical result signatures. The unchanged token-overlap control differed by -9.9 % in the median.",
+      "evidence": [
+        "docs/validation-0.6.7/evidence-2026-11-29/relate-and-fuzzy/",
+        "tests/core.rs"
+      ]
     },
     {
       "id": "OPT10",
@@ -655,9 +683,9 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 and 0.6.6 are published and closed. Next: patch 0.6.7 from the analysis agent's branches opt/OPT-02, opt/OPT-11, opt/OPT-07-v2 and opt/OPT-06 (all based on 0d426c7): finish the lead developer's review, run each paired timing measurement under a frozen policy on a quiet host, integrate, run the release gates and publish under the standing authorization. Split the full profile and the deep checks so that no single background command exceeds two hours. Open: OPT01 (user decision), MEMCOST1, SCHED1. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 and 0.6.6 are published and closed. 0.6.7 (OPT11 and OPT06 step 1, both measured) is prepared on work-0.6.7 and is released under the standing authorization once every gate of docs/validation-0.6.7/RELEASE.md has passed on the release commit; verify tag, registry version, release page and local-lab/release-0.6.7-2026-11-29/ before repeating a step. Keep every background command under two hours: full with a deep budget of about 80 minutes, then nightly per focus. Next engineering work: OPT02 second candidate, OPT07 second candidate, the unmeasured OPT items, MEMCOST1, SCHED1. OPT01 needs a user decision. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
-  "active_work_receipt": "docs/validation-0.6.6/RELEASE.md",
+  "active_work_receipt": "docs/validation-0.6.7/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.6",
   "categories": {
     "1": "critical defects and security",

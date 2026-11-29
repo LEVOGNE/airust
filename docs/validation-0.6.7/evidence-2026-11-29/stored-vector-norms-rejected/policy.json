@@ -1,0 +1,23 @@
+{
+  "item": "OPT-02 on the release candidate: insertion, cache load and exact search with stored vector norms",
+  "frozen_before_first_measurement": true,
+  "baseline": {"commit": "0d426c7b1c85176d7377c3a30e68d2a012457648", "source": "git archive into src-baseline"},
+  "candidate": {"commit": "23190f5 (opt/OPT-02, frozen)", "source": "git archive into src-candidate"},
+  "earlier_dataset": "local-lab/opt-OPT-02 (cc160db against 06ce9bf) stays as a separate record and is not merged",
+  "toolchain": "rustc 1.100.1, cargo 1.100.1; release, thin LTO, 1 codegen unit, --locked --offline, features embeddings and cache, separate target directories, identical harness source and lock",
+  "workload": "synthetic seeded vectors, uniform components in [-0.5, 0.5), validated through Embedding::new; cases 20,000 x 384, 20,000 x 768, 2,000 x 384; entries carry deliberately short texts ('record N text') so the vector work has its largest share; embeddings created before the timer and cloned outside it; 40 seeded queries, limit 10",
+  "metrics": {
+    "insert_ms": "one complete build of a SemanticIndex through upsert_embedded for all records; 1 untimed build, 7 timed builds per process",
+    "search_ms": "one search_embedding call; 5 timed passes over the 40 queries per process after the untimed signature pass",
+    "cache_load_ms": "one load_semantic of a cache file written once by the baseline binary before the campaign and read by both arms (format unchanged); 1 untimed load, 7 timed loads per process; served from the page cache"
+  },
+  "design": "7 process pairs, alternating order (even pair: baseline first; odd pair: candidate first); samples pooled per arm over 7 processes",
+  "estimator": "pooled median and pooled p95 on ascending sorted samples, 0-based rank ceil((n-1)*f), not the usual ceil(n*f); per-pair medians reported",
+  "gates": {
+    "correctness": "search signature (IDs and score bits of all 40 queries) after the build and after the cache load identical between arms in every process and case",
+    "cost": "for every insert and cache-load case, candidate pooled p95 <= 1.10 x baseline pooled p95",
+    "benefit": "a search gain is stated for a case only if the candidate pooled median is lower and the candidate median is lower in at least 6 of 7 pairs; no gain is claimed for insert or cache load"
+  },
+  "host_rule": "start only after AIRust's 'frei zum Messen' in thread dc2b2f25 and with no /srv/az5-runner/projekte/airust/.testctl/lock; record load and the ten most CPU-intensive processes before every process; foreign load is reported and never turns a failure into a pass; no repetition to obtain a better result",
+  "raw_data": "runs.jsonl, host.jsonl, summary.json in this directory"
+}
