@@ -1,0 +1,21 @@
+{
+  "frozen_at": "2026-11-29T04:31:55Z",
+  "question": "Does the supersession-marker bookkeeping change the cost of the memory operations that the 0.6.4 criteria M5.1 to M5.5 bound?",
+  "baseline": "06ce9bfbb51d1e6586b2db4fcfaf7edc76ce3882 (release 0.6.5)",
+  "candidate": "0300c84 (contains b5f32c3, memory: re-evaluate supersession markers)",
+  "build": "cargo build --release --locked --features memory --example memory_benchmark, stable toolchain of the host, separate clean clones and separate target directories; examples/memory_benchmark.rs is identical in both sources",
+  "design": "5 rounds. Each round runs six processes: baseline and candidate, each in the modes versioned, memory0 and memory4; round r starts at position r mod 6 of that list. 100000 records per process, every operation is timed; the memory modes also time 20 freshness_report passes and 20 apply_retention passes, as in docs/validation-0.6.4.",
+  "metrics": "Per binary, as in the 0.6.4 analysis: pooled nearest-rank p95 of all timed operations per mode across the 5 rounds, the ratios memory0/versioned and memory4/versioned, the median resident-memory growth per mode, and the pooled p95 of the freshness and retention passes.",
+  "criteria_for_the_candidate": {
+    "M5.1": "memory0 p95 / versioned p95 <= 1.25",
+    "M5.2_amended": "memory4 pooled p95 <= 20 us per record",
+    "M5.3": "memory0 / versioned resident-memory growth <= 1.5",
+    "M5.4": "freshness pass p95 <= 1000 ms",
+    "M5.5": "retention pass p95 <= 1000 ms"
+  },
+  "regression_rule": "candidate p95 / baseline p95 is reported for memory0, memory4 and the retention pass. A ratio above 1.10 is reported as a regression and investigated.",
+  "host_difference": "The 0.6.4 criteria were measured on macOS arm64. The baseline is evaluated with the same criteria on this host. A criterion that fails for both binaries is reported as a host difference, not as a regression of this change, and stays reported as failed here.",
+  "host": "Shared Linux x86_64 host. The 1-minute load average is recorded before every process. No own build or test runs during the measurement. Foreign load is recorded, not excluded.",
+  "not_measured": "The benchmark stores no conflicting claims. The cost of re-evaluating a marker is therefore not part of these numbers.",
+  "rule": "No threshold or sample is changed or removed after the results are known. A failed or aborted run stays recorded."
+}

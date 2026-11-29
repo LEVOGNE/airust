@@ -1,0 +1,95 @@
+import json
+import math
+import os
+import statistics
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+class MemoryCost:
+    MODES = ("versioned", "memory0", "memory4")
+    ROUNDS = 5
+
+    def __init__(self, directory, binaries):
+        self.directory = Path(directory)
+        self.binaries = binaries
+        self.cells = [(label, mode) for label in binaries for mode in self.MODES]
+
+    def measure(self):
+        with (self.directory / "runs.txt").open("a") as runs:
+            for round_number in range(self.ROUNDS):
+                start = round_number % len(self.cells)
+                for label, mode in self.cells[start:] + self.cells[:start]:
+                    runs.write(f"{round_number} {label} {mode} {datetime.now(timezone.utc).isoformat()} load1={os.getloadavg()[0]:.2f}\n")
+                    runs.flush()
+                    output = subprocess.run([str(self.binaries[label]), mode], capture_output=True, text=True, check=True).stdout
+                    (self.directory / f"round-{round_number}-{label}-{mode}.json").write_text(output)
+                    print(round_number, label, mode, flush=True)
+
+    @staticmethod
+    def rank(values, p):
+        ordered = sorted(values)
+        return ordered[math.ceil(len(ordered) * p) - 1]
+
+    def runs(self, label, mode):
+        return [json.loads(path.read_text()) for path in sorted(self.directory.glob(f"round-*-{label}-{mode}.json"))]
+
+    def summary(self, label):
+        data = {mode: self.runs(label, mode) for mode in self.MODES}
+        p95 = {mode: self.rank([v for run in runs for v in run["op_latency_us"]], 0.95) for mode, runs in data.items()}
+        p50 = {mode: self.rank([v for run in runs for v in run["op_latency_us"]], 0.50) for mode, runs in data.items()}
+        growth = {mode: statistics.median(run["extra"]["rss_after_build_bytes"] - run["rss_baseline_bytes"] for run in runs) for mode, runs in data.items()}
+        freshness = [v for mode in ("memory0", "memory4") for run in data[mode] for v in run["extra"]["freshness_pass_ms"]]
+        retention = [v for mode in ("memory0", "memory4") for run in data[mode] for v in run["extra"]["retention_pass_ms"]]
+        result = {
+            "rounds": {mode: len(runs) for mode, runs in data.items()},
+            "op_p50_us": p50,
+            "op_p95_us": p95,
+            "remember0_over_upsert_p95": p95["memory0"] / p95["versioned"],
+            "remember4_over_upsert_p95": p95["memory4"] / p95["versioned"],
+            "rss_growth_median_bytes": growth,
+            "memory0_over_versioned_rss": growth["memory0"] / growth["versioned"],
+            "freshness_pass_p95_ms": self.rank(freshness, 0.95),
+            "retention_pass_p95_ms": self.rank(retention, 0.95),
+        }
+        result["gates"] = {
+            "M5.1_remember0_le_1_25": result["remember0_over_upsert_p95"] <= 1.25,
+            "M5.2_amended_remember4_le_20us": p95["memory4"] <= 20.0,
+            "M5.3_memory_le_1_5": result["memory0_over_versioned_rss"] <= 1.5,
+            "M5.4_freshness_le_1000ms": result["freshness_pass_p95_ms"] <= 1000,
+            "M5.5_retention_le_1000ms": result["retention_pass_p95_ms"] <= 1000,
+        }
+        return result
+
+    def analyze(self):
+        result = {label: self.summary(label) for label in self.binaries}
+        baseline, candidate = result["baseline"], result["candidate"]
+        ratios = {
+            "memory0_p95": candidate["op_p95_us"]["memory0"] / baseline["op_p95_us"]["memory0"],
+            "memory4_p95": candidate["op_p95_us"]["memory4"] / baseline["op_p95_us"]["memory4"],
+            "versioned_p95_control": candidate["op_p95_us"]["versioned"] / baseline["op_p95_us"]["versioned"],
+            "retention_pass_p95": candidate["retention_pass_p95_ms"] / baseline["retention_pass_p95_ms"],
+            "freshness_pass_p95": candidate["freshness_pass_p95_ms"] / baseline["freshness_pass_p95_ms"],
+        }
+        result["candidate_over_baseline"] = ratios
+        result["regressions_above_1_10"] = sorted(name for name, ratio in ratios.items() if name != "versioned_p95_control" and ratio > 1.10)
+        result["candidate_criteria_passed"] = all(candidate["gates"].values())
+        result["baseline_criteria_passed"] = all(baseline["gates"].values())
+        (self.directory / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
+        print(json.dumps(result, indent=2))
+
+
+class Command:
+    def main(self, arguments):
+        if len(arguments) != 4 or arguments[0] not in ("measure", "analyze"):
+            raise SystemExit("usage: memory_cost.py measure|analyze DIRECTORY BASELINE_BINARY CANDIDATE_BINARY")
+        cost = MemoryCost(arguments[1], {"baseline": Path(arguments[2]).resolve(), "candidate": Path(arguments[3]).resolve()})
+        if arguments[0] == "measure":
+            cost.measure()
+        cost.analyze()
+
+
+if __name__ == "__main__":
+    Command().main(sys.argv[1:])

@@ -1,0 +1,103 @@
+{
+  "baseline": {
+    "samples": 5,
+    "first_start_s": {
+      "min": 34.81427507000626,
+      "median": 41.50147054300032,
+      "max": 51.05967567599873
+    },
+    "second_start_s": {
+      "min": 0.08785885199904442,
+      "median": 0.10365641600219533,
+      "max": 0.12497559399344027
+    },
+    "write_transactions": [
+      188
+    ],
+    "database_bytes": [
+      118784
+    ],
+    "logical_dump_sha256": [
+      "5efbd38f7a8e611c68cef57ab7b65957bda3f591b93ad23dcf76a80d368ddb10"
+    ],
+    "rows": {
+      "settings": 13,
+      "translations": 155
+    },
+    "schema_objects": [
+      22
+    ],
+    "second_start_changed_database": false,
+    "device_flushes_first_start": [
+      1573,
+      2099,
+      2124,
+      2169,
+      2390
+    ],
+    "load1_before_first_start": [
+      4.63,
+      5.17,
+      5.84,
+      9.03,
+      14.74
+    ],
+    "sync_calls_first_start_under_strace": {
+      "fsync": 753
+    }
+  },
+  "candidate": {
+    "samples": 5,
+    "first_start_s": {
+      "min": 0.1859758970022085,
+      "median": 0.3134169910044875,
+      "max": 0.37665164599457057
+    },
+    "second_start_s": {
+      "min": 0.08263834100216627,
+      "median": 0.09878908699465683,
+      "max": 0.1862092939991271
+    },
+    "write_transactions": [
+      1
+    ],
+    "database_bytes": [
+      118784
+    ],
+    "logical_dump_sha256": [
+      "5efbd38f7a8e611c68cef57ab7b65957bda3f591b93ad23dcf76a80d368ddb10"
+    ],
+    "rows": {
+      "settings": 13,
+      "translations": 155
+    },
+    "schema_objects": [
+      22
+    ],
+    "second_start_changed_database": false,
+    "device_flushes_first_start": [
+      8,
+      14,
+      14,
+      18,
+      19
+    ],
+    "load1_before_first_start": [
+      3.77,
+      6.09,
+      6.09,
+      14.74,
+      14.74
+    ],
+    "sync_calls_first_start_under_strace": {
+      "fsync": 5
+    }
+  },
+  "claims": {
+    "improvement_every_candidate_first_start_below_every_baseline": true,
+    "second_start_candidate_median_over_baseline_median": 0.9530436301460065,
+    "second_start_not_slower_within_1_25": true,
+    "logical_content_identical": true,
+    "first_start_median_ratio_baseline_over_candidate": 132.41614760575027
+  }
+}

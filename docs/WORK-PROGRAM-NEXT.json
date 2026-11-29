@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "milestone": "after-0.6.4-to-1.0",
+  "milestone": "after-0.6.5-to-1.0",
   "direction": "Evidence-led evolution; conditional version targets, no blanket future publication authorization.",
   "priorities": [
     "memory safety",
@@ -36,7 +36,7 @@
       "priority": "P0",
       "category": 9,
       "name": "Release 0.6.5",
-      "status": "authorized_2026-11-29_release_in_progress",
+      "status": "published_verified",
       "authorization": "User instruction of 2026-11-29: merge, push, tag, publish to crates.io and create the GitHub release; standing authorization for later versions that pass the complete release gates.",
       "acceptance": "The gates in docs/validation-0.6.5/RELEASE.md pass on the release commit; source, tag, package and registry identities agree. Never republish or move an existing tag.",
       "evidence": [
@@ -44,7 +44,8 @@
         "docs/validation-0.6.5/README.md",
         "docs/SESSION-HANDOFF.md"
       ],
-      "rehearsal": "On 5a529f7: cargo package and publish --dry-run passed (crate SHA-256 7cd8489d..., 4221 files); extracted-package consumers passed on Rust 1.89.0 and 1.92.0; RustSec audit found no vulnerability in the three locks. These identities belong to 5a529f7 and must be repeated on the release commit."
+      "rehearsal": "On 5a529f7: cargo package and publish --dry-run passed (crate SHA-256 7cd8489d..., 4221 files); extracted-package consumers passed on Rust 1.89.0 and 1.92.0; RustSec audit found no vulnerability in the three locks. These identities belong to 5a529f7 and must be repeated on the release commit.",
+      "result": "Tag v0.6.5 on 06ce9bf; crates.io checksum eccc614d40c44ae126a7d88efa443e5726e6d2e1767292d4fa184aaa40e8d751, anonymous download byte-identical; GitHub release with crate, SHA256SUMS and manifest; master CI 46223006446 and tag CI 46224537979 passed 6 of 6 jobs."
     },
     {
       "id": "HOST1",
@@ -139,13 +140,16 @@
       "priority": "P2",
       "category": 5,
       "name": "Lifetime of memory supersession markers",
-      "status": "approved_2026-11-29_next_patch",
+      "status": "complete",
       "observed": "After forgetting (or retention-removing, or rewriting) the superseding record, the older record stays marked superseded_by a record that no longer conflicts or exists, and raises no new conflicts although it is live and searchable.",
-      "proposal": "Keep a reverse index from superseding to superseded records; clear markers when the superseding record is removed or no longer conflicts; report cleared markers through an additive accessor. Needs a decision because RememberOutcome and RetentionReport have public fields and cannot report the change without an API addition.",
       "evidence": [
-        "tests/memory.rs::a_supersession_marker_outlives_its_forgotten_superseding_record",
-        "docs/MEMORY.md"
-      ]
+        "commit b5f32c3",
+        "tests/memory.rs (six marker tests)",
+        "tests/support/fuzz_memory.rs (marker model)",
+        "docs/MEMORY.md",
+        "docs/validation-0.6.6/README.md"
+      ],
+      "result": "forget, apply_retention and remember evaluate the records a removed or rewritten record had superseded; MemoryStore::superseded_records lists them. Format 1 unchanged; import restores markers as written. Cost against 0.6.5: pooled p95 factor 1.02 without claims, 0.99 with four claims."
     },
     {
       "id": "DOC1",
@@ -224,6 +228,21 @@
       "observed": "Failed in 4 of 19 serial comparisons on the earlier host. Freeze a policy before any new measurement; numbers from the new host are a new configuration."
     },
     {
+      "id": "MEMCOST1",
+      "priority": "P2",
+      "category": 8,
+      "also_categories": [
+        5
+      ],
+      "name": "Memory cost criterion M5.2 is not met on the Linux host",
+      "status": "failed_under_foreign_load_quiet_repetition_open",
+      "observed": "remember with four claims: pooled p95 20.85 us for 0.6.5 and 20.57 us for 0.6.6 on the shared Linux host with a 1-minute load of 2.7 to 5.3; every round of both versions was above 20 us. The limit of 20 us was set and passed on macOS arm64 with 7.67 us.",
+      "acceptance": "Repeat the frozen design of docs/validation-0.6.6/evidence-2026-11-29/memory-cost on a host without foreign load. Report the result either way; do not change the limit after the result.",
+      "evidence": [
+        "docs/validation-0.6.6/evidence-2026-11-29/memory-cost/summary.json"
+      ]
+    },
+    {
       "id": "SIZE1",
       "priority": "P3",
       "category": 8,
@@ -237,9 +256,17 @@
       "priority": "P3",
       "category": 8,
       "name": "First start of the web server with a new database is slow on a rotational disk",
-      "status": "approved_2026-11-29_next_patch_measure_first",
+      "status": "complete",
       "observed": "Linux host, rotational data disk, under load: the first start in an empty directory answered after 37 s, a second start after 0.24 s. The seeding in src/web/db.rs runs without one enclosing transaction; that this causes the delay is likely and unverified.",
-      "acceptance": "Measure first-start time before and after on the same disk without foreign load; keep the created database content byte-identical or document the difference."
+      "acceptance": "Measure first-start time before and after on the same disk without foreign load; keep the created database content byte-identical or document the difference.",
+      "also_reported_as": "OPT09 of the analysis report of 2026-11-29",
+      "result": "Database::open initializes in one immediate transaction. First start on the rotational disk: median 41.5 s before, 0.31 s after (five alternating samples each, foreign load recorded); fsync calls 753 to 5; logical database content identical; second start unchanged.",
+      "evidence": [
+        "commit 0300c84",
+        "tests/web.rs::a_new_database_is_initialized_in_one_write_transaction",
+        "tests/web.rs::a_failed_initialization_leaves_the_database_unchanged",
+        "docs/validation-0.6.6/evidence-2026-11-29/first-start/"
+      ]
     },
     {
       "id": "SCHED1",
@@ -251,6 +278,168 @@
         "systemd --user timer or cron on the Linux host",
         "scheduled GitHub workflow with cached .testctl state"
       ]
+    },
+    {
+      "id": "OPT01",
+      "priority": "P1",
+      "category": 2,
+      "also_categories": [
+        5
+      ],
+      "name": "Deleted IDs keep a revision head forever",
+      "status": "awaiting_user_decision_on_the_contract",
+      "observed": "VersionedIndex keeps a deleted head per ID (documented in docs/VERSIONING.md); the history limit trims only the journal. A memory store that keeps receiving new IDs and removes them by retention grows without bound in tracked IDs and in its snapshot. When a snapshot exceeds the import budget is unmeasured.",
+      "options": [
+        "Explicit limit for tracked IDs with a clean rejection that keeps existing data",
+        "Optional compaction with a persisted revision floor, after which a removed ID counts as absent again"
+      ],
+      "decision_needed": "Whether ExpectedRevision::Absent must keep recognizing an ID that was deleted earlier. MemoryLimits has public fields, so a new limit needs an additive API.",
+      "acceptance": "200,000 unique IDs in batches reduced to 1,000 live records: the agreed bound holds, old snapshots stay readable, Absent and stale Exact revisions give the agreed result before and after export, and a limit error keeps the existing data.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT06",
+      "priority": "P1",
+      "category": 8,
+      "also_categories": [
+        2
+      ],
+      "name": "Web vector search builds a dense vector over the whole vocabulary per entry",
+      "status": "code_path_confirmed_by_reading_measure_first",
+      "observed": "src/web/vectordb.rs similarity_search tokenizes every entry three times, builds one dense TF-IDF vector of vocabulary length per entry and sorts all results before truncating; the stored embedding_json is not used for scoring. compute_embedding_for_storage stores a dense vector of the vocabulary size at insertion time.",
+      "acceptance": "A sparse computation in the same term order returns identical entry IDs, score bits and order as the dense reference for empty texts, unknown words, Unicode, ties and several collection sizes; search time and database bytes are measured before and after. The stored format is a separate decision.",
+      "boundary": "The functions of web::vectordb are public; signatures and stored bytes stay unchanged in the first step.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT03",
+      "priority": "P1",
+      "category": 2,
+      "also_categories": [
+        8
+      ],
+      "name": "Break down the memory of the lexical index",
+      "status": "open_measurement_first",
+      "depends_on": [
+        "ASSET1"
+      ],
+      "observed": "Term frequencies are held per document and in the postings. 1,368.677 MiB live heap after loading the canonical corpus of 167,942 entries is a historical figure of the whole server state on the earlier host (docs/CHANGES-0.5.0.md). The share of the two tables and today's value on Linux are unknown; the canonical corpus is not on this host.",
+      "acceptance": "First delivery is a heap breakdown by postings, document term tables, text and metadata. A layout change is accepted only if live heap and resident memory fall, the frozen BM25 and TF-IDF signatures stay identical and p95 keeps an agreed budget.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT02",
+      "priority": "P2",
+      "category": 8,
+      "name": "Reuse vector norms in exact vector search",
+      "status": "reported_unmeasured_open",
+      "observed": "cosine_similarity recomputes the query norm and the document norm for every admitted vector (src/semantic.rs, exact re-scoring in src/ann.rs).",
+      "acceptance": "Identical IDs and score bits for exact, hybrid and ANN search over filters, thresholds, replace, delete and cache round trip; p50/p95 and the added memory per vector reported as a pair.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT07",
+      "priority": "P2",
+      "category": 8,
+      "name": "Skip a Unicode normalization pass for text that is already normalized",
+      "status": "reported_unmeasured_open",
+      "observed": "Non-ASCII text runs through NFKC, lowercase and NFKC again (src/text.rs).",
+      "acceptance": "Output and index signatures identical to the current path for single scalar values and mixed sequences including combining marks, Hangul and dotted capital I; the added check is measured on ASCII, mixed and non-normalized text.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT11",
+      "priority": "P2",
+      "category": 8,
+      "also_categories": [
+        2
+      ],
+      "name": "Fewer temporary allocations in relate and fuzzy matching",
+      "status": "reported_unmeasured_open",
+      "observed": "relate builds word sets and copies explanations before the top-k selection; the fuzzy path computes the word overlap before the length filter and decodes the query repeatedly (src/index.rs, src/matching.rs).",
+      "acceptance": "Identical IDs, score bits, shared terms and similarity for frequent words, stop words, Unicode, ties, limits and cancellation; cancellation returns no partial result; allocations and time measured separately for both paths.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT10",
+      "priority": "P2",
+      "category": 8,
+      "also_categories": [
+        4
+      ],
+      "name": "Load full texts of the disk index after ranking",
+      "status": "reported_unmeasured_open",
+      "observed": "The search query of src/disk_index.rs selects the body, orders by BM25 and ID and has no SQL LIMIT; Rust stops iterating early. Whether SQLite carries all bodies through its sorter is unknown.",
+      "acceptance": "Query plan and SQLite compile options recorded first. Revision, hits, scores, matched terms and errors identical for frequent, rare and missing words, ties, selective filters and the limits around ScanLimit; I/O and latency documented at 100,000 and one million entries.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT04",
+      "priority": "P2",
+      "category": 3,
+      "also_categories": [
+        8
+      ],
+      "name": "Start cost and idle behaviour of the process pool",
+      "status": "reported_unmeasured_open",
+      "depends_on": [
+        "LAT1"
+      ],
+      "observed": "Every new native worker gets a newly copied and hashed model snapshot of 470,883,696 bytes; an idle worker is handed out without a liveness check; there is no timed idle reduction.",
+      "acceptance": "Snapshot, session setup and first inference measured separately. A worker that ended while idle is detected at the next acquire and replaced within the existing budget; release, process cleanup, asset identity and snapshot lifetime are checked.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT08",
+      "priority": "P2",
+      "category": 8,
+      "name": "Parallel preparation while building the index",
+      "status": "hypothesis_open_after_OPT07",
+      "depends_on": [
+        "OPT07"
+      ],
+      "observed": "Validation, normalization, tokenization and insertion run serially (src/index.rs). The parallelizable share is a hypothesis.",
+      "acceptance": "Parsing, document preparation and insertion measured separately first. With 1, 2, 8 and 32 threads the signatures, the first reported error and the order stay the same; accepted only with a measured build-time gain and documented peak resident memory.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT12",
+      "priority": "P3",
+      "category": 7,
+      "also_categories": [
+        8
+      ],
+      "name": "MCP response construction and candidate budget",
+      "status": "reported_unmeasured_open",
+      "observed": "For five requested hits MCP sets the candidate budget to 100; the retrieval response is parsed from JSON back into a value before the output budget is checked (src/mcp.rs, src/retrieval.rs).",
+      "acceptance": "Retrieval and response construction profiled separately first. Without an explicit contract change every field and budget decision stays the same per RPC ID, including text block, structured data, sources, byte limits and errors.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT13",
+      "priority": "P3",
+      "category": 8,
+      "name": "Web training after one new example retrains everything",
+      "status": "reported_unmeasured_open",
+      "observed": "A successful insert copies all examples and retrains every agent under the write lock (src/web/routes.rs, src/web/state.rs).",
+      "acceptance": "After a series of single inserts the IDs, predictions, weights and agent states equal a complete training; insert time and the wait of parallel chat requests measured at 1,000 and 100,000 examples.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+    },
+    {
+      "id": "OPT05",
+      "priority": "P3",
+      "category": 6,
+      "also_categories": [
+        8
+      ],
+      "name": "INT8 reranker and shorter sequence length as separate experiments",
+      "status": "awaiting_frozen_questions_and_quality_threshold",
+      "depends_on": [
+        "Q1"
+      ],
+      "observed": "No speed or quality result exists for a quantized model or a shorter input length in AIRust.",
+      "acceptance": "Each variant has its own asset or recipe identity and is compared on the same frozen questions, judgments and candidate prefixes against a quality threshold agreed before the run.",
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
     },
     {
       "id": "OBS1",
@@ -449,10 +638,10 @@
       "category": 9
     }
   ],
-  "next_action": "Release 0.6.5 was authorized on 2026-11-29 together with a standing authorization for later versions that pass the complete release gates; docs/validation-0.6.5/RELEASE.md governs its publication status. Verify tag, registry version, release page and local-lab/release-0.6.5-2026-11-29/ before repeating a step. Next engineering work: MEM2 (supersession-marker lifetime) and PERF1 (first start with a new database) as the next patch. SCHED1 is open. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 is published and closed. 0.6.6 (MEM2, PERF1) is prepared on work-0.6.6 and is released under the standing authorization once every gate of docs/validation-0.6.6/RELEASE.md has passed on the release commit; verify tag, registry version, release page and local-lab/release-0.6.6-2026-11-29/ before repeating a step. Next engineering work: the OPT items of the analysis report (measure first; OPT07, OPT06 step 1 and OPT02 are prepared by the analysis agent on branches for review), MEMCOST1, SCHED1. OPT01 needs a user decision. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
-  "active_work_receipt": "docs/validation-0.6.5/RELEASE.md",
-  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.4",
+  "active_work_receipt": "docs/validation-0.6.6/RELEASE.md",
+  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.5",
   "categories": {
     "1": "critical defects and security",
     "2": "memory and resource management",

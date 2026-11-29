@@ -22,6 +22,18 @@ On 2026-11-29 the user authorized merging, pushing and publishing **0.6.5**: the
 - **Deep checks.** Miri, the repeated concurrency suite, the stress examples and deep fuzzing ran on the candidate `5a529f7` ([validation record](README.md)). The release commit differs from that candidate in documentation only. The test control decides from its input fingerprints which of these checks run again; the release manifest states which results were executed on the release commit and which were reused.
 - **Native assets.** The model files and ONNX Runtime of the earlier host were not moved. They were downloaded again on 2026-11-29 from the pinned sources and verified against the recorded sizes and SHA-256 values: the model by `scripts/download_reranker.py` against `docs/models/mmarco-minilm-v2.json`, the runtime against the wheel pinned in the hosted native-worker job.
 
+## Result (2026-11-29)
+
+All gates passed, and 0.6.5 is published.
+
+- **Source.** Release commit `06ce9bf`; annotated tag `v0.6.5` (tag object `7ce6fee`).
+- **Package.** `airust-0.6.5.crate`, 7,694,034 bytes, 4,223 files, SHA-256 `eccc614d40c44ae126a7d88efa443e5726e6d2e1767292d4fa184aaa40e8d751`. The anonymous registry download and the GitHub release asset are byte-identical to the local package.
+- **Test control.** `full` run `20261129T040219Z-dac7a45c` on `06ce9bf` executed every quick and full check fresh: 266 default tests, 969 all-feature tests (1 ignored), the complete `test.sh` with 1,532 test passes, Rust 1.89 and 1.92, the PDF backend. It reused the 13 Miri groups of run `20261128T205951Z-7c6a7fcc` because their inputs and configuration were identical. Before it, `quick --candidate` run `20261129T034730Z-e1079ea6` on `06ce9bf` executed the concurrency suite and five short ASAN fuzz runs without an artifact.
+- **Not executed again on the release commit.** The repeated concurrency suite, the stress examples and the deep fuzz runs: they ran on `5a529f7`, whose source is identical.
+- **Consumers.** Ten runs against the extracted package with Rust 1.89.0 and 1.92.0; the native worker with Rust 1.92.0 completed 8 load, score and drop cycles of 80 scored results each with bit-identical scores and an empty snapshot directory after every drop; a registry consumer with Rust 1.89.0 built the memory guide example from crates.io.
+- **Audit.** `cargo-audit` 0.23.0, advisory database `3eebb90`: no vulnerability in the three lock files; maintenance notices for `chrono`, `paste`, `ttf-parser`, and `anymap2` in the backend lock.
+- **Hosted CI.** Master run 46223006446 and tag run 46224537979: 6 of 6 jobs each, on Linux and macOS arm64.
+
 ## Limits
 
 - **Platforms.** Local checks ran on Linux x86_64 only. macOS arm64 is covered by hosted CI. Windows and Intel macOS are not covered.

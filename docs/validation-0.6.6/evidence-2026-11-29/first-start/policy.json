@@ -1,0 +1,16 @@
+{
+  "frozen_at": "2026-11-29T04:31:55Z",
+  "question": "How long does the first start of the web server take with a new database, before and after the single-transaction initialization, and is the created database the same?",
+  "baseline": "06ce9bfbb51d1e6586b2db4fcfaf7edc76ce3882 (release 0.6.5)",
+  "candidate": "0300c84 (web: initialize the database in one write transaction)",
+  "build": "cargo build --release --locked --features web --bin airust, stable toolchain of the host, separate clean clones and separate target directories",
+  "design": "5 rounds. Each round measures both binaries, the order rotates by round. One sample: create an empty directory on the data disk, start 'airust --port PORT' there, measure from process start until the first complete HTTP response on '/', stop the server, start it again in the same directory, measure the same interval, stop it.",
+  "metrics": "Every sample is kept. Reported per binary: minimum, median and maximum of the first start and of the second start; the committed write transactions (database header bytes 24..28), size and SHA-256 of the logical dump of the created database; whether the second start changed the database. One additional untimed start per binary under strace counts fsync and fdatasync calls.",
+  "host": "Shared Linux x86_64 host, rotational data disk. Before every start the 1-minute load average is recorded, and the write and flush counters of the block device before and after it. No own build or test runs during the measurement. Foreign load is recorded, not excluded.",
+  "claims": {
+    "improvement": "An improvement of the first start is claimed only if every candidate first-start sample is below every baseline first-start sample.",
+    "second_start": "The second start counts as not slower if the candidate median is at most 1.25 times the baseline median; otherwise it is reported as a regression.",
+    "content": "The logical dump of the created database must be identical for both binaries; any difference is reported."
+  },
+  "rule": "No threshold or sample is changed or removed after the results are known. A failed or aborted run stays recorded."
+}

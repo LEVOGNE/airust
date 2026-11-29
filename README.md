@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.5/assets/airust-logo-512.png" alt="AIRust logo" width="180"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.6/assets/airust-logo-512.png" alt="AIRust logo" width="180"></p>
 
 # AIRust
 
@@ -16,7 +16,7 @@ AIRust stores, finds and returns evidence. It does not generate answers and it i
 
 **Small by design.** With the optional `web` feature, AIRust is a single server binary of about 13 MB with a built-in DOS-style terminal, using about 12 MB of memory when idle (macOS arm64, stripped release build, measured for 0.6.5). No Python, Node, Docker or external AI service is required.
 
-<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.5/assets/airust-terminal.png" alt="AIRust web terminal showing HELP and an answered question" width="720"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.6/assets/airust-terminal.png" alt="AIRust web terminal showing HELP and an answered question" width="720"></p>
 
 ## Start in 15 minutes
 
@@ -28,7 +28,7 @@ Use Rust 1.89 or newer. Add the published library:
 
 ```toml
 [dependencies]
-airust = { version = "=0.6.5", default-features = false }
+airust = { version = "=0.6.6", default-features = false }
 ```
 
 ```rust
@@ -70,7 +70,7 @@ Keep the snapshot together with its passages. Resolve citations against that rev
 Install the published read-only MCP executable:
 
 ```bash
-cargo install airust --version 0.6.5 --locked --no-default-features --features mcp --bin airust-mcp
+cargo install airust --version 0.6.6 --locked --no-default-features --features mcp --bin airust-mcp
 airust-mcp --knowledge /absolute/path/knowledge.json
 ```
 
@@ -117,7 +117,9 @@ The [historical 0.4.4 comparison](docs/HONEST-COMPARISON-0.4.4.md) found no gene
 
 ## Recent releases
 
-**AIRust 0.6.5** replaces the web dashboard with a DOS-style terminal and enforces the web Content Security Policy. See the [changelog](CHANGELOG.md).
+**AIRust 0.6.6** re-evaluates a memory supersession marker when its superseding record is removed or stops conflicting, and initializes a new web database in one transaction, which shortens the first start on a slow disk. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.6/README.md).
+
+AIRust 0.6.5 replaced the web dashboard with a DOS-style terminal and enforced the web Content Security Policy.
 
 AIRust 0.6.4 added an optional [memory lifecycle](docs/MEMORY.md): per-record provenance, caller-declared claims with explicit conflict policies, reported retention and source freshness in search results. Read [scope and criteria](docs/validation-0.6.4/SCOPE.md) and [release validation](docs/validation-0.6.4/RELEASE.md).
 

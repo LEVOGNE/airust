@@ -1,0 +1,141 @@
+import hashlib
+import http.client
+import json
+import os
+import shutil
+import signal
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+class FirstStart:
+    READY_TIMEOUT = 300.0
+    POLL = 0.005
+
+    def __init__(self, parent, port, device, results):
+        self.parent = Path(parent)
+        self.port = port
+        self.device = device
+        self.results = Path(results)
+
+    def disk(self):
+        for line in Path("/proc/diskstats").read_text().splitlines():
+            fields = line.split()
+            if fields[2] == self.device:
+                return {"writes": int(fields[7]), "sectors_written": int(fields[9]), "flushes": int(fields[18]) if len(fields) > 18 else None}
+        return None
+
+    def ready(self, process, started):
+        deadline = started + self.READY_TIMEOUT
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise RuntimeError(f"server exited with {process.returncode} before answering")
+            try:
+                connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=2)
+                connection.request("GET", "/")
+                status = connection.getresponse().status
+                connection.close()
+                return time.monotonic() - started, status
+            except OSError:
+                time.sleep(self.POLL)
+        raise RuntimeError("server did not answer within the timeout")
+
+    def start(self, command, directory):
+        before = self.disk()
+        load = os.getloadavg()[0]
+        started = time.monotonic()
+        process = subprocess.Popen(command, cwd=directory, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.environment(directory))
+        try:
+            seconds, status = self.ready(process, started)
+        finally:
+            process.send_signal(signal.SIGTERM)
+            try:
+                process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+        after = self.disk()
+        return {"seconds": seconds, "http_status": status, "load1_before": load,
+                "device_writes": after["writes"] - before["writes"] if before and after else None,
+                "device_sectors_written": after["sectors_written"] - before["sectors_written"] if before and after else None,
+                "device_flushes": after["flushes"] - before["flushes"] if before and after and before["flushes"] is not None else None}
+
+    def environment(self, directory):
+        return {"PATH": os.environ["PATH"], "HOME": str(directory), "AIRUST_RUNTIME_DIR": str(Path(directory) / "runtime"), "LANG": "C.UTF-8"}
+
+    def database(self, directory):
+        path = Path(directory) / "airust.db"
+        header = path.read_bytes()[:100]
+        connection = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            dump = "\n".join(connection.iterdump())
+            rows = {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] for table in ("settings", "translations")}
+            objects = connection.execute("SELECT COUNT(*) FROM sqlite_master").fetchone()[0]
+        finally:
+            connection.close()
+        return {"bytes": path.stat().st_size, "change_counter": int.from_bytes(header[24:28], "big"),
+                "logical_dump_sha256": hashlib.sha256(dump.encode()).hexdigest(), "rows": rows, "schema_objects": objects}
+
+    def sample(self, label, binary, round_number, position):
+        directory = tempfile.mkdtemp(prefix=f"first-start-{label}-", dir=self.parent)
+        try:
+            command = [str(binary), "--port", str(self.port)]
+            first = self.start(command, directory)
+            database = self.database(directory)
+            second = self.start(command, directory)
+            again = self.database(directory)
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
+        return {"label": label, "round": round_number, "position": position, "at": datetime.now(timezone.utc).isoformat(),
+                "first_start": first, "second_start": second, "database": database,
+                "second_start_changed_database": again != database}
+
+    def syscalls(self, label, binary):
+        directory = tempfile.mkdtemp(prefix=f"syscalls-{label}-", dir=self.parent)
+        trace = Path(directory) / "strace.txt"
+        try:
+            command = ["strace", "-f", "-c", "-e", "trace=fsync,fdatasync", "-o", str(trace), str(binary), "--port", str(self.port)]
+            self.start(command, directory)
+            counts = {}
+            for line in trace.read_text().splitlines():
+                fields = line.split()
+                if fields and fields[-1] in ("fsync", "fdatasync"):
+                    counts[fields[-1]] = int(fields[3])
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
+        return {"label": label, "first_start_sync_calls_under_strace": counts}
+
+    def run(self, binaries, rounds):
+        labels = list(binaries)
+        with self.results.open("a") as output:
+            for round_number in range(rounds):
+                order = labels[round_number % len(labels):] + labels[:round_number % len(labels)]
+                for position, label in enumerate(order):
+                    record = self.sample(label, binaries[label], round_number, position)
+                    output.write(json.dumps(record, sort_keys=True) + "\n")
+                    output.flush()
+                    print(label, round_number, round(record["first_start"]["seconds"], 3), round(record["second_start"]["seconds"], 3), flush=True)
+            for label in labels:
+                record = self.syscalls(label, binaries[label])
+                output.write(json.dumps(record, sort_keys=True) + "\n")
+                output.flush()
+                print(label, record["first_start_sync_calls_under_strace"], flush=True)
+
+
+class Command:
+    def main(self, arguments):
+        if len(arguments) < 7 or len(arguments) % 2 != 1:
+            raise SystemExit("usage: first_start.py PARENT_DIR PORT DEVICE RESULTS ROUNDS LABEL BINARY [LABEL BINARY ...]")
+        parent, port, device, results, rounds = arguments[0], int(arguments[1]), arguments[2], arguments[3], int(arguments[4])
+        pairs = arguments[5:]
+        binaries = {pairs[index]: Path(pairs[index + 1]).resolve() for index in range(0, len(pairs), 2)}
+        FirstStart(parent, port, device, results).run(binaries, rounds)
+
+
+if __name__ == "__main__":
+    Command().main(sys.argv[1:])

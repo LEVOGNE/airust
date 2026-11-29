@@ -1,0 +1,80 @@
+{
+  "baseline": {
+    "rounds": {
+      "versioned": 5,
+      "memory0": 5,
+      "memory4": 5
+    },
+    "op_p50_us": {
+      "versioned": 4.109999999999999,
+      "memory0": 5.14,
+      "memory4": 13.65
+    },
+    "op_p95_us": {
+      "versioned": 7.57,
+      "memory0": 9.04,
+      "memory4": 20.849999999999998
+    },
+    "remember0_over_upsert_p95": 1.1941875825627475,
+    "remember4_over_upsert_p95": 2.7542932628797883,
+    "rss_growth_median_bytes": {
+      "versioned": 211976192,
+      "memory0": 250609664,
+      "memory4": 386990080
+    },
+    "memory0_over_versioned_rss": 1.1822538259390942,
+    "freshness_pass_p95_ms": 44.294371,
+    "retention_pass_p95_ms": 21.960386,
+    "gates": {
+      "M5.1_remember0_le_1_25": true,
+      "M5.2_amended_remember4_le_20us": false,
+      "M5.3_memory_le_1_5": true,
+      "M5.4_freshness_le_1000ms": true,
+      "M5.5_retention_le_1000ms": true
+    }
+  },
+  "candidate": {
+    "rounds": {
+      "versioned": 5,
+      "memory0": 5,
+      "memory4": 5
+    },
+    "op_p50_us": {
+      "versioned": 4.16,
+      "memory0": 5.231000000000001,
+      "memory4": 13.6
+    },
+    "op_p95_us": {
+      "versioned": 7.669999999999999,
+      "memory0": 9.24,
+      "memory4": 20.57
+    },
+    "remember0_over_upsert_p95": 1.2046936114732727,
+    "remember4_over_upsert_p95": 2.6818774445893094,
+    "rss_growth_median_bytes": {
+      "versioned": 211992576,
+      "memory0": 250597376,
+      "memory4": 387010560
+    },
+    "memory0_over_versioned_rss": 1.1821044903006415,
+    "freshness_pass_p95_ms": 43.040085,
+    "retention_pass_p95_ms": 21.760233,
+    "gates": {
+      "M5.1_remember0_le_1_25": true,
+      "M5.2_amended_remember4_le_20us": false,
+      "M5.3_memory_le_1_5": true,
+      "M5.4_freshness_le_1000ms": true,
+      "M5.5_retention_le_1000ms": true
+    }
+  },
+  "candidate_over_baseline": {
+    "memory0_p95": 1.0221238938053099,
+    "memory4_p95": 0.9865707434052758,
+    "versioned_p95_control": 1.0132100396301187,
+    "retention_pass_p95": 0.9908857248684062,
+    "freshness_pass_p95": 0.9716829481560987
+  },
+  "regressions_above_1_10": [],
+  "candidate_criteria_passed": false,
+  "baseline_criteria_passed": false
+}

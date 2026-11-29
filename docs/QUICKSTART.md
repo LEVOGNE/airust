@@ -9,7 +9,7 @@ Every Rust example on this page is compiled and run by `cargo test --all-feature
 ```bash
 cargo new airust-demo
 cd airust-demo
-cargo add airust@0.6.5 --no-default-features
+cargo add airust@0.6.6 --no-default-features
 ```
 
 Default features are empty. If that version is not on [crates.io](https://crates.io/crates/airust) yet, use the newest one listed there.
@@ -61,7 +61,7 @@ Search is lexical (BM25 by default). A score ranks results; it is not a probabil
 To show where a result comes from, bind the text to an identified revision of its source. Add the `documents` feature:
 
 ```bash
-cargo add airust@0.6.5 --no-default-features --features documents
+cargo add airust@0.6.6 --no-default-features --features documents
 ```
 
 ```rust
@@ -118,7 +118,7 @@ AIRust does not generate text. An agent or a local model asks it for evidence an
 ```
 
 ```bash
-cargo install airust --version 0.6.5 --locked --no-default-features --features mcp --bin airust-mcp
+cargo install airust --version 0.6.6 --locked --no-default-features --features mcp --bin airust-mcp
 airust-mcp --knowledge /absolute/path/knowledge.json
 ```
 

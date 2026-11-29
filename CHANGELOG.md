@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.6 — 2026-11-29: supersession-marker lifetime and web database initialization
+
+Two fixes, each with tests that failed before. Evidence and measurements are in the [validation record](docs/validation-0.6.6/README.md).
+
+- **Memory supersession markers.** A `superseded_by` marker is evaluated again when its superseding record is forgotten, removed by retention or stored again. It stays while that record still conflicts. Otherwise it moves, under `SupersedeOlder`, to the most recently written record that was written later and conflicts, or it is cleared; under `Report` and `Reject` it is only cleared. Before, the marker stayed, named a missing record, and the marked record raised no new conflicts. The new `MemoryStore::superseded_records(id)` lists the records marked by an ID. Format 1 is unchanged, and import restores markers as written: a snapshot of 0.6.4 or 0.6.5 keeps a marker of a missing record until the marked record is stored again ([guide](docs/MEMORY.md#lifetime-of-a-supersession-marker)).
+  - **Behaviour change.** An application that relied on a marker surviving the removal of its superseding record now sees it cleared or moved.
+  - **Tests.** The test that pinned the earlier behaviour is replaced by six tests of the new one. The fuzz campaign checks every marker against an independent model after each operation.
+  - **Cost.** Against 0.6.5 on the same host the pooled p95 of `remember` changed by a factor of 1.02 without claims and 0.99 with four claims; the control without memory code differs by 1.01.
+- **Web database initialization.** `Database::open` creates tables and lookup indexes and stores the default settings and translations in one immediate transaction instead of 188 separate write transactions. A start that fails halfway leaves the database unchanged. Before, it left a partly initialized database, which later starts no longer treated as new and which therefore never received its lookup indexes. Opening an initialized database writes nothing, as before.
+  - **Measured** on a rotational disk of a shared Linux host, five alternating samples per version: the first start with a new database answered after 34.8 to 51.1 s (median 41.5 s) with 0.6.5 and after 0.19 to 0.38 s (median 0.31 s) with this version. `fsync` calls of the first start fell from 753 to 5. The second start is unchanged (median 0.104 s and 0.099 s). The logical content of the created database is identical.
+  - A faster disk makes the difference smaller; that was not measured.
+
+Known limit, recorded with this release: on the Linux host the 0.6.4 cost criterion M5.2 (`remember` with four claims at most 20 µs p95) is not met by 0.6.5 or by this version (20.85 µs and 20.57 µs under foreign load). It was set and passed on macOS arm64 with 7.67 µs. A repetition on a quiet host is open.
+
 ## 0.6.5 — 2026-11-29: DOS-style web terminal and review fixes
 
 Replace the web dashboard with a single-column, DOS-style terminal:

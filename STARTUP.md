@@ -1,6 +1,6 @@
 # Start AIRust
 
-Choose the task you need below. AIRust 0.6.5 adds the DOS-style web terminal with an enforced Content Security Policy. It keeps the optional `memory` lifecycle of 0.6.4, the bounded local pilot/live profiles, reranking settings, offline preflight and resource controls, the opt-in native-model process owner of 0.6.2, and adds a bounded worker pool and security fixes. Registry examples select 0.6.5. See the [0.6.5 validation record](docs/validation-0.6.5/README.md) for its checks and publication state, and the [0.6.4 release validation](docs/validation-0.6.4/RELEASE.md) for the open limits. New to AIRust? Start with the [quickstart](docs/QUICKSTART.md). Use Rust 1.89 for provider-neutral code, Rust 1.92 for local ONNX adapters, and Python 3.11 or newer for the repository checks.
+Choose the task you need below. AIRust 0.6.6 fixes the lifetime of memory supersession markers and initializes a new web database in one transaction. It keeps the DOS-style web terminal with an enforced Content Security Policy of 0.6.5, the optional `memory` lifecycle of 0.6.4, the bounded local pilot/live profiles, reranking settings, offline preflight and resource controls, the opt-in native-model process owner of 0.6.2, and adds a bounded worker pool and security fixes. Registry examples select 0.6.6. See the [0.6.6 validation record](docs/validation-0.6.6/README.md) for its checks and measurements, and the [0.6.4 release validation](docs/validation-0.6.4/RELEASE.md) for the open limits. New to AIRust? Start with the [quickstart](docs/QUICKSTART.md). Use Rust 1.89 for provider-neutral code, Rust 1.92 for local ONNX adapters, and Python 3.11 or newer for the repository checks.
 
 ## Search records
 
@@ -46,7 +46,7 @@ An MCP client launches the compiled example executable with `serve` and the abso
 For the published executable:
 
 ```bash
-cargo install airust --version 0.6.5 --locked --no-default-features --features mcp --bin airust-mcp
+cargo install airust --version 0.6.6 --locked --no-default-features --features mcp --bin airust-mcp
 airust-mcp --knowledge /absolute/path/knowledge.json
 ```
 
