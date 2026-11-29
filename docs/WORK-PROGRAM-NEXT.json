@@ -35,11 +35,12 @@
       "id": "R065",
       "priority": "P0",
       "category": 9,
-      "name": "Decide the paused 0.6.5 release",
-      "status": "source_complete_unpublished_awaiting_user_authorization",
-      "authorization": "None. The user paused the release on 2026-11-28; tag, registry publication and GitHub release need a new explicit instruction.",
-      "acceptance": "Remaining gates in docs/validation-0.6.5/README.md pass on the release commit; source, tag, package and registry identities agree. Never republish or move an existing tag.",
+      "name": "Release 0.6.5",
+      "status": "authorized_2026-11-29_release_in_progress",
+      "authorization": "User instruction of 2026-11-29: merge, push, tag, publish to crates.io and create the GitHub release; standing authorization for later versions that pass the complete release gates.",
+      "acceptance": "The gates in docs/validation-0.6.5/RELEASE.md pass on the release commit; source, tag, package and registry identities agree. Never republish or move an existing tag.",
       "evidence": [
+        "docs/validation-0.6.5/RELEASE.md",
         "docs/validation-0.6.5/README.md",
         "docs/SESSION-HANDOFF.md"
       ],
@@ -138,7 +139,7 @@
       "priority": "P2",
       "category": 5,
       "name": "Lifetime of memory supersession markers",
-      "status": "documented_limit_awaiting_user_decision",
+      "status": "approved_2026-11-29_next_patch",
       "observed": "After forgetting (or retention-removing, or rewriting) the superseding record, the older record stays marked superseded_by a record that no longer conflicts or exists, and raises no new conflicts although it is live and searchable.",
       "proposal": "Keep a reverse index from superseding to superseded records; clear markers when the superseding record is removed or no longer conflicts; report cleared markers through an additive accessor. Needs a decision because RememberOutcome and RetentionReport have public fields and cannot report the change without an API addition.",
       "evidence": [
@@ -183,7 +184,7 @@
       "priority": "P2",
       "category": 7,
       "name": "System OpenSSL requirement of web, bots and pilot on Linux",
-      "status": "documented_awaiting_user_decision",
+      "status": "documented_prerequisite_kept",
       "observed": "reqwest uses the platform TLS stack; on Linux every all-feature build fails in openssl-sys without the OpenSSL development package.",
       "options": [
         "Keep and document the prerequisite (done in docs/TESTPLAN.md)",
@@ -208,8 +209,8 @@
       "priority": "P2",
       "category": 9,
       "name": "Local evidence and model assets left on the earlier host",
-      "status": "blocked_on_user",
-      "observed": "local-lab/ (release receipts 0.6.0 to 0.6.5, MiniLM and ONNX Runtime assets, consumers, private pilot data) and .testctl/ were not moved. Native-model runs, the worker soak and the latency item cannot run on this host until the pinned assets are supplied or downloaded with approval."
+      "status": "model_assets_restored_2026-11-29_old_receipts_remain_on_earlier_host",
+      "observed": "The pinned reranker model and ONNX Runtime 1.32.0 were downloaded again into local-lab/native-assets/ on 2026-11-29 and verified against docs/models/mmarco-minilm-v2.json and the wheel checksum of the hosted native-worker job. The earlier host still holds the local release receipts 0.6.0 to 0.6.4, the consumers, the private pilot data and the old .testctl/ state; their public receipts are on the release pages."
     },
     {
       "id": "LAT1",
@@ -236,7 +237,7 @@
       "priority": "P3",
       "category": 8,
       "name": "First start of the web server with a new database is slow on a rotational disk",
-      "status": "observed_once_not_profiled",
+      "status": "approved_2026-11-29_next_patch_measure_first",
       "observed": "Linux host, rotational data disk, under load: the first start in an empty directory answered after 37 s, a second start after 0.24 s. The seeding in src/web/db.rs runs without one enclosing transaction; that this causes the delay is likely and unverified.",
       "acceptance": "Measure first-start time before and after on the same disk without foreign load; keep the created database content byte-identical or document the difference."
     },
@@ -448,9 +449,9 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 is unpublished and its release is paused. The branch review-0.6.5-linux-host holds the review fixes, the Linux test-control repair, the product-position documentation and the validation record; merging, pushing, tagging and publishing need explicit user instructions. Open user decisions: R065 (release), MEM2 (supersession semantics), TLS1, SCHED1, ASSET1. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
-  "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Later publications need explicit authorization.",
-  "active_work_receipt": "docs/validation-0.6.5/README.md",
+  "next_action": "Release 0.6.5 was authorized on 2026-11-29 together with a standing authorization for later versions that pass the complete release gates; docs/validation-0.6.5/RELEASE.md governs its publication status. Verify tag, registry version, release page and local-lab/release-0.6.5-2026-11-29/ before repeating a step. Next engineering work: MEM2 (supersession-marker lifetime) and PERF1 (first start with a new database) as the next patch. SCHED1 is open. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
+  "active_work_receipt": "docs/validation-0.6.5/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.4",
   "categories": {
     "1": "critical defects and security",

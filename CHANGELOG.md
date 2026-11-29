@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased: on top of the unpublished 0.6.5 source
+## 0.6.5 — 2026-11-29: DOS-style web terminal and review fixes
+
+Replace the web dashboard with a single-column, DOS-style terminal:
+- the `AIRust>` prompt with the commands `HELP`/`?`, `CLS`/`CLEAR`, `VER`, `STATUS`, `KB [filter]`, `NEW` and `ASK <text>`
+- DOS-style errors for unknown commands or unexpected parameters
+- direct questions in plain text
+- a CRT overlay and the bundled VT323 pixel font (SIL OFL 1.1, `src/web/static/VT323-OFL.txt`)
+- the new logo as favicon, app icon and boot logo
+
+The interface has no inline script, inline handlers or inline styles, so the web server now enforces its `Content-Security-Policy` instead of sending it as report-only. Interface files are served from a fixed embedded list, and every other dotted path returns 404. The JSON API is unchanged.
 
 Robustness fixes from a source review on 2026-11-28. Each has a regression test that failed before the fix.
 
@@ -27,17 +36,6 @@ Documentation and metadata. No API or behaviour changes apart from two descripti
 - The README and cookbook feature tables list `versioning` and `memory`; the startup guide has a memory section and the architecture guide describes the memory lifecycle.
 - The roadmap records 0.6.5 as the web terminal and moves the conditional observability, resource and security targets by one patch number.
 - Independent validation reports can be submitted through a new issue form, described in [INDEPENDENT-VALIDATION.md](docs/INDEPENDENT-VALIDATION.md).
-
-## 0.6.5 — 2026-11-28: DOS-style web terminal
-
-Replace the web dashboard with a single-column, DOS-style terminal:
-- the `AIRust>` prompt with the commands `HELP`/`?`, `CLS`/`CLEAR`, `VER`, `STATUS`, `KB [filter]`, `NEW` and `ASK <text>`
-- DOS-style errors for unknown commands or unexpected parameters
-- direct questions in plain text
-- a CRT overlay and the bundled VT323 pixel font (SIL OFL 1.1, `src/web/static/VT323-OFL.txt`)
-- the new logo as favicon, app icon and boot logo
-
-The interface has no inline script, inline handlers or inline styles, so the web server now enforces its `Content-Security-Policy` instead of sending it as report-only. Interface files are served from a fixed embedded list, and every other dotted path returns 404. The JSON API is unchanged.
 
 ## 0.6.4 — 2026-11-28: memory lifecycle
 

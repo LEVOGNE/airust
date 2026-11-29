@@ -2,25 +2,25 @@
 
 Read this first, then [WORK-PROGRAM-NEXT.json](WORK-PROGRAM-NEXT.json), [ROADMAP.md](../ROADMAP.md), [AGENTS.md](../AGENTS.md) and [CONTRIBUTING.md](../CONTRIBUTING.md). Communicate in German; keep repository code/docs in English.
 
-## Current state: Linux host, 0.6.5 unpublished (2026-11-28 evening, Claude Code)
+## Current state: Linux host, 0.6.5 release authorized (2026-11-29, Claude Code)
 
 **Read this section first. The sections below are history from the earlier macOS host.**
 
-- **Publication.** 0.6.5 is not published: no tag, no registry version, no GitHub release. crates.io and the GitHub releases stand at 0.6.4. Tagging, publishing, pushing and merging need explicit user instructions. Never republish or move a tag.
-- **Git.** `master` equals `origin/master` at `29687e4`. All work of this session is on the local branch `review-0.6.5-linux-host`. It is not pushed and not merged.
+- **Standing release authorization (user, 2026-11-29).** A version that has passed the complete release gates may be merged, pushed, tagged and published (GitHub release and crates.io) without a further request. The patch number may be raised for such a version. A failed, incomplete or unavailable gate still blocks publication. Credentials come from the AZ5 vault only (`GITHUB_TOKEN`, `CARGO_REGISTRY_TOKEN`); never store or print them. Never republish or move a tag.
+- **Release 0.6.5.** Authorized on 2026-11-29; gates and limits are in [validation-0.6.5/RELEASE.md](validation-0.6.5/RELEASE.md). Before repeating any step, check what exists: `git ls-remote --tags origin v0.6.5`, the [registry version](https://crates.io/crates/airust/0.6.5), the [release page](https://github.com/LEVOGNE/airust/releases/tag/v0.6.5) and `local-lab/release-0.6.5-2026-11-29/`. `final-closeout.json` exists there only after every step is complete.
+- **Git.** The review branch `review-0.6.5-linux-host` was fast-forwarded into `master`; the release commit follows it. Compare `master` with `origin/master` before assuming anything was pushed.
 - **Host.** Linux x86_64 (Ubuntu 26.04, 32 CPUs), shared with other agents; check `uptime` before any timing measurement. No sudo, no system changes.
 - **Host environment.** Run `. local-lab/host-tower/env.sh` before cargo or the test control. It sets a project-local `RUSTUP_HOME` (toolchains 1.89.0, 1.92.0, nightly with Miri, and a link to the machine's stable 1.100.1) and `OPENSSL_INCLUDE_DIR`/`OPENSSL_LIB_DIR` (headers extracted from the Ubuntu `libssl-dev` 3.5.5 package, libraries linked to the system ones). `local-lab/` is git-ignored; [TESTPLAN.md](TESTPLAN.md#host-prerequisites) says how to recreate it. Without it every all-feature build fails in `openssl-sys` and the pinned toolchains are missing.
-- **Not on this host.** The earlier `local-lab/` (release receipts 0.6.0 to 0.6.5, MiniLM and ONNX Runtime files, consumers, private pilot data) and the earlier `.testctl/` (status, fuzz corpora). Native-model runs, the worker soak and latency measurements cannot run here until the assets are supplied. Fuzz corpora start again from the versioned seeds.
-- **What this session did.** See the [0.6.5 validation record](validation-0.6.5/README.md) for evidence and [WORK-PROGRAM-NEXT.json](WORK-PROGRAM-NEXT.json) for every task with its category and status:
+- **Native assets on this host.** `local-lab/native-assets/` holds the pinned reranker model and ONNX Runtime 1.32.0, downloaded again on 2026-11-29 and verified against `docs/models/mmarco-minilm-v2.json` and the wheel checksum of the hosted native-worker job. Recreate them with `scripts/download_reranker.py` and the commands of that CI job.
+- **Not on this host.** The earlier `local-lab/` (release receipts 0.6.0 to 0.6.4, consumers, private pilot data) and the earlier `.testctl/` (status, fuzz corpora). Fuzz corpora start again from the versioned seeds.
+- **What the 2026-11-28 session did.** See the [0.6.5 validation record](validation-0.6.5/README.md) for evidence and [WORK-PROGRAM-NEXT.json](WORK-PROGRAM-NEXT.json) for every task with its category and status:
   - repaired the test control for the new host (`HOST1`);
   - fixed six review findings, each with a test that failed before (`REV1` to `REV4`, `MEM1`);
   - documented one memory limit without changing behaviour (`MEM2`);
   - unified the product description and added a tested quickstart (`DOC1`);
   - added an issue form for independent validation reports (`VAL1`).
-- **Open user decisions.** `R065` release of 0.6.5; merge and push of the branch; `MEM2` supersession semantics; `TLS1` OpenSSL requirement on Linux; `SCHED1` scheduler for the nightly profile; `ASSET1` moving or re-downloading the model assets and old receipts.
-- **Checks.** On the candidate `5a529f7`: `full` passed (266 default and 969 all-feature tests, complete `test.sh`, Rust 1.89 and 1.92, backend), all 13 Miri groups (133 tests), 25 repetitions of the concurrency suite, stress, and deep ASAN fuzzing of all five targets without a crash. A release rehearsal (package, dry run, extracted-package consumers on 1.89 and 1.92, RustSec audit of the three locks) passed; it published nothing. The commits after `5a529f7` change only this handoff, the work program and the validation record.
-- **Next engineering step without a decision.** None is due. `uv run --no-project scripts/testctl.py status` shows the next deep checks on 2026-12-05 (Miri, fuzzing, concurrency) and 2026-12-12 (stress), or earlier when inputs change. Do not repeat checks whose inputs are unchanged.
-- **Known documentation state.** README, STARTUP and the quickstart select `=0.6.5` and the logo URLs point to the tag `v0.6.5`. Both resolve only after a release.
+- **Next engineering work (user instruction 2026-11-29: carry the open work through, tests included).** After the 0.6.5 closeout: `MEM2` supersession-marker lifetime and `PERF1` first start of the web server with a new database, as the next patch. `TLS1` keeps the documented OpenSSL prerequisite. `SCHED1` (a scheduler for the nightly profile) is still open.
+- **Checks.** On the candidate `5a529f7`: `full` passed (266 default and 969 all-feature tests, complete `test.sh`, Rust 1.89 and 1.92, backend), all 13 Miri groups (133 tests), 25 repetitions of the concurrency suite, stress, and deep ASAN fuzzing of all five targets without a crash. The checks on the release commit are recorded in the release manifest on the release page.
 
 ## Alternating agents (Claude Code and ChatGPT/Codex)
 

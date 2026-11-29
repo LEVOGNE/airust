@@ -1,6 +1,6 @@
 # AIRust 0.6.5 validation record
 
-**Publication state: not published.** There is no `v0.6.5` tag, registry version or GitHub release. The release was paused on 2026-11-28 and needs a new explicit authorization. This record is engineering evidence for that decision, not a release receipt.
+**Publication state:** the user authorized the release on 2026-11-29; [RELEASE.md](RELEASE.md) and the [release page](https://github.com/LEVOGNE/airust/releases/tag/v0.6.5) govern it. This record is the engineering evidence collected on 2026-11-28, while the release was paused and nothing was published. It is not a release receipt.
 
 All checks below ran on 2026-11-28 on the candidate commit `5a529f7` of the local branch `review-0.6.5-linux-host`, in the isolated worktree of the test control unless stated otherwise. Later commits on that branch change only this record, the session handoff and the work program. A release repeats the release gates on its own commit.
 
@@ -89,9 +89,9 @@ Single observations on a shared host, taken while a fuzz run used several cores.
 - Stripped `airust` binary with the `web` feature: 16,215,528 bytes. Resident memory 30 s after the first page load: 14,168 kB.
 - First start in an empty directory answered after 37 s; a second start with the existing database answered after 0.24 s. The data disk is rotational. The database seeding runs without one enclosing transaction; that this causes the delay is likely but was not profiled.
 
-## Release gates that remain open
+## Release gates that remained open on 2026-11-28
 
-Publishing 0.6.5 needs an explicit authorization and then, on the release commit:
+The authorization followed on 2026-11-29; [RELEASE.md](RELEASE.md) lists the gates of the release itself. On 2026-11-28 publishing 0.6.5 still needed an explicit authorization and then, on the release commit:
 
 1. Merge or fast-forward `review-0.6.5-linux-host` into `master`, or decide to release without it.
 2. The `full` profile, a clean `cargo package`, the dry run, the audit and the extracted-package consumers again, because the package contains this documentation.
