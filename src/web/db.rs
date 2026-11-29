@@ -1,5 +1,5 @@
 use crate::{ResponseFormat, TrainingExample};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, TransactionBehavior};
 use std::sync::Mutex;
 
 pub struct Database {
@@ -88,25 +88,33 @@ pub struct VectorEntryRow {
 
 impl Database {
     pub fn open(path: &str) -> Result<Self, String> {
-        let conn = Connection::open(path).map_err(|e| format!("DB open error: {}", e))?;
-        let fresh = conn
+        let mut conn = Connection::open(path).map_err(|e| format!("DB open error: {}", e))?;
+        Self::initialize(&mut conn)?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    fn initialize(conn: &mut Connection) -> Result<(), String> {
+        let transaction = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|e| format!("DB initialization transaction: {}", e))?;
+        let fresh = transaction
             .query_row("SELECT COUNT(*) = 0 FROM sqlite_master", [], |row| {
                 row.get::<_, bool>(0)
             })
             .map_err(|e| format!("DB inspection error: {}", e))?;
-        let db = Self {
-            conn: Mutex::new(conn),
-        };
-        db.init_tables()?;
+        Self::init_tables(&transaction)?;
         if fresh {
-            db.create_lookup_indexes()?;
+            Self::create_lookup_indexes(&transaction)?;
         }
-        db.seed_defaults()?;
-        Ok(db)
+        Self::seed_defaults(&transaction)?;
+        transaction
+            .commit()
+            .map_err(|e| format!("DB initialization commit: {}", e))
     }
 
-    fn create_lookup_indexes(&self) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+    fn create_lookup_indexes(conn: &Connection) -> Result<(), String> {
         conn.execute_batch(
             "
             CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id);
@@ -117,8 +125,7 @@ impl Database {
         .map_err(|e| format!("Index creation error: {}", e))
     }
 
-    fn init_tables(&self) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+    fn init_tables(conn: &Connection) -> Result<(), String> {
         conn.execute_batch(
             "
             CREATE TABLE IF NOT EXISTS settings (
@@ -255,9 +262,7 @@ impl Database {
         Ok(())
     }
 
-    fn seed_defaults(&self) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
-
+    fn seed_defaults(conn: &Connection) -> Result<(), String> {
         let defaults = [
             ("theme", "dark"),
             ("language", "en"),
@@ -281,11 +286,11 @@ impl Database {
             .map_err(|e| format!("Seed settings error: {}", e))?;
         }
 
-        Self::seed_translations(&conn)?;
+        Self::seed_translations(conn)?;
 
-        Self::seed_new_translations(&conn)?;
-        Self::seed_landing_translations(&conn)?;
-        Self::refresh_product_text(&conn)?;
+        Self::seed_new_translations(conn)?;
+        Self::seed_landing_translations(conn)?;
+        Self::refresh_product_text(conn)?;
 
         Ok(())
     }

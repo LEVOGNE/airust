@@ -156,3 +156,52 @@ fn lookup_indexes_exist_only_for_newly_created_databases() {
     drop(Database::open(existing.to_str().unwrap()).unwrap());
     assert!(index_names(&existing).is_empty());
 }
+
+#[test]
+fn a_new_database_is_initialized_in_one_write_transaction() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("fresh.db");
+    let committed_writes = |path: &std::path::Path| -> u32 {
+        let header = std::fs::read(path).unwrap();
+        u32::from_be_bytes(header[24..28].try_into().unwrap())
+    };
+    drop(Database::open(path.to_str().unwrap()).unwrap());
+    let first = committed_writes(&path);
+    assert_eq!(
+        first, 1,
+        "tables, lookup indexes and default rows are committed together"
+    );
+    drop(Database::open(path.to_str().unwrap()).unwrap());
+    assert_eq!(
+        committed_writes(&path),
+        first,
+        "opening an initialized database writes nothing"
+    );
+}
+
+#[test]
+fn a_failed_initialization_leaves_the_database_unchanged() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("foreign.db");
+    rusqlite::Connection::open(&path)
+        .unwrap()
+        .execute_batch("CREATE TABLE translations (key TEXT)")
+        .unwrap();
+    let objects = |path: &std::path::Path| -> Vec<String> {
+        let connection = rusqlite::Connection::open(path).unwrap();
+        let mut statement = connection
+            .prepare("SELECT name FROM sqlite_master ORDER BY name")
+            .unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert!(Database::open(path.to_str().unwrap()).is_err());
+    assert_eq!(
+        objects(&path),
+        ["translations"],
+        "no table, index or row of the failed start remains"
+    );
+}
