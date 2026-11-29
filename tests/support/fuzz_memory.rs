@@ -3,6 +3,53 @@ use airust::memory::{ConflictPolicy, MemoryStore, RetentionPolicy, SourceCatalog
 use airust::reasoning::Statement;
 use airust::versioning::{ChangeMetadata, ExpectedRevision};
 use airust::KnowledgeEntry;
+use std::collections::BTreeMap;
+
+struct MarkerModel {
+    policy: ConflictPolicy,
+    claims: BTreeMap<String, Statement>,
+}
+
+impl MarkerModel {
+    fn conflict(a: &Statement, b: &Statement) -> bool {
+        a.subject() == b.subject()
+            && a.predicate() == b.predicate()
+            && if a.object() == b.object() {
+                a.negative() != b.negative()
+            } else {
+                a.predicate() == "p0" && !a.negative() && !b.negative()
+            }
+    }
+
+    fn check(&self, store: &MemoryStore) {
+        for (id, claim) in &self.claims {
+            let written = store.versioned().revision(id).expect("live record");
+            let later = self.claims.iter().any(|(other, existing)| {
+                store.versioned().revision(other).expect("live record") > written
+                    && Self::conflict(claim, existing)
+            });
+            match store.superseded_by(id) {
+                Some(other) => {
+                    assert_eq!(self.policy, ConflictPolicy::SupersedeOlder);
+                    let existing = self
+                        .claims
+                        .get(other)
+                        .expect("a marker names a live record");
+                    assert!(Self::conflict(claim, existing));
+                    assert!(store.versioned().revision(other).expect("live record") > written);
+                    assert!(store.superseded_records(other).any(|marked| marked == id));
+                }
+                None if self.policy == ConflictPolicy::SupersedeOlder => {
+                    assert!(!later, "an unmarked record has no later conflicting record")
+                }
+                None => {}
+            }
+            for marked in store.superseded_records(id) {
+                assert_eq!(store.superseded_by(marked), Some(id.as_str()));
+            }
+        }
+    }
+}
 
 pub struct MemoryCampaign;
 
@@ -35,6 +82,10 @@ impl MemoryCampaign {
             .with_single_valued(["p0"])
             .expect("valid predicate")
             .with_history_limit(32);
+        let mut model = MarkerModel {
+            policy,
+            claims: BTreeMap::new(),
+        };
         for (step, chunk) in data.chunks(4).enumerate().take(512) {
             let [op, a, b, c] = [
                 chunk[0],
@@ -64,12 +115,15 @@ impl MemoryCampaign {
                     match store.remember(
                         KnowledgeEntry::new(&id, format!("text {b} {c}")),
                         vec![source],
-                        vec![claim],
+                        vec![claim.clone()],
                         expected,
                         ChangeMetadata::default(),
                         now,
                     ) {
-                        Ok(_) => assert_eq!(store.len(), before + usize::from(!known)),
+                        Ok(_) => {
+                            assert_eq!(store.len(), before + usize::from(!known));
+                            model.claims.insert(id, claim);
+                        }
                         Err(_) => assert_eq!(store.len(), before),
                     }
                 }
@@ -89,6 +143,7 @@ impl MemoryCampaign {
                             )
                             .expect("forget live record");
                         assert_eq!(store.len(), before - 1);
+                        model.claims.remove(&id);
                     }
                 }
                 _ => {
@@ -103,12 +158,17 @@ impl MemoryCampaign {
                     let expected = if report.dry_run {
                         before
                     } else {
+                        for (removed, _) in &report.removed {
+                            model.claims.remove(removed);
+                        }
                         before - report.removed.len()
                     };
                     assert_eq!(store.len(), expected);
                 }
             }
             assert_eq!(store.len(), store.versioned().index().len());
+            assert_eq!(store.len(), model.claims.len());
+            model.check(&store);
         }
         let catalog = SourceCatalog::new([SourceVersion::new("src0", "v0").expect("valid")])
             .expect("catalog");

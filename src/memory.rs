@@ -253,6 +253,7 @@ pub struct MemoryStore {
     index: VersionedIndex,
     meta: BTreeMap<String, Meta>,
     claims: ClaimIndex,
+    superseding: BTreeMap<String, BTreeSet<String>>,
     single_valued: BTreeSet<String>,
     policy: ConflictPolicy,
     limits: MemoryLimits,
@@ -270,6 +271,7 @@ impl MemoryStore {
             index: VersionedIndex::new(),
             meta: BTreeMap::new(),
             claims: ClaimIndex::default(),
+            superseding: BTreeMap::new(),
             single_valued: BTreeSet::new(),
             policy: ConflictPolicy::Report,
             limits: MemoryLimits::default(),
@@ -335,6 +337,14 @@ impl MemoryStore {
         self.meta.get(id)?.superseded_by.as_deref()
     }
 
+    pub fn superseded_records<'a>(&'a self, id: &str) -> impl Iterator<Item = &'a str> + 'a {
+        self.superseding
+            .get(id)
+            .into_iter()
+            .flatten()
+            .map(String::as_str)
+    }
+
     pub fn conflicts_for(&self, claims: &[Statement], excluding: &str) -> Vec<MemoryConflict> {
         let mut found = Vec::new();
         for incoming in claims {
@@ -351,23 +361,8 @@ impl MemoryStore {
                 if meta.superseded_by.is_some() {
                     continue;
                 }
-                for existing in meta.claims.iter().filter(|e| {
-                    e.subject() == incoming.subject() && e.predicate() == incoming.predicate()
-                }) {
-                    let kind = if existing.object() == incoming.object()
-                        && existing.negative() != incoming.negative()
-                    {
-                        Some(ConflictKind::Opposite)
-                    } else if self.single_valued.contains(incoming.predicate())
-                        && !existing.negative()
-                        && !incoming.negative()
-                        && existing.object() != incoming.object()
-                    {
-                        Some(ConflictKind::SingleValued)
-                    } else {
-                        None
-                    };
-                    if let Some(kind) = kind {
+                for existing in &meta.claims {
+                    if let Some(kind) = self.conflict(existing, incoming) {
                         found.push(MemoryConflict {
                             kind,
                             existing_record: record.clone(),
@@ -414,7 +409,7 @@ impl MemoryStore {
         }
         let id = entry.id.clone();
         let revision = self.index.upsert(entry, expected, change)?;
-        self.release(&id);
+        let marked = self.release(&id);
         for claim in &claims {
             self.claims.insert(claim, &id);
         }
@@ -437,12 +432,13 @@ impl MemoryStore {
                 .map(|c| c.existing_record.clone())
                 .collect::<BTreeSet<_>>()
             {
-                if let Some(meta) = self.meta.get_mut(&record) {
-                    meta.superseded_by = Some(id.clone());
+                if self.meta.contains_key(&record) {
+                    self.supersede(&record, Some(&id));
                     superseded.push(record);
                 }
             }
         }
+        self.settle(marked);
         Ok(RememberOutcome {
             revision,
             conflicts,
@@ -466,7 +462,8 @@ impl MemoryStore {
         change: ChangeMetadata,
     ) -> Result<Revision, MemoryError> {
         let revision = self.index.delete(id, expected, change)?;
-        self.release(id);
+        let marked = self.release(id);
+        self.settle(marked);
         Ok(revision)
     }
 
@@ -504,18 +501,12 @@ impl MemoryStore {
         }
         let kept_pinned = self.meta.values().filter(|meta| meta.pinned).count();
         if !dry_run {
-            for (id, _) in &removed {
-                let current = self
-                    .index
-                    .revision(id)
-                    .ok_or(MemoryError::InvalidData("retention head"))?;
-                self.index.delete(
-                    id,
-                    ExpectedRevision::Exact(current),
-                    ChangeMetadata::default().with_reason("retention")?,
-                )?;
-                self.release(id);
-            }
+            let mut marked = BTreeSet::new();
+            let outcome = removed
+                .iter()
+                .try_for_each(|(id, _)| self.retire(id, &mut marked));
+            self.settle(marked);
+            outcome?;
         }
         Ok(RetentionReport {
             removed,
@@ -617,6 +608,7 @@ impl MemoryStore {
             index,
             meta: BTreeMap::new(),
             claims: ClaimIndex::default(),
+            superseding: BTreeMap::new(),
             single_valued: BTreeSet::new(),
             policy: snapshot.policy,
             limits,
@@ -660,6 +652,13 @@ impl MemoryStore {
             for claim in &claims {
                 store.claims.insert(claim, &id);
             }
+            if let Some(other) = &meta.superseded_by {
+                store
+                    .superseding
+                    .entry(other.clone())
+                    .or_default()
+                    .insert(id.clone());
+            }
             store.meta.insert(
                 id,
                 Meta {
@@ -675,11 +674,135 @@ impl MemoryStore {
         Ok(store)
     }
 
-    fn release(&mut self, id: &str) {
+    fn conflict(&self, existing: &Statement, incoming: &Statement) -> Option<ConflictKind> {
+        if existing.subject() != incoming.subject() || existing.predicate() != incoming.predicate()
+        {
+            None
+        } else if existing.object() == incoming.object()
+            && existing.negative() != incoming.negative()
+        {
+            Some(ConflictKind::Opposite)
+        } else if self.single_valued.contains(incoming.predicate())
+            && !existing.negative()
+            && !incoming.negative()
+            && existing.object() != incoming.object()
+        {
+            Some(ConflictKind::SingleValued)
+        } else {
+            None
+        }
+    }
+
+    fn contradicts(&self, record: &Meta, other: &Meta) -> bool {
+        record.claims.iter().any(|claim| {
+            other
+                .claims
+                .iter()
+                .any(|existing| self.conflict(existing, claim).is_some())
+        })
+    }
+
+    fn successor(&self, id: &str) -> Option<String> {
+        let meta = self.meta.get(id)?;
+        let written = self.index.revision(id)?;
+        let mut latest: Option<(Revision, &String)> = None;
+        for claim in &meta.claims {
+            let Some(records) = self.claims.records(claim.subject(), claim.predicate()) else {
+                continue;
+            };
+            for record in records.iter().filter(|record| record.as_str() != id) {
+                let Some(revision) = self.index.revision(record) else {
+                    continue;
+                };
+                if revision <= written || latest.is_some_and(|(found, _)| revision <= found) {
+                    continue;
+                }
+                let Some(other) = self.meta.get(record) else {
+                    continue;
+                };
+                if other
+                    .claims
+                    .iter()
+                    .any(|existing| self.conflict(existing, claim).is_some())
+                {
+                    latest = Some((revision, record));
+                }
+            }
+        }
+        latest.map(|(_, record)| record.clone())
+    }
+
+    fn supersede(&mut self, id: &str, by: Option<&str>) {
+        let Some(meta) = self.meta.get_mut(id) else {
+            return;
+        };
+        let previous = std::mem::replace(&mut meta.superseded_by, by.map(str::to_owned));
+        if let Some(previous) = previous {
+            self.unlink(&previous, id);
+        }
+        if let Some(by) = by {
+            self.superseding
+                .entry(by.to_owned())
+                .or_default()
+                .insert(id.to_owned());
+        }
+    }
+
+    fn unlink(&mut self, superseding: &str, id: &str) {
+        if let Some(records) = self.superseding.get_mut(superseding) {
+            records.remove(id);
+            if records.is_empty() {
+                self.superseding.remove(superseding);
+            }
+        }
+    }
+
+    fn settle(&mut self, marked: BTreeSet<String>) {
+        for id in marked {
+            let Some(meta) = self.meta.get(&id) else {
+                continue;
+            };
+            let Some(current) = meta.superseded_by.as_deref() else {
+                continue;
+            };
+            let next = if self
+                .meta
+                .get(current)
+                .is_some_and(|other| self.contradicts(meta, other))
+            {
+                Some(current.to_owned())
+            } else if self.policy == ConflictPolicy::SupersedeOlder {
+                self.successor(&id)
+            } else {
+                None
+            };
+            self.supersede(&id, next.as_deref());
+        }
+    }
+
+    fn retire(&mut self, id: &str, marked: &mut BTreeSet<String>) -> Result<(), MemoryError> {
+        let current = self
+            .index
+            .revision(id)
+            .ok_or(MemoryError::InvalidData("retention head"))?;
+        self.index.delete(
+            id,
+            ExpectedRevision::Exact(current),
+            ChangeMetadata::default().with_reason("retention")?,
+        )?;
+        marked.append(&mut self.release(id));
+        Ok(())
+    }
+
+    fn release(&mut self, id: &str) -> BTreeSet<String> {
         if let Some(meta) = self.meta.remove(id) {
             for claim in &meta.claims {
                 self.claims.remove(claim, id);
             }
+            if let Some(other) = &meta.superseded_by {
+                self.unlink(other, id);
+            }
         }
+        self.superseding.remove(id).unwrap_or_default()
     }
 }

@@ -39,6 +39,48 @@ impl Fixture {
             )
             .unwrap();
     }
+
+    fn superseding() -> MemoryStore {
+        MemoryStore::new()
+            .with_policy(ConflictPolicy::SupersedeOlder)
+            .with_single_valued(["capital"])
+            .unwrap()
+    }
+
+    fn capital(store: &mut MemoryStore, id: &str, city: &str, now: u64) {
+        Self::remember(
+            store,
+            id,
+            vec![],
+            vec![Self::claim("france", "capital", city)],
+            now,
+        );
+    }
+
+    fn rewrite(store: &mut MemoryStore, id: &str, claims: Vec<Statement>, now: u64) {
+        let head = store.versioned().revision(id).unwrap();
+        store
+            .remember(
+                KnowledgeEntry::new(id, format!("memory record {id} rewritten at {now}")),
+                vec![],
+                claims,
+                ExpectedRevision::Exact(head),
+                ChangeMetadata::default(),
+                now,
+            )
+            .unwrap();
+    }
+
+    fn forget(store: &mut MemoryStore, id: &str) {
+        let head = store.versioned().revision(id).unwrap();
+        store
+            .forget(id, ExpectedRevision::Exact(head), ChangeMetadata::default())
+            .unwrap();
+    }
+
+    fn superseded(store: &MemoryStore, id: &str) -> Vec<String> {
+        store.superseded_records(id).map(str::to_owned).collect()
+    }
 }
 
 struct Lcg(u64);
@@ -535,47 +577,266 @@ fn snapshots_restore_under_the_limits_the_caller_declares() {
 }
 
 #[test]
-fn a_supersession_marker_outlives_its_forgotten_superseding_record() {
-    let mut store = MemoryStore::new()
-        .with_policy(ConflictPolicy::SupersedeOlder)
-        .with_single_valued(["capital"])
-        .unwrap();
-    Fixture::remember(
-        &mut store,
-        "x",
-        vec![],
-        vec![Fixture::claim("france", "capital", "paris")],
-        0,
-    );
-    Fixture::remember(
-        &mut store,
-        "y",
-        vec![],
-        vec![Fixture::claim("france", "capital", "lyon")],
-        1,
-    );
-    let head = store.versioned().revision("y").unwrap();
-    store
-        .forget(
-            "y",
-            ExpectedRevision::Exact(head),
-            ChangeMetadata::default(),
+fn forgetting_the_superseding_record_clears_its_marker() {
+    let mut store = Fixture::superseding();
+    Fixture::capital(&mut store, "x", "paris", 0);
+    Fixture::capital(&mut store, "y", "lyon", 1);
+    assert_eq!(store.superseded_by("x"), Some("y"));
+    assert_eq!(Fixture::superseded(&store, "y"), ["x"]);
+    assert!(Fixture::superseded(&store, "x").is_empty());
+
+    Fixture::forget(&mut store, "y");
+    assert_eq!(store.superseded_by("x"), None);
+    assert!(Fixture::superseded(&store, "y").is_empty());
+    assert!(store.versioned().index().get("x").is_some());
+    let conflicts = store.conflicts_for(&[Fixture::claim("france", "capital", "berlin")], "z");
+    assert_eq!(conflicts.len(), 1, "the record raises conflicts again");
+    assert_eq!(conflicts[0].existing_record, "x");
+    let restored = MemoryStore::from_json(&store.to_json().unwrap()).unwrap();
+    assert_eq!(restored.superseded_by("x"), None);
+
+    Fixture::capital(&mut store, "z", "berlin", 2);
+    assert_eq!(store.superseded_by("x"), Some("z"));
+    assert_eq!(Fixture::superseded(&store, "z"), ["x"]);
+}
+
+#[test]
+fn retention_of_the_superseding_record_clears_its_marker() {
+    for policy in [
+        RetentionPolicy {
+            max_records: None,
+            max_age_seconds: Some(5),
+        },
+        RetentionPolicy {
+            max_records: Some(1),
+            max_age_seconds: None,
+        },
+    ] {
+        let mut store = Fixture::superseding();
+        Fixture::capital(&mut store, "x", "paris", 0);
+        store.pin("x", true).unwrap();
+        Fixture::capital(&mut store, "y", "lyon", 1);
+        assert_eq!(store.superseded_by("x"), Some("y"));
+
+        let dry = store.apply_retention(&policy, 10, true).unwrap();
+        assert_eq!(dry.removed.len(), 1);
+        assert_eq!(dry.removed[0].0, "y");
+        assert_eq!(
+            store.superseded_by("x"),
+            Some("y"),
+            "a dry run changes no marker"
+        );
+        assert_eq!(Fixture::superseded(&store, "y"), ["x"]);
+
+        let report = store.apply_retention(&policy, 10, false).unwrap();
+        assert_eq!(report.removed, dry.removed);
+        assert_eq!(store.len(), 1);
+        assert_eq!(store.superseded_by("x"), None);
+        assert!(Fixture::superseded(&store, "y").is_empty());
+        assert_eq!(
+            store
+                .conflicts_for(&[Fixture::claim("france", "capital", "berlin")], "z")
+                .len(),
+            1
+        );
+    }
+
+    let mut store = Fixture::superseding();
+    Fixture::capital(&mut store, "x", "paris", 0);
+    Fixture::capital(&mut store, "y", "lyon", 1);
+    Fixture::capital(&mut store, "z", "nice", 2);
+    store.pin("z", true).unwrap();
+    let report = store
+        .apply_retention(
+            &RetentionPolicy {
+                max_records: None,
+                max_age_seconds: Some(5),
+            },
+            10,
+            false,
         )
         .unwrap();
     assert_eq!(
+        report.removed.len(),
+        2,
+        "a record and its superseding record go together"
+    );
+    assert_eq!(store.len(), 1);
+    assert_eq!(store.superseded_by("z"), None);
+    for id in ["x", "y", "z"] {
+        assert!(Fixture::superseded(&store, id).is_empty());
+    }
+}
+
+#[test]
+fn rewriting_the_superseding_record_keeps_a_marker_only_while_it_conflicts() {
+    let mut store = Fixture::superseding();
+    Fixture::capital(&mut store, "x", "paris", 0);
+    Fixture::capital(&mut store, "y", "lyon", 1);
+
+    Fixture::rewrite(
+        &mut store,
+        "y",
+        vec![Fixture::claim("france", "capital", "lyon")],
+        2,
+    );
+    assert_eq!(store.superseded_by("x"), Some("y"), "unchanged claims");
+    Fixture::rewrite(
+        &mut store,
+        "y",
+        vec![Fixture::claim("france", "capital", "nice")],
+        3,
+    );
+    assert_eq!(
         store.superseded_by("x"),
         Some("y"),
-        "documented limit: the marker is not cleared when its target is forgotten"
+        "another conflicting value"
     );
-    assert!(store.versioned().index().get("x").is_some());
-    assert!(
-        store
-            .conflicts_for(&[Fixture::claim("france", "capital", "berlin")], "z")
-            .is_empty(),
-        "documented limit: the still-marked record raises no conflict"
+    assert_eq!(Fixture::superseded(&store, "y"), ["x"]);
+
+    Fixture::rewrite(
+        &mut store,
+        "y",
+        vec![Fixture::claim("france", "capital", "paris")],
+        4,
     );
+    assert_eq!(store.superseded_by("x"), None, "the records agree now");
+    assert_eq!(store.superseded_by("y"), None);
+    assert!(Fixture::superseded(&store, "y").is_empty());
+
+    let mut store = Fixture::superseding();
+    Fixture::capital(&mut store, "x", "paris", 0);
+    Fixture::capital(&mut store, "y", "lyon", 1);
+    Fixture::rewrite(&mut store, "y", vec![], 2);
+    assert_eq!(store.superseded_by("x"), None, "no claims left");
     let restored = MemoryStore::from_json(&store.to_json().unwrap()).unwrap();
-    assert_eq!(restored.superseded_by("x"), Some("y"));
+    assert_eq!(restored.superseded_by("x"), None);
+    assert!(Fixture::superseded(&restored, "y").is_empty());
+}
+
+#[test]
+fn a_marker_moves_to_the_latest_record_written_later_that_conflicts() {
+    let mut store = Fixture::superseding();
+    Fixture::capital(&mut store, "x", "paris", 0);
+    Fixture::capital(&mut store, "y", "lyon", 1);
+    Fixture::capital(&mut store, "z", "nice", 2);
+    assert_eq!(store.superseded_by("x"), Some("y"));
+    assert_eq!(store.superseded_by("y"), Some("z"));
+    Fixture::forget(&mut store, "y");
+    assert_eq!(
+        store.superseded_by("x"),
+        Some("z"),
+        "a later record still contradicts it"
+    );
+    assert_eq!(Fixture::superseded(&store, "z"), ["x"]);
+    let restored = MemoryStore::from_json(&store.to_json().unwrap()).unwrap();
+    assert_eq!(restored.superseded_by("x"), Some("z"));
+    assert_eq!(Fixture::superseded(&restored, "z"), ["x"]);
+
+    let mut store = Fixture::superseding();
+    Fixture::capital(&mut store, "x", "paris", 0);
+    Fixture::capital(&mut store, "y", "lyon", 1);
+    Fixture::capital(&mut store, "z", "paris", 2);
+    Fixture::forget(&mut store, "y");
+    assert_eq!(
+        store.superseded_by("x"),
+        None,
+        "the later record agrees with it"
+    );
+
+    let mut report = MemoryStore::new().with_single_valued(["capital"]).unwrap();
+    Fixture::capital(&mut report, "a-later", "paris", 0);
+    Fixture::capital(&mut report, "b-earlier", "rome", 0);
+    Fixture::rewrite(
+        &mut report,
+        "a-later",
+        vec![Fixture::claim("france", "capital", "paris")],
+        1,
+    );
+    let mut store = MemoryStore::from_json(&report.to_json().unwrap())
+        .unwrap()
+        .with_policy(ConflictPolicy::SupersedeOlder);
+    Fixture::capital(&mut store, "y", "lyon", 2);
+    assert_eq!(store.superseded_by("a-later"), Some("y"));
+    assert_eq!(store.superseded_by("b-earlier"), Some("y"));
+    Fixture::forget(&mut store, "y");
+    assert_eq!(
+        store.superseded_by("b-earlier"),
+        Some("a-later"),
+        "only a record written later takes over"
+    );
+    assert_eq!(store.superseded_by("a-later"), None);
+}
+
+#[test]
+fn only_supersede_older_moves_a_marker() {
+    for policy in [ConflictPolicy::Report, ConflictPolicy::Reject] {
+        let mut marked = Fixture::superseding();
+        Fixture::capital(&mut marked, "x", "paris", 0);
+        Fixture::capital(&mut marked, "y", "lyon", 1);
+        Fixture::capital(&mut marked, "z", "nice", 2);
+        let mut store = MemoryStore::from_json(&marked.to_json().unwrap())
+            .unwrap()
+            .with_policy(policy);
+        assert_eq!(store.superseded_by("x"), Some("y"));
+        Fixture::forget(&mut store, "y");
+        assert_eq!(
+            store.superseded_by("x"),
+            None,
+            "{policy:?} clears the marker and sets none"
+        );
+        assert!(Fixture::superseded(&store, "z").is_empty());
+    }
+}
+
+#[test]
+fn restoring_keeps_a_marker_whose_superseding_record_is_gone() {
+    let mut plain = Fixture::superseding();
+    Fixture::capital(&mut plain, "x", "paris", 0);
+    let json = plain.to_json().unwrap();
+    let unmarked = "\"superseded_by\":null";
+    assert_eq!(json.matches(unmarked).count(), 1);
+    let earlier = json.replace(unmarked, "\"superseded_by\":\"y\"");
+
+    let restored = MemoryStore::from_json(&earlier).unwrap();
+    assert_eq!(
+        restored.superseded_by("x"),
+        Some("y"),
+        "a snapshot of an earlier version is restored unchanged"
+    );
+    assert_eq!(restored.to_json().unwrap(), earlier);
+    assert_eq!(Fixture::superseded(&restored, "y"), ["x"]);
+    assert!(restored
+        .conflicts_for(&[Fixture::claim("france", "capital", "berlin")], "z")
+        .is_empty());
+
+    let mut rewritten = MemoryStore::from_json(&earlier).unwrap();
+    Fixture::rewrite(
+        &mut rewritten,
+        "x",
+        vec![Fixture::claim("france", "capital", "paris")],
+        1,
+    );
+    assert_eq!(rewritten.superseded_by("x"), None);
+    assert!(Fixture::superseded(&rewritten, "y").is_empty());
+    assert_eq!(
+        rewritten
+            .conflicts_for(&[Fixture::claim("france", "capital", "berlin")], "z")
+            .len(),
+        1
+    );
+
+    let mut agreeing = MemoryStore::from_json(&earlier).unwrap();
+    Fixture::capital(&mut agreeing, "y", "paris", 1);
+    assert_eq!(
+        agreeing.superseded_by("x"),
+        None,
+        "a new record of that name that agrees supersedes nothing"
+    );
+    let mut conflicting = MemoryStore::from_json(&earlier).unwrap();
+    Fixture::capital(&mut conflicting, "y", "lyon", 1);
+    assert_eq!(conflicting.superseded_by("x"), Some("y"));
+    assert_eq!(Fixture::superseded(&conflicting, "y"), ["x"]);
 }
 
 #[path = "support/fuzz_memory.rs"]

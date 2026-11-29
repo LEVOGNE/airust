@@ -1,6 +1,6 @@
 # Memory lifecycle
 
-Enable `memory`. It builds on [`versioning`](VERSIONING.md), [`reasoning`](REASONING.md) and [`evidence-freshness`](EVIDENCE-FRESHNESS.md). It adds no dependency, no model and no background work. The application decides what to remember, what counts as a contradiction and when to remove records. AIRust applies those decisions explicitly and reports every effect.
+Enable `memory`. It builds on [`versioning`](VERSIONING.md), [`reasoning`](REASONING.md) and [`evidence-freshness`](EVIDENCE-FRESHNESS.md). It adds no dependency, no model and no background work. The application decides what to remember, what counts as a contradiction and when to remove records. AIRust applies those decisions explicitly. The call that causes them reports conflicts, new supersession markers and removals; [re-evaluated markers](#lifetime-of-a-supersession-marker) are visible through two accessors.
 
 ```rust
 use airust::{KnowledgeEntry, evidence_freshness::SourceVersion, reasoning::Statement,
@@ -60,7 +60,19 @@ Free text without claims is never compared. Records already superseded do not ra
 
 No policy decides which statement is true.
 
-A `superseded_by` marker is set once and is not re-evaluated. It stays when the superseding record is later forgotten, removed by retention or rewritten with different claims, and the marked record continues to raise no new conflicts. It is cleared only when the marked record itself is stored again. An application that removes superseding records must check `superseded_by` against the live records and store the affected records again when they should take part in conflict detection.
+### Lifetime of a supersession marker
+
+A `superseded_by` marker follows its superseding record. When that record is forgotten, removed by retention or stored again, every record it had superseded is evaluated again:
+
+- The marker stays while the superseding record exists and still conflicts with the marked record.
+- Otherwise, under `SupersedeOlder`, the marker moves to the most recently written record that was written after the marked record and conflicts with it.
+- Without such a record, and always under `Report` and `Reject`, the marker is cleared and the record raises conflicts again.
+
+"Written after" is the order of the `versioning` revisions, not the caller-supplied time. Storing the marked record itself again also clears its marker, as before.
+
+These changes are not part of a return value. `superseded_records(id)` lists the records currently marked as superseded by `id`: call it before `forget`, before storing `id` again, or for each ID of a retention dry run, to see which markers will be evaluated, and read `superseded_by` afterwards. An evaluation compares one record with the records that share a subject and predicate with one of its claims, so its cost grows with that number.
+
+Versions 0.6.4 and 0.6.5 kept a marker when its superseding record was removed or stopped conflicting. A snapshot written by them can therefore contain a marker that names a missing record. It is restored unchanged, the marked record raises no conflicts, and `superseded_records` lists it under the missing ID. Store the marked record again to evaluate it.
 
 ## Retention
 
@@ -95,6 +107,8 @@ Import validates all of the following and rejects unknown fields:
 - time order;
 - statement labels;
 - that no record supersedes itself.
+
+Import does not change supersession markers; see [their lifetime](#lifetime-of-a-supersession-marker) for markers of earlier versions.
 
 `MemoryLimits` bounds records (default 1,000,000), provenance items per record, claims per record and single-valued predicates. These bound the representation, not exact RAM use. All operations are synchronous.
 
