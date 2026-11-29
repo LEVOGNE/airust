@@ -1,0 +1,44 @@
+{
+  "item": "OPT-07 v2: chunked normalization between ASCII spaces, quick check only for chunks of at most a sixteenth of the text",
+  "frozen_before_first_measurement": true,
+  "baseline": {
+    "commit": "2cddd32afa6442225ad6da3af332457d73513b48",
+    "source": "git archive"
+  },
+  "candidate": {
+    "commit": "c8ebff4cfb80387e4f6f015964c7c490e99e6210",
+    "source": "git archive"
+  },
+  "toolchain": "rustc 1.100.1, cargo 1.100.1; release, thin LTO, 1 codegen unit, --locked --offline, default features, separate target directories, identical harness source and lock",
+  "workload": {
+    "kind": "synthetic, seeded, 20,000 records per corpus; not the canonical corpus; no comparison with Mac figures or with the v1 campaign",
+    "corpora": {
+      "ascii": "control, unchanged whole-ASCII path",
+      "german": "German words with umlauts and sharp s in one third of word slots",
+      "compat_tail": "German text plus a ligature and fullwidth letters at the end",
+      "decomposed_tail": "German text plus a decomposed umlaut at the end",
+      "compat_first_word": "German text starting with a ligature word: fallback at the first chunk",
+      "compat_every_tenth": "German text with a ligature word in every tenth word slot: gain only up to the first ligature (agreed rest fallback)",
+      "no_ascii_space_clean": "German words joined by hyphens, no ASCII space: one chunk larger than a sixteenth, previous path",
+      "no_ascii_space_tail": "as above plus a decomposed umlaut at the end: previous path",
+      "ascii_quarter_tail": "clean ASCII text whose last quarter is one chunk ending in a decomposed umlaut: a gain case (three quarters on the byte path); with the sixteenth limit the last chunk is not checked and takes the previous path",
+      "boundary_first_decomposed": "worst case: the first chunk is exactly a sixteenth of the text, non-ASCII letters ending in a decomposed umlaut, so the first quick check runs over the whole chunk and fails; the rest of the text is ASCII and takes the previous path",
+      "boundary_first_dotted_i": "as above but ending in U+0130: the first quick check passes, the second (on the lowercase form) runs over the whole chunk and fails at the end",
+      "short_query": "six words per record (German umlaut words in a third of the slots), a stand-in for queries: chunks exceed a sixteenth, so non-ASCII texts take the previous path"
+    },
+    "metrics": {
+      "normalize_pass_ms": "one text::normalize call per record, 2 warm-up passes, 15 timed passes per process",
+      "build_ms": "Engine::from_entries on a cloned record vector, clone outside the timer, 1 untimed build for the signature, 7 timed builds per process"
+    }
+  },
+  "design": "7 process pairs per arm, alternating order (even pair: baseline first; odd pair: candidate first); samples pooled per arm over all 7 processes",
+  "estimator": "pooled median and pooled p95 on the ascending sorted samples, 0-based rank ceil((n-1)*f) (not the usual ceil(n*f)); per-pair medians reported",
+  "gates": {
+    "correctness": "normalize_signature and index_signature identical between arms for every corpus in every process",
+    "cost": "for every corpus and both metrics, candidate pooled p95 <= 1.10 x baseline pooled p95; any failure fails the candidate and OPT-07 is recorded as a negative result",
+    "benefit": "a gain is stated for a corpus and metric only if the candidate pooled median is lower and the candidate median is lower in at least 6 of 7 pairs"
+  },
+  "host_rule": "Run only after a subsequent explicit measurement release from AIRust in dc2b2f25, with no AIRust testctl lock; load and top CPU procedures before every arm. Keep all raw samples and regressions; no rerun for a preferred outcome.",
+  "raw_data": "runs.jsonl, host.jsonl, summary.json in this directory",
+  "superseded": "superseded-ffe9ff0/ holds the rule frozen for ffe9ff0 (quarter limit); no measurement was taken under it"
+}

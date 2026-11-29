@@ -20,17 +20,18 @@
   - exact-source master and tag CI
   - an anonymous registry download, compared byte for byte
   - a registry consumer
-- **Measurements.** The two accepted changes were measured as single commits against `0d426c7` ([validation record](README.md)). The release commit contains exactly these two commits, the version number, documentation and a reduction of the interpreter workload of two new tests; the measurements are reused, not repeated on the combined source.
+- **Measurements.** The three accepted changes were measured as single commits against their predecessors ([validation record](README.md)). The release commit contains exactly these three commits, the version number, documentation and a reduction of the interpreter workload of two new tests; the measurements are reused, not repeated on the combined source.
 
 ## Limits
 
 - **Synthetic workloads.** The stated gains were measured on generated data with the estimator named in the validation record. They are not application measurements.
 - **Control difference.** The unchanged token-overlap control of the first series differed by 9.9 % in the median. Effects of that size can come from code layout alone.
 - **Web vector search.** Only the scoring changed. The search still loads and tokenizes the whole collection on every query and runs under the read lock of the web state; insertion still stores a dense vector of the vocabulary size.
-- **Not included.** Stored vector norms failed their insertion cost rule and are not part of this release. The Unicode normalization candidate is still being reworked.
+- **Not included.** Two candidates failed their cost rules and are not part of this release: stored vector norms computed on insertion, and chunked Unicode normalization.
+- **Semantic search.** The norm of a stored vector is computed on its first use, so the first search on a new index does that work; a stored vector takes 24 bytes beside its buffer instead of 8 on 64-bit targets.
 - **Memory cost criterion M5.2.** Unchanged from 0.6.6: not met on the Linux host under foreign load; a repetition on a quiet host is open.
 - **Platforms.** Local checks ran on Linux x86_64 only. macOS arm64 is covered by hosted CI. Windows and Intel macOS are not covered.
 - **Size figures.** The README figures were measured on macOS arm64 for the 0.6.5 web terminal source and were not measured again.
 - **Linux prerequisite.** The `web`, `bots` and `pilot` features need the system OpenSSL development files on Linux ([host prerequisites](../TESTPLAN.md#host-prerequisites)).
-- **Search budgets.** Bounded fuzzing and Miri are finite searches. They found nothing within their budgets; that is not a proof of correctness. No Miri group covers the web module.
+- **Search budgets.** Bounded fuzzing and Miri are finite searches. They found nothing within their budgets; that is not a proof of correctness. No Miri group covers the web or the semantic module.
 - **Unchanged limits.** Memory conflicts cover caller-declared claims only, freshness compares version labels, and retention runs only when called. Deleted IDs keep a revision head (`OPT01` in the work program). Process-worker latency depends on host load. Each native worker needs more than 1 GiB. The independent quality gate stands at 0 of 50, and no independent timed onboarding exists.

@@ -117,7 +117,7 @@ The [historical 0.4.4 comparison](docs/HONEST-COMPARISON-0.4.4.md) found no gene
 
 ## Recent releases
 
-**AIRust 0.6.7** makes `relate`, fuzzy matching and the vector search of the web interface faster without changing a result; the gains were measured on synthetic workloads. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.7/README.md).
+**AIRust 0.6.7** makes `relate`, fuzzy matching, exact semantic search and the vector search of the web interface faster without changing a result; the gains were measured on synthetic workloads. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.7/README.md).
 
 AIRust 0.6.6 re-evaluated a memory supersession marker when its superseding record is removed or stops conflicting, and initialized a new web database in one transaction, which shortens the first start on a slow disk ([validation record](docs/validation-0.6.6/README.md)).
 

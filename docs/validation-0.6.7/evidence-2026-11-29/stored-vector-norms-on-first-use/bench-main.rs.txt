@@ -1,0 +1,183 @@
+use airust::cache::{CacheIdentity, IndexCache};
+use airust::semantic::{Embedding, EmbeddingSpace, SemanticIndex, SemanticSearchOptions};
+use airust::KnowledgeEntry;
+use std::hint::black_box;
+use std::sync::Barrier;
+use std::time::Instant;
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        ((self.0 >> 40) as f32 / (1u64 << 24) as f32) - 0.5
+    }
+}
+
+fn percentile(sorted: &[f64], fraction: f64) -> f64 {
+    sorted[((sorted.len() - 1) as f64 * fraction).ceil() as usize]
+}
+
+fn fnv(hash: &mut u64, bytes: &[u8]) {
+    for byte in bytes {
+        *hash ^= u64::from(*byte);
+        *hash = hash.wrapping_mul(0x100000001b3);
+    }
+}
+
+fn report(arm: &str, case: String, signature: u64, mut samples: Vec<f64>) {
+    let raw = samples.clone();
+    samples.sort_by(f64::total_cmp);
+    println!(
+        "{{\"arm\":\"{arm}\",\"case\":\"{case}\",\"signature\":\"{signature:016x}\",\"call_ms\":{raw:?},\"median_ms\":{},\"p95_ms\":{}}}",
+        percentile(&samples, 0.5),
+        percentile(&samples, 0.95)
+    );
+}
+
+fn signature_of(index: &SemanticIndex, queries: &[Embedding]) -> u64 {
+    let mut signature = 0xcbf29ce484222325u64;
+    for query in queries {
+        for hit in index.search_embedding(query, &SemanticSearchOptions::new(10)).unwrap() {
+            fnv(&mut signature, hit.entry.id.as_bytes());
+            fnv(&mut signature, &hit.score.to_bits().to_le_bytes());
+        }
+    }
+    signature
+}
+
+fn main() {
+    let mut args = std::env::args().skip(1);
+    let arm = args.next().expect("arm");
+    let directory = std::path::PathBuf::from(args.next().expect("cache directory"));
+    let write_only = args.next().as_deref() == Some("write");
+    for (vectors, dimensions) in [(20_000usize, 384usize), (20_000, 768), (2_000, 384)] {
+        let space = EmbeddingSpace::new(format!("bench-{dimensions}"), dimensions).unwrap();
+        let mut rng = Rng(0x0dd_b1a5_e5u64 ^ dimensions as u64 ^ (vectors as u64) << 20);
+        let records: Vec<(KnowledgeEntry, Embedding)> = (0..vectors)
+            .map(|n| {
+                let values = (0..dimensions).map(|_| rng.next()).collect();
+                (
+                    KnowledgeEntry::new(format!("v{n:06}"), format!("record {n} text")),
+                    Embedding::new(space.clone(), values).unwrap(),
+                )
+            })
+            .collect();
+        let queries: Vec<Embedding> = (0..40)
+            .map(|_| Embedding::new(space.clone(), (0..dimensions).map(|_| rng.next()).collect()).unwrap())
+            .collect();
+        let mut built = None;
+        let mut insert_ms = Vec::new();
+        let mut first_search_ms = Vec::new();
+        let mut first_signature = 0xcbf29ce484222325u64;
+        for round in 0..31 {
+            let input = records.clone();
+            let start = Instant::now();
+            let mut index = SemanticIndex::new(space.clone());
+            for (entry, embedding) in input {
+                index.upsert_embedded(entry, embedding).unwrap();
+            }
+            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+            if (1..=7).contains(&round) {
+                insert_ms.push(elapsed);
+            }
+            if !write_only {
+                let options = SemanticSearchOptions::new(10);
+                let start = Instant::now();
+                let hits = black_box(index.search_embedding(black_box(&queries[round]), &options).unwrap());
+                let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+                if round > 0 {
+                    first_search_ms.push(elapsed);
+                    for hit in hits {
+                        fnv(&mut first_signature, hit.entry.id.as_bytes());
+                        fnv(&mut first_signature, &hit.score.to_bits().to_le_bytes());
+                    }
+                }
+            }
+            built = Some(black_box(index));
+        }
+        let index = built.unwrap();
+        let mut parallel_ms = Vec::new();
+        let mut parallel_signature = 0xcbf29ce484222325u64;
+        if !write_only {
+            for round in 0..31 {
+                let mut fresh = SemanticIndex::new(space.clone());
+                for (entry, embedding) in records.clone() {
+                    fresh.upsert_embedded(entry, embedding).unwrap();
+                }
+                let barrier = Barrier::new(5);
+                let (elapsed, results) = std::thread::scope(|scope| {
+                    let workers: Vec<_> = (0..4)
+                        .map(|thread| {
+                            let fresh = &fresh;
+                            let barrier = &barrier;
+                            let query = &queries[(round * 4 + thread) % queries.len()];
+                            scope.spawn(move || {
+                                barrier.wait();
+                                fresh
+                                    .search_embedding(query, &SemanticSearchOptions::new(10))
+                                    .unwrap()
+                                    .into_iter()
+                                    .map(|hit| (hit.entry.id.clone(), hit.score.to_bits()))
+                                    .collect::<Vec<_>>()
+                            })
+                        })
+                        .collect();
+                    barrier.wait();
+                    let start = Instant::now();
+                    let results: Vec<_> = workers.into_iter().map(|worker| worker.join().unwrap()).collect();
+                    (start.elapsed().as_secs_f64() * 1000.0, results)
+                });
+                if round > 0 {
+                    parallel_ms.push(elapsed);
+                    for hits in results {
+                        for (id, bits) in hits {
+                            fnv(&mut parallel_signature, id.as_bytes());
+                            fnv(&mut parallel_signature, &bits.to_le_bytes());
+                        }
+                    }
+                }
+                drop(black_box(fresh));
+            }
+        }
+        let cache = IndexCache::new(
+            directory.join(format!("baseline-{vectors}x{dimensions}.cache")),
+            CacheIdentity::new("opt02-v2").unwrap(),
+        );
+        if write_only {
+            cache.save_semantic(&index).unwrap();
+            continue;
+        }
+        let search_signature = signature_of(&index, &queries);
+        let case = format!("{vectors}x{dimensions}");
+        report(&arm, format!("first-search-{case}"), first_signature, first_search_ms);
+        report(&arm, format!("parallel-first-search-{case}"), parallel_signature, parallel_ms);
+        report(&arm, format!("insert-{case}"), search_signature, insert_ms);
+        let mut search_ms = Vec::new();
+        for _ in 0..5 {
+            for query in &queries {
+                let start = Instant::now();
+                black_box(index.search_embedding(black_box(query), &SemanticSearchOptions::new(10)).unwrap());
+                search_ms.push(start.elapsed().as_secs_f64() * 1000.0);
+            }
+        }
+        report(&arm, format!("search-{case}"), search_signature, search_ms);
+        let originals: Vec<KnowledgeEntry> = records.iter().map(|(entry, _)| entry.clone()).collect();
+        let mut load_ms = Vec::new();
+        let mut load_signature = 0;
+        for round in 0..8 {
+            let mut input = originals.clone();
+            let start = Instant::now();
+            let loaded = cache.load_semantic(&mut input, &space).unwrap();
+            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+            if round == 0 {
+                load_signature = signature_of(loaded.index(), &queries);
+            } else {
+                load_ms.push(elapsed);
+            }
+            drop(black_box(loaded));
+        }
+        report(&arm, format!("cache-load-{case}"), load_signature, load_ms);
+    }
+}

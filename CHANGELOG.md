@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.6.7 — 2026-11-29: measured optimizations of relation search, fuzzy matching and web vector search
+## 0.6.7 — 2026-11-29: measured optimizations of relation search, fuzzy matching, semantic search and web vector search
 
-Two changes that keep every result and score bit. Each was measured as a single commit against 0.6.6 under a rule frozen before the measurement; rules, programs, all samples and limits are in the [validation record](docs/validation-0.6.7/README.md). The workloads are synthetic.
+Changes that keep every result and score bit. Each was measured as a single commit against its predecessor under a rule frozen before the measurement; rules, programs, all samples and limits are in the [validation record](docs/validation-0.6.7/README.md). The workloads are synthetic.
 
 - **`relate` and fuzzy matching.** `relate` builds explanations only for the returned targets: it counts shared terms by merging the two sorted term tables instead of building a term set, owned shared terms and owned IDs for every candidate. Fuzzy matching applies its length filter before it computes the token score. Scores keep their bits; checkpoints and progress notifications keep their number and order.
   - **Measured** on 20,000 generated records, seven alternating process pairs: the median of a `relate` call fell from 45.32 ms to 27.40 ms (−39.5 %), of a fuzzy match from 34.99 ms to 23.68 ms (−32.3 %); both were faster in seven of seven pairs.
@@ -11,7 +11,12 @@ Two changes that keep every result and score bit. Each was measured as a single 
   - **Measured** on eight generated in-memory collections of 16 to 4,096 entries: the median search time fell by 66.7 % to 98.0 %, in every case in seven of seven pairs. The smallest gain was 16 short entries with a fixed vocabulary (0.216 ms to 0.072 ms); 256 entries of 400 terms fell from 104.1 ms to 32.33 ms; 4,096 entries with a growing vocabulary fell from 956.2 ms to 19.00 ms.
   - **Not changed:** the search still loads and tokenizes the whole collection on every query, and insertion still stores a dense vector.
 
-Not included, recorded as a negative result: keeping the norm of every stored vector made exact semantic search 49 % to 59 % faster but raised the insertion p95 by up to a factor of 1.235 against a frozen limit of 1.10. The change was not accepted.
+- **Exact semantic search.** `SemanticIndex` computes the norm of a stored vector on its first use and keeps it, and computes the query norm once per search, instead of recomputing and re-validating both norms for every stored vector on every query. This applies to exact search, hybrid search through it and the HNSW exact re-scoring. A cache load takes over the norm it already computes for validation. `cosine_similarity`, `Embedding::cosine` and the cache format are unchanged.
+  - **Measured** on generated vectors (20,000 × 384, 20,000 × 768, 2,000 × 384): the median of a search after the first use fell by 50.0 %, 56.2 % and 59.5 %, in seven of seven pairs. Insertion and cache load stayed within the frozen limit (p95 ratio 0.98 to 1.01); the first search on a new index was not slower (p95 ratio 0.73 to 0.77).
+  - **Memory.** On 64-bit targets a stored vector takes 24 bytes beside its buffer instead of 8.
+  - **Negative result, recorded.** A first candidate computed the norm on insertion. It gave the same search gain but raised the insertion p95 by up to a factor of 1.235 against the frozen limit of 1.10 and was rejected.
+
+Not included, recorded as a negative result: normalizing clean chunks between ASCII spaces without the two NFKC passes made `normalize` 59 % to 66 % faster on German text, but 53 % slower on pure ASCII text and 12 % to 17 % slower where the check fails early, against a frozen limit of 10 % on the p95. The change was not accepted.
 
 ## 0.6.6 — 2026-11-29: supersession-marker lifetime and web database initialization
 

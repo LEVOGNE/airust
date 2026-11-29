@@ -364,15 +364,17 @@
       "priority": "P2",
       "category": 8,
       "name": "Reuse vector norms in exact vector search",
-      "status": "first_candidate_23190f5_rejected_insertion_cost_rule_failed_second_candidate_proposed",
+      "status": "complete_second_candidate_accepted_for_0.6.7_first_candidate_rejected",
       "observed": "cosine_similarity recomputes the query norm and the document norm for every admitted vector (src/semantic.rs, exact re-scoring in src/ann.rs).",
       "acceptance": "Identical IDs and score bits for exact, hybrid and ANN search over filters, thresholds, replace, delete and cache round trip; p50/p95 and the added memory per vector reported as a pair.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
       "handover": "opt/OPT-02 at 23190f5, quick candidate run 20261129T091516Z-68c13a2e by the analysis agent",
-      "result": "Commit 23190f5 against 0d426c7: exact search median -49.3 % to -59.0 % and cache load within the rule, but insertion p95 ratio 1.235 (20,000 x 768) and 1.192 (2,000 x 384) against a frozen limit of 1.10. Not accepted.",
-      "proposal": "Compute the norm on first use per vector instead of on insertion, so that insertion is unchanged; measure insertion, cache load, first search and later searches under the same rule. Not written.",
+      "result": "First candidate 23190f5 (norm on insertion) against 0d426c7: search median -49.3 % to -59.0 %, but insertion p95 ratio up to 1.235 against a frozen limit of 1.10; rejected. Second candidate 8b75cf1 (norm on first use) against 2cddd32: insertion p95 ratio 0.982 to 1.002, cache load 0.989 to 1.009, first search 0.727 to 0.771, later searches median -50.0 % to -59.5 % in 7 of 7 pairs; accepted. A stored vector takes 24 bytes beside its buffer instead of 8.",
       "evidence": [
-        "docs/validation-0.6.7/evidence-2026-11-29/stored-vector-norms-rejected/"
+        "docs/validation-0.6.7/evidence-2026-11-29/stored-vector-norms-rejected/",
+        "docs/validation-0.6.7/evidence-2026-11-29/stored-vector-norms-on-first-use/",
+        "tests/semantic.rs",
+        "src/semantic.rs (module tests)"
       ]
     },
     {
@@ -380,11 +382,15 @@
       "priority": "P2",
       "category": 8,
       "name": "Skip a Unicode normalization pass for text that is already normalized",
-      "status": "first_candidate_378338e_rejected_second_candidate_7aa0c1e_handed_over_review_and_measurement_open",
+      "status": "two_candidates_rejected_cost_rule_failed_third_candidate_not_written",
       "observed": "Non-ASCII text runs through NFKC, lowercase and NFKC again (src/text.rs).",
       "acceptance": "Output and index signatures identical to the current path for single scalar values and mixed sequences including combining marks, Hangul and dotted capital I; the added check is measured on ASCII, mixed and non-normalized text.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
-      "handover": "opt/OPT-07-v2 at 7aa0c1e, quick candidate run 20261129T094139Z-c7d8b58d by the analysis agent; the first candidate missed its own cost gate"
+      "result": "First candidate 378338e (quick check over the whole text) missed its own cost rule. Second candidate c8ebff4 (chunks between ASCII spaces) against 2cddd32: normalize median -59.3 % to -66.0 % on four corpora, but p95 ratio 1.574 on pure ASCII and 1.113 to 1.169 on five further corpora against a frozen limit of 1.10; rejected.",
+      "proposal": "A third candidate must leave the existing whole-ASCII path untouched and bound the fallback cost. Not written.",
+      "evidence": [
+        "docs/validation-0.6.7/evidence-2026-11-29/unicode-normalization-rejected/"
+      ]
     },
     {
       "id": "OPT11",
@@ -439,7 +445,7 @@
       "priority": "P2",
       "category": 8,
       "name": "Parallel preparation while building the index",
-      "status": "hypothesis_open_after_OPT07",
+      "status": "hypothesis_open_OPT07_undecided",
       "depends_on": [
         "OPT07"
       ],
@@ -683,7 +689,7 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 and 0.6.6 are published and closed. 0.6.7 (OPT11 and OPT06 step 1, both measured) is prepared on work-0.6.7 and is released under the standing authorization once every gate of docs/validation-0.6.7/RELEASE.md has passed on the release commit; verify tag, registry version, release page and local-lab/release-0.6.7-2026-11-29/ before repeating a step. Keep every background command under two hours: full with a deep budget of about 80 minutes, then nightly per focus. Next engineering work: OPT02 second candidate, OPT07 second candidate, the unmeasured OPT items, MEMCOST1, SCHED1. OPT01 needs a user decision. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 and 0.6.6 are published and closed. 0.6.7 (OPT11, OPT06 step 1 and the second OPT02 candidate, all measured) is prepared and is released under the standing authorization once every gate of docs/validation-0.6.7/RELEASE.md has passed on the release commit; verify tag, registry version, release page and local-lab/release-0.6.7-2026-11-29/ before repeating a step. Keep every background command under two hours: full with a deep budget of about 80 minutes, then nightly per focus. Next engineering work: a third OPT07 candidate if wanted, the unmeasured OPT items, MEMCOST1, SCHED1. OPT01 needs a user decision. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.7/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.6",
