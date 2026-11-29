@@ -20,7 +20,7 @@ Supply the platform-specific ONNX Runtime shared library separately. Native eval
 
 ```toml
 [dependencies]
-airust = { version = "=0.6.7", default-features = false, features = ["local-reranking"] }
+airust = { version = "=0.6.8", default-features = false, features = ["local-reranking"] }
 ```
 
 ```rust,no_run

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.8 — 2026-11-29: faster normalization of non-ASCII text
+
+One change that keeps every normalized text and every index signature. It was measured as a single commit against 0.6.7 under a rule frozen before the measurement; rule, program, all samples and limits are in the [validation record](docs/validation-0.6.8/README.md). The corpora are synthetic.
+
+- **`text::normalize` for text with non-ASCII characters.** Before, one non-ASCII character sent the whole text through NFKC, lowercase and NFKC again. Now the text is split before ASCII spaces; a piece of at most a sixteenth of the text is only lowercased when the UAX #15 quick check proves that both NFKC passes leave it unchanged, and pure ASCII pieces take the byte path. From the first piece that fails the check, or that has no ASCII space within a sixteenth of the text, the rest takes the previous path. Pure ASCII text, texts shorter than 16 bytes and texts without ASCII spaces keep the previous path. Tokenization, indexing and search use this function.
+  - **Measured** on twelve generated corpora of 20,000 records, seven alternating process pairs: on German text with umlauts the median of a normalization pass fell from 479.9 ms to 127.3 ms (−73.5 %) and of an index build from 958.5 ms to 621.5 ms (−35.2 %); three further corpora gained 63 % to 71 % and 33 % to 37 %, each in seven of seven pairs.
+  - **Slower cases, within the frozen limit** of 10 % on the p95: text whose first piece is exactly a sixteenth and fails the check at its end was up to 6.5 % slower in the median (normalization) and 6.9 % (index build); six-word records were 5.3 % slower in the index build.
+  - **Control.** Pure ASCII text takes unchanged code and still differed by −6.4 % in the median; effects of that size can come from code layout alone.
+  - Two earlier candidates for this change failed their cost rules and were not released (see 0.6.7).
+
+Repeated on a quiet host, recorded with this release: the 0.6.4 cost criterion M5.2 (`remember` with four claims at most 20 µs p95) is met by 0.6.5 (19.82 µs) and not by 0.6.6 (20.75 µs). Under load on the same day both had missed it (20.85 µs and 20.57 µs). The memory code is unchanged since 0.6.6.
+
 ## 0.6.7 — 2026-11-29: measured optimizations of relation search, fuzzy matching, semantic search and web vector search
 
 Changes that keep every result and score bit. Each was measured as a single commit against its predecessor under a rule frozen before the measurement; rules, programs, all samples and limits are in the [validation record](docs/validation-0.6.7/README.md). The workloads are synthetic.

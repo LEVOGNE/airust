@@ -74,6 +74,19 @@
       "result": "Tag v0.6.7 on 408cc21; crates.io checksum 0c4bb03c16b9c2b8b93f9ae40cb108a58eff2fa921e9cf90336ee2bf490e0638, anonymous download byte-identical; GitHub release with crate, SHA256SUMS and manifest; branch CI 46282061054, master CI 46282692806 and tag CI 46298394718 passed 6 of 6 jobs. The first candidate 2cddd32 failed the Miri group core by timeout; fixed in bb2c298 and every gate repeated."
     },
     {
+      "id": "R068",
+      "priority": "P0",
+      "category": 9,
+      "name": "Release 0.6.8",
+      "status": "prepared_release_gates_running",
+      "authorization": "Standing authorization of 2026-11-29 for versions that pass the complete release gates.",
+      "acceptance": "The gates in docs/validation-0.6.8/RELEASE.md pass on the release commit; source, tag, package and registry identities agree. Never republish or move an existing tag.",
+      "evidence": [
+        "docs/validation-0.6.8/RELEASE.md",
+        "docs/validation-0.6.8/README.md"
+      ]
+    },
+    {
       "id": "HOST1",
       "priority": "P1",
       "category": 9,
@@ -261,11 +274,15 @@
         5
       ],
       "name": "Memory cost criterion M5.2 is not met on the Linux host",
-      "status": "failed_under_foreign_load_quiet_repetition_open",
-      "observed": "remember with four claims: pooled p95 20.85 us for 0.6.5 and 20.57 us for 0.6.6 on the shared Linux host with a 1-minute load of 2.7 to 5.3; every round of both versions was above 20 us. The limit of 20 us was set and passed on macOS arm64 with 7.67 us.",
-      "acceptance": "Repeat the frozen design of docs/validation-0.6.6/evidence-2026-11-29/memory-cost on a host without foreign load. Report the result either way; do not change the limit after the result.",
+      "status": "repeated_on_quiet_host_current_code_misses_limit_awaiting_user_decision",
+      "observed": "remember with four claims, pooled p95. Under foreign load: 20.85 us for 0.6.5 and 20.57 us for the 0.6.6 change. Quiet host (load 0.40 to 0.76): 19.82 us for 0.6.5 and 20.75 us for the 0.6.6 change, above 20 us in four of five rounds. The limit of 20 us was set and passed on macOS arm64 with 7.67 us. The sign of the difference between the versions changed between the runs.",
       "evidence": [
-        "docs/validation-0.6.6/evidence-2026-11-29/memory-cost/summary.json"
+        "docs/validation-0.6.6/evidence-2026-11-29/memory-cost/summary.json",
+        "docs/validation-0.6.8/evidence-2026-11-29/memory-cost-quiet-host/summary.json"
+      ],
+      "options": [
+        "Optimize the four-claim path of remember and measure again under the same design",
+        "State the budget per host; this changes a frozen criterion and needs the owner's approval"
       ]
     },
     {
@@ -382,14 +399,16 @@
       "priority": "P2",
       "category": 8,
       "name": "Skip a Unicode normalization pass for text that is already normalized",
-      "status": "two_candidates_rejected_cost_rule_failed_third_candidate_not_written",
+      "status": "complete_third_candidate_accepted_for_0.6.8_two_candidates_rejected",
       "observed": "Non-ASCII text runs through NFKC, lowercase and NFKC again (src/text.rs).",
       "acceptance": "Output and index signatures identical to the current path for single scalar values and mixed sequences including combining marks, Hangul and dotted capital I; the added check is measured on ASCII, mixed and non-normalized text.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
-      "result": "First candidate 378338e (quick check over the whole text) missed its own cost rule. Second candidate c8ebff4 (chunks between ASCII spaces) against 2cddd32: normalize median -59.3 % to -66.0 % on four corpora, but p95 ratio 1.574 on pure ASCII and 1.113 to 1.169 on five further corpora against a frozen limit of 1.10; rejected.",
-      "proposal": "A third candidate must leave the existing whole-ASCII path untouched and bound the fallback cost. Not written.",
+      "result": "First candidate 378338e and second candidate c8ebff4 failed their cost rules. Third candidate 29d0490 (bounded prefix scan, pure ASCII branch unchanged, fallback from the start of the failing piece) against a54eaf7, seven alternating process pairs, twelve synthetic corpora: cost rule held in all 24 cases (largest p95 ratio 1.045); normalize median -63.4 % to -73.5 % and index build median -33.3 % to -37.1 % on four corpora in 7 of 7 pairs; largest loss +6.5 % and +6.9 % in the median where the first piece is exactly a sixteenth and fails the check at its end.",
       "evidence": [
-        "docs/validation-0.6.7/evidence-2026-11-29/unicode-normalization-rejected/"
+        "docs/validation-0.6.8/evidence-2026-11-29/unicode-normalization/",
+        "docs/validation-0.6.7/evidence-2026-11-29/unicode-normalization-rejected/",
+        "tests/core.rs",
+        "src/text.rs (module test)"
       ]
     },
     {
@@ -445,7 +464,7 @@
       "priority": "P2",
       "category": 8,
       "name": "Parallel preparation while building the index",
-      "status": "hypothesis_open_OPT07_undecided",
+      "status": "hypothesis_open_measure_phases_after_0.6.8",
       "depends_on": [
         "OPT07"
       ],
@@ -689,9 +708,9 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5, 0.6.6 and 0.6.7 are published and closed. Next engineering work: a third OPT07 candidate if wanted (leave the whole-ASCII path untouched, bound the fallback cost), the unmeasured OPT items (OPT03, OPT04, OPT08, OPT10, OPT12, OPT13, OPT05), MEMCOST1, SCHED1. OPT01 needs a user decision. Keep every background command under two hours and measure a new test of a Miri group in the interpreter before merging it. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5, 0.6.6 and 0.6.7 are published and closed. 0.6.8 (third OPT07 candidate, measured) is prepared on work-0.6.8 and is released under the standing authorization once every gate of docs/validation-0.6.8/RELEASE.md has passed on the release commit; verify tag, registry version, release page and local-lab/release-0.6.8-2026-11-29/ before repeating a step. Keep every background command under two hours. Next engineering work: the unmeasured OPT items (OPT03, OPT04, OPT08, OPT10, OPT12, OPT13, OPT05), SCHED1. OPT01 and MEMCOST1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
-  "active_work_receipt": "docs/validation-0.6.7/RELEASE.md",
+  "active_work_receipt": "docs/validation-0.6.8/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.7",
   "categories": {
     "1": "critical defects and security",

@@ -1,0 +1,193 @@
+use airust::{text, Engine, KnowledgeEntry};
+use std::hint::black_box;
+use std::time::Instant;
+
+const RECORDS: usize = 20_000;
+const WORDS: usize = 110;
+
+const ASCII: &[&str] = &[
+    "Rust", "ownership", "memory", "index", "search", "query", "source", "revision", "record",
+    "evidence", "retrieval", "ranking", "BM25", "the", "and", "with", "for", "local", "engine",
+    "knowledge", "Version", "0.6.5", "cache", "worker", "process", "limit", "bytes", "data",
+];
+const GERMAN: &[&str] = &[
+    "Grüße", "Straße", "Größe", "Übung", "Äpfel", "Öffnung", "Müller", "Fußgänger", "Bäckerei",
+    "Prüfung", "Wissen", "Speicher", "Suche", "für", "über", "schön", "Lösung", "Gedächtnis",
+    "häufig", "Schlüssel", "Wörter", "Zuverlässigkeit", "Rückgabe", "Größenänderung", "Maß",
+    "Überprüfung", "Qualität", "Dokumentation", "Abhängigkeit", "Geschwindigkeit",
+];
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        self.0 >> 33
+    }
+    fn pick<'a>(&mut self, words: &[&'a str]) -> &'a str {
+        words[self.next() as usize % words.len()]
+    }
+}
+
+fn corpus(kind: &str) -> Vec<KnowledgeEntry> {
+    let mut rng = Rng(0x5eed_0007);
+    (0..RECORDS)
+        .map(|n| {
+            let words = if kind == "short_query" { 6 } else { WORDS };
+            let mut body = String::with_capacity(words * 8);
+            for w in 0..words {
+                if w > 0 {
+                    body.push_str(if rng.next() % 11 == 0 { ", " } else { " " });
+                }
+                let german = !matches!(
+                    kind,
+                    "ascii" | "ascii_quarter_tail" | "boundary_first_decomposed" | "boundary_first_dotted_i"
+                ) && rng.next() % 3 == 0;
+                if kind == "compat_every_tenth" && w % 10 == 9 {
+                    body.push_str("ﬁle");
+                    continue;
+                }
+                body.push_str(if german { rng.pick(GERMAN) } else { rng.pick(ASCII) });
+            }
+            match kind {
+                "compat_tail" => body.push_str(" ﬁnal Ｒｕｓｔ"),
+                "decomposed_tail" => body.push_str(" Gru\u{308}ße"),
+                "compat_first_word" => body.insert_str(0, "ﬁnal "),
+                "no_ascii_space_clean" | "no_ascii_space_tail" => {
+                    body = body.replace(", ", "-").replace(' ', "-")
+                }
+                _ => {}
+            }
+            if kind == "no_ascii_space_tail" {
+                body.push_str("-Gru\u{308}ße");
+            }
+            if kind == "ascii_quarter_tail" {
+                let chunk = body.len() / 3;
+                body.push(' ');
+                body.push_str(&"x".repeat(chunk - 4));
+                body.push_str("u\u{308}");
+            }
+            if kind != "ascii_quarter_tail" {
+                body.push('.');
+            }
+            if let Some(tail) = match kind {
+                "boundary_first_decomposed" => Some("u\u{308}"),
+                "boundary_first_dotted_i" => Some("İ"),
+                _ => None,
+            } {
+                let mut limit = body.len() / 15;
+                if (limit - tail.len()) % 2 == 1 {
+                    limit += 1;
+                }
+                let mut first = String::with_capacity(limit);
+                let letters = ["ä", "ö", "ü", "ß"];
+                let mut next = 0;
+                while first.len() + tail.len() < limit {
+                    first.push_str(letters[next % letters.len()]);
+                    next += 1;
+                }
+                first.push_str(tail);
+                body.truncate(15 * first.len() - 1);
+                while body.len() < 15 * first.len() - 1 {
+                    body.push('x');
+                }
+                body.insert(0, ' ');
+                body.insert_str(0, &first);
+                assert_eq!(body.len(), 16 * first.len());
+            }
+            KnowledgeEntry::new(format!("doc-{n:06}"), body)
+        })
+        .collect()
+}
+
+fn fnv(hash: &mut u64, bytes: &[u8]) {
+    for byte in bytes {
+        *hash ^= u64::from(*byte);
+        *hash = hash.wrapping_mul(0x100000001b3);
+    }
+}
+
+fn percentile(sorted: &[f64], fraction: f64) -> f64 {
+    sorted[((sorted.len() - 1) as f64 * fraction).ceil() as usize]
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let arm = args.first().expect("arm label").clone();
+    let normalize_passes: usize = args.get(1).map_or(15, |s| s.parse().unwrap());
+    let builds: usize = args.get(2).map_or(7, |s| s.parse().unwrap());
+    for kind in [
+        "ascii",
+        "german",
+        "compat_tail",
+        "decomposed_tail",
+        "compat_first_word",
+        "compat_every_tenth",
+        "no_ascii_space_clean",
+        "no_ascii_space_tail",
+        "ascii_quarter_tail",
+        "boundary_first_decomposed",
+        "boundary_first_dotted_i",
+        "short_query",
+    ] {
+        let entries = corpus(kind);
+        let bytes: usize = entries.iter().map(|e| e.text.len()).sum();
+        let mut signature = 0xcbf29ce484222325u64;
+        for entry in &entries {
+            fnv(&mut signature, text::normalize(&entry.text).as_bytes());
+        }
+        for _ in 0..2 {
+            for entry in &entries {
+                black_box(text::normalize(black_box(&entry.text)));
+            }
+        }
+        let mut normalize_ms = Vec::with_capacity(normalize_passes);
+        for _ in 0..normalize_passes {
+            let start = Instant::now();
+            for entry in &entries {
+                black_box(text::normalize(black_box(&entry.text)));
+            }
+            normalize_ms.push(start.elapsed().as_secs_f64() * 1000.0);
+        }
+        let mut build_ms = Vec::with_capacity(builds);
+        let mut index_signature = None;
+        for round in 0..=builds {
+            let input = entries.clone();
+            let start = Instant::now();
+            let index = Engine::from_entries(input).expect("valid corpus");
+            let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+            if round == 0 {
+                let stats = index.stats();
+                let mut hash = 0xcbf29ce484222325u64;
+                for query in ["grüße straße", "rust speicher", "größe index qualität", "ﬁnal", "Gru\u{308}ße"] {
+                    for hit in index.search(query, 10) {
+                        fnv(&mut hash, hit.entry.id.as_bytes());
+                        fnv(&mut hash, &hit.score.to_bits().to_le_bytes());
+                    }
+                }
+                index_signature = Some(format!(
+                    "{}/{}/{}/{hash:016x}",
+                    stats.entries, stats.terms, stats.tokens
+                ));
+            } else {
+                build_ms.push(elapsed);
+            }
+            drop(black_box(index));
+        }
+        let raw_normalize = normalize_ms.clone();
+        let raw_build = build_ms.clone();
+        normalize_ms.sort_by(f64::total_cmp);
+        build_ms.sort_by(f64::total_cmp);
+        println!(
+            "{{\"arm\":\"{arm}\",\"version\":\"{}\",\"corpus\":\"{kind}\",\"records\":{RECORDS},\"bytes\":{bytes},\"normalize_signature\":\"{signature:016x}\",\"index_signature\":\"{}\",\"normalize_ms\":{:?},\"build_ms\":{:?},\"normalize_median_ms\":{},\"build_median_ms\":{}}}",
+            airust::VERSION,
+            index_signature.unwrap(),
+            raw_normalize,
+            raw_build,
+            percentile(&normalize_ms, 0.5),
+            percentile(&build_ms, 0.5)
+        );
+    }
+}

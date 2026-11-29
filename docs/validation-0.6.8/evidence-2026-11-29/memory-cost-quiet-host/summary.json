@@ -1,0 +1,80 @@
+{
+  "baseline": {
+    "rounds": {
+      "versioned": 5,
+      "memory0": 5,
+      "memory4": 5
+    },
+    "op_p50_us": {
+      "versioned": 4.18,
+      "memory0": 5.24,
+      "memory4": 13.28
+    },
+    "op_p95_us": {
+      "versioned": 7.64,
+      "memory0": 9.11,
+      "memory4": 19.82
+    },
+    "remember0_over_upsert_p95": 1.1924083769633507,
+    "remember4_over_upsert_p95": 2.594240837696335,
+    "rss_growth_median_bytes": {
+      "versioned": 211976192,
+      "memory0": 250601472,
+      "memory4": 386998272
+    },
+    "memory0_over_versioned_rss": 1.1822151800896583,
+    "freshness_pass_p95_ms": 42.868486,
+    "retention_pass_p95_ms": 21.575983,
+    "gates": {
+      "M5.1_remember0_le_1_25": true,
+      "M5.2_amended_remember4_le_20us": true,
+      "M5.3_memory_le_1_5": true,
+      "M5.4_freshness_le_1000ms": true,
+      "M5.5_retention_le_1000ms": true
+    }
+  },
+  "candidate": {
+    "rounds": {
+      "versioned": 5,
+      "memory0": 5,
+      "memory4": 5
+    },
+    "op_p50_us": {
+      "versioned": 4.12,
+      "memory0": 5.14,
+      "memory4": 13.64
+    },
+    "op_p95_us": {
+      "versioned": 7.53,
+      "memory0": 8.97,
+      "memory4": 20.75
+    },
+    "remember0_over_upsert_p95": 1.1912350597609562,
+    "remember4_over_upsert_p95": 2.7556440903054447,
+    "rss_growth_median_bytes": {
+      "versioned": 211976192,
+      "memory0": 250601472,
+      "memory4": 387092480
+    },
+    "memory0_over_versioned_rss": 1.1822151800896583,
+    "freshness_pass_p95_ms": 41.857065000000006,
+    "retention_pass_p95_ms": 21.666284,
+    "gates": {
+      "M5.1_remember0_le_1_25": true,
+      "M5.2_amended_remember4_le_20us": false,
+      "M5.3_memory_le_1_5": true,
+      "M5.4_freshness_le_1000ms": true,
+      "M5.5_retention_le_1000ms": true
+    }
+  },
+  "candidate_over_baseline": {
+    "memory0_p95": 0.9846322722283206,
+    "memory4_p95": 1.0469223007063573,
+    "versioned_p95_control": 0.9856020942408378,
+    "retention_pass_p95": 1.0041852554296136,
+    "freshness_pass_p95": 0.9764064212577979
+  },
+  "regressions_above_1_10": [],
+  "candidate_criteria_passed": false,
+  "baseline_criteria_passed": true
+}
