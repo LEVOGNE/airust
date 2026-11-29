@@ -106,6 +106,36 @@ impl crate::ranking::Ranked for RankedDocument<'_> {
         &self.document.entry.id
     }
 }
+struct RelatedTarget<'a> {
+    id: &'a str,
+    score: f64,
+}
+impl crate::ranking::Ranked for RelatedTarget<'_> {
+    fn score(&self) -> f64 {
+        self.score
+    }
+    fn id(&self) -> &str {
+        self.id
+    }
+}
+
+fn relation_term_counts(source: &BTreeSet<&str>, target: &IndexedEntry) -> (usize, usize) {
+    let mut pending = source.iter().copied().peekable();
+    let mut shared = 0;
+    let mut target_terms = 0;
+    for term in target.terms.keys().map(|term| term.as_ref()) {
+        if text::is_stopword(term) {
+            continue;
+        }
+        target_terms += 1;
+        while pending.next_if(|candidate| *candidate < term).is_some() {}
+        if pending.next_if_eq(&term).is_some() {
+            shared += 1;
+        }
+    }
+    (shared, target_terms)
+}
+
 struct QueryTerm<'a> {
     text: &'a str,
     frequency: f64,
@@ -1115,6 +1145,13 @@ impl KnowledgeIndex {
                     control.progress(crate::execution::WorkPhase::Ranking, visited, None);
                 }
             }
+            let max_len = query_len.max(document.char_length);
+            if options.strategy == MatchStrategy::Fuzzy
+                && (1.0 - query_len.abs_diff(document.char_length) as f64 / max_len as f64)
+                    < options.min_similarity
+            {
+                continue;
+            }
             let shared = query_terms
                 .iter()
                 .filter(|term| document.terms.contains_key(**term))
@@ -1127,13 +1164,6 @@ impl KnowledgeIndex {
             };
             if options.strategy == MatchStrategy::TokenOverlap
                 && token_score < options.min_similarity
-            {
-                continue;
-            }
-            let max_len = query_len.max(document.char_length);
-            if options.strategy == MatchStrategy::Fuzzy
-                && (1.0 - query_len.abs_diff(document.char_length) as f64 / max_len as f64)
-                    < options.min_similarity
             {
                 continue;
             }
@@ -1309,29 +1339,34 @@ impl KnowledgeIndex {
             if target_id == id {
                 continue;
             }
-            let target_terms: BTreeSet<&str> = self.documents[target_id]
-                .terms
-                .keys()
-                .map(|term| term.as_ref())
-                .filter(|term| !text::is_stopword(term))
-                .collect();
-            let shared_terms: Vec<String> = source_terms
-                .intersection(&target_terms)
-                .map(|term| (*term).to_owned())
-                .collect();
-            let union = source_terms.union(&target_terms).count();
-            if !shared_terms.is_empty() {
-                suggestions.push(RelationSuggestion {
-                    source_id: id.to_owned(),
-                    target_id: target_id.to_owned(),
-                    kind: RelationKind::Related,
-                    score: shared_terms.len() as f64 / union as f64,
-                    shared_terms,
+            let (shared, target_terms) =
+                relation_term_counts(&source_terms, shared_ref(&self.documents[target_id]));
+            let union = source_terms.len() + target_terms - shared;
+            if shared > 0 {
+                suggestions.push(RelatedTarget {
+                    id: target_id,
+                    score: shared as f64 / union as f64,
                 });
             }
         }
         checkpoint()?;
-        Ok(suggestions.finish())
+        Ok(suggestions
+            .finish()
+            .into_iter()
+            .map(|target| RelationSuggestion {
+                source_id: id.to_owned(),
+                target_id: target.id.to_owned(),
+                kind: RelationKind::Related,
+                score: target.score,
+                shared_terms: shared_ref(&self.documents[target.id])
+                    .terms
+                    .keys()
+                    .map(|term| term.as_ref())
+                    .filter(|term| source_terms.contains(term))
+                    .map(str::to_owned)
+                    .collect(),
+            })
+            .collect())
     }
 
     pub fn to_json(&self) -> Result<String, IndexError> {

@@ -777,3 +777,159 @@ fn bounded_rankings_preserve_full_order_and_large_limits_do_not_preallocate() {
         );
     }
 }
+
+fn seeded_documents(count: usize, words: &[&str], seed: u64) -> Vec<KnowledgeEntry> {
+    let mut state = seed;
+    (0..count)
+        .map(|n| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            let length = 1 + (state >> 60) as usize;
+            let body = (0..length)
+                .map(|_| {
+                    state = state
+                        .wrapping_mul(6364136223846793005)
+                        .wrapping_add(1442695040888963407);
+                    words[(state >> 33) as usize % words.len()]
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            KnowledgeEntry::new(format!("d{:03}", (n * 37) % count), body)
+        })
+        .collect()
+}
+
+#[test]
+fn relations_match_an_independent_set_reference_for_scores_terms_ties_and_limits() {
+    use std::collections::BTreeSet;
+    let words = [
+        "Rust",
+        "python",
+        "speicher",
+        "Größe",
+        "straße",
+        "index",
+        "the",
+        "and",
+        "der",
+        "die",
+        "und",
+        "is",
+        "suche",
+        "café",
+        "中文",
+        "data",
+        "memory",
+        "zu",
+        "für",
+        "ünïcode",
+        "ai",
+        "go",
+        "x",
+    ];
+    let count = if cfg!(miri) { 12 } else { 150 };
+    let index = Engine::from_entries(seeded_documents(count, &words, 41)).unwrap();
+    let terms = |source: &str| -> BTreeSet<String> {
+        text::tokenize(source)
+            .into_iter()
+            .filter(|term| !text::is_stopword(term))
+            .collect()
+    };
+    for source in index.entries() {
+        let source_terms = terms(&source.text);
+        let mut expected: Vec<(String, f64, Vec<String>)> = index
+            .entries()
+            .filter(|target| target.id != source.id)
+            .filter_map(|target| {
+                let target_terms = terms(&target.text);
+                let shared: Vec<String> =
+                    source_terms.intersection(&target_terms).cloned().collect();
+                (!shared.is_empty()).then(|| {
+                    (
+                        target.id.clone(),
+                        shared.len() as f64 / source_terms.union(&target_terms).count() as f64,
+                        shared,
+                    )
+                })
+            })
+            .collect();
+        expected.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        for limit in [1, 3, 10, usize::MAX] {
+            let actual: Vec<(String, f64, Vec<String>)> = index
+                .relate(&source.id, limit)
+                .unwrap()
+                .into_iter()
+                .map(|suggestion| {
+                    assert_eq!(suggestion.source_id, source.id);
+                    assert_eq!(suggestion.kind, RelationKind::Related);
+                    (
+                        suggestion.target_id,
+                        suggestion.score,
+                        suggestion.shared_terms,
+                    )
+                })
+                .collect();
+            let wanted: Vec<_> = expected.iter().take(limit).cloned().collect();
+            assert_eq!(actual.len(), wanted.len(), "{} {limit}", source.id);
+            for (got, want) in actual.iter().zip(&wanted) {
+                assert_eq!(
+                    (&got.0, got.1.to_bits(), &got.2),
+                    (&want.0, want.1.to_bits(), &want.2)
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn fuzzy_and_token_matches_keep_complete_similarity_evidence_after_length_pruning() {
+    let words = [
+        "rust", "rost", "ruste", "speicher", "größe", "suche", "a", "ab", "abc", "日本",
+    ];
+    let count = if cfg!(miri) { 10 } else { 120 };
+    let index = Engine::from_entries(seeded_documents(count, &words, 7)).unwrap();
+    let queries = [
+        "rust",
+        "rust speicher",
+        "größe suche rust",
+        "a",
+        "abc ab",
+        "日本 rust",
+    ];
+    for query in queries {
+        for strategy in [MatchStrategy::Fuzzy, MatchStrategy::TokenOverlap] {
+            for threshold in [0.0, 0.3, 0.6, 0.9] {
+                let mut expected: Vec<_> = index
+                    .entries()
+                    .filter_map(|entry| {
+                        let evidence = compare(query, &entry.text);
+                        let score = match strategy {
+                            MatchStrategy::Fuzzy => evidence.character,
+                            _ => evidence.token,
+                        };
+                        (score > 0.0 && score >= threshold)
+                            .then(|| (entry.id.clone(), score.to_bits(), evidence))
+                    })
+                    .collect();
+                expected.sort_by(|a, b| {
+                    f64::from_bits(b.1)
+                        .total_cmp(&f64::from_bits(a.1))
+                        .then_with(|| a.0.cmp(&b.0))
+                });
+                let options = MatchOptions {
+                    strategy,
+                    min_similarity: threshold,
+                    limit: 1000,
+                };
+                let actual: Vec<_> = index
+                    .match_with_options(query, &options)
+                    .unwrap()
+                    .into_iter()
+                    .map(|hit| (hit.entry.id.clone(), hit.score.to_bits(), hit.similarity))
+                    .collect();
+                assert_eq!(actual, expected, "{query:?} {strategy:?} {threshold}");
+            }
+        }
+    }
+}

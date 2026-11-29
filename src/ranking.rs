@@ -85,12 +85,3 @@ impl Ranked for crate::matching::MatchResult<'_> {
         &self.entry.id
     }
 }
-
-impl Ranked for crate::knowledge::RelationSuggestion {
-    fn score(&self) -> f64 {
-        self.score
-    }
-    fn id(&self) -> &str {
-        &self.target_id
-    }
-}
