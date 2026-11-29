@@ -20,7 +20,7 @@
   - exact-source master and tag CI
   - an anonymous registry download, compared byte for byte
   - a registry consumer
-- **Measurements.** The two accepted changes were measured as single commits against `0d426c7` ([validation record](README.md)). The release commit contains exactly these two commits, the version number and documentation; the measurements are reused, not repeated on the combined source.
+- **Measurements.** The two accepted changes were measured as single commits against `0d426c7` ([validation record](README.md)). The release commit contains exactly these two commits, the version number, documentation and a reduction of the interpreter workload of two new tests; the measurements are reused, not repeated on the combined source.
 
 ## Limits
 

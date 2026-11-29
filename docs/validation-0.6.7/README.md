@@ -80,6 +80,12 @@ Workload: generated vectors with uniform components, validated through `Embeddin
 - **Cause.** The norm is computed once more for every inserted vector, one pass over its components.
 - **Open.** A candidate that computes the norm on first use instead of on insertion would leave insertion unchanged. It is not written or measured. The insertion workload is the least favourable one by design; whether the criterion should be an absolute cost per vector instead is a decision for the project owner and was not taken here.
 
+## A failed check on the first candidate
+
+The first candidate `2cddd32` failed one release gate. The Miri group `core` ran into its limit of 1,800 s after 15 of 27 tests. Cause: the new reference test for fuzzy matching compared 10 records with 6 queries, 2 strategies and 4 thresholds in the interpreter, about a thousand full comparisons with Unicode normalization. Its interpreter sizes had not been measured before the hand-over.
+
+The fix changes test code only. Under `cfg(miri)` the fuzzy reference test now uses 3 records, 1 query and 2 thresholds, and the relation reference test 8 records instead of 12. The native sizes (120 and 150 records, all queries and thresholds) are unchanged, and no existing test was changed. Measured in the interpreter before the last reduction, the two tests took 62.5 s and 63.5 s. Every gate was run again on the corrected commit; the results of `2cddd32` are not used.
+
 ## Checks
 
 The release runs its gates on the release commit; they are listed in [RELEASE.md](RELEASE.md). Run identities and counts are in the release manifest on the [release page](https://github.com/LEVOGNE/airust/releases/tag/v0.6.7).

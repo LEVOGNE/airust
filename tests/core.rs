@@ -828,7 +828,7 @@ fn relations_match_an_independent_set_reference_for_scores_terms_ties_and_limits
         "go",
         "x",
     ];
-    let count = if cfg!(miri) { 12 } else { 150 };
+    let count = if cfg!(miri) { 8 } else { 150 };
     let index = Engine::from_entries(seeded_documents(count, &words, 41)).unwrap();
     let terms = |source: &str| -> BTreeSet<String> {
         text::tokenize(source)
@@ -887,19 +887,28 @@ fn fuzzy_and_token_matches_keep_complete_similarity_evidence_after_length_prunin
     let words = [
         "rust", "rost", "ruste", "speicher", "größe", "suche", "a", "ab", "abc", "日本",
     ];
-    let count = if cfg!(miri) { 10 } else { 120 };
+    let count = if cfg!(miri) { 3 } else { 120 };
     let index = Engine::from_entries(seeded_documents(count, &words, 7)).unwrap();
-    let queries = [
-        "rust",
-        "rust speicher",
-        "größe suche rust",
-        "a",
-        "abc ab",
-        "日本 rust",
-    ];
-    for query in queries {
+    let queries: &[&str] = if cfg!(miri) {
+        &["日本 rust"]
+    } else {
+        &[
+            "rust",
+            "rust speicher",
+            "größe suche rust",
+            "a",
+            "abc ab",
+            "日本 rust",
+        ]
+    };
+    let thresholds: &[f64] = if cfg!(miri) {
+        &[0.0, 0.6]
+    } else {
+        &[0.0, 0.3, 0.6, 0.9]
+    };
+    for &query in queries {
         for strategy in [MatchStrategy::Fuzzy, MatchStrategy::TokenOverlap] {
-            for threshold in [0.0, 0.3, 0.6, 0.9] {
+            for &threshold in thresholds {
                 let mut expected: Vec<_> = index
                     .entries()
                     .filter_map(|entry| {
