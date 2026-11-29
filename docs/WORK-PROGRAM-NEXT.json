@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "milestone": "after-0.6.5-to-1.0",
+  "milestone": "after-0.6.6-to-1.0",
   "direction": "Evidence-led evolution; conditional version targets, no blanket future publication authorization.",
   "priorities": [
     "memory safety",
@@ -46,6 +46,19 @@
       ],
       "rehearsal": "On 5a529f7: cargo package and publish --dry-run passed (crate SHA-256 7cd8489d..., 4221 files); extracted-package consumers passed on Rust 1.89.0 and 1.92.0; RustSec audit found no vulnerability in the three locks. These identities belong to 5a529f7 and must be repeated on the release commit.",
       "result": "Tag v0.6.5 on 06ce9bf; crates.io checksum eccc614d40c44ae126a7d88efa443e5726e6d2e1767292d4fa184aaa40e8d751, anonymous download byte-identical; GitHub release with crate, SHA256SUMS and manifest; master CI 46223006446 and tag CI 46224537979 passed 6 of 6 jobs."
+    },
+    {
+      "id": "R066",
+      "priority": "P0",
+      "category": 9,
+      "name": "Release 0.6.6",
+      "status": "published_verified",
+      "authorization": "Standing authorization of 2026-11-29 for versions that pass the complete release gates.",
+      "result": "Tag v0.6.6 on 0d426c7; crates.io checksum 1caa5f2ac0b40d0fb9cc84e19a4fe6e3caf2a630c5e43c00507b2441412c513a, anonymous download byte-identical; GitHub release with crate, SHA256SUMS and manifest; branch CI 46231500977, master CI 46236966776 and tag CI 46252707694 passed 6 of 6 jobs. The full profile was interrupted by an operator time limit in its deep phase; the outstanding fuzz runs were executed completely in run 20261129T092400Z-18c0d7c5.",
+      "evidence": [
+        "docs/validation-0.6.6/RELEASE.md",
+        "docs/validation-0.6.6/README.md"
+      ]
     },
     {
       "id": "HOST1",
@@ -305,11 +318,12 @@
         2
       ],
       "name": "Web vector search builds a dense vector over the whole vocabulary per entry",
-      "status": "code_path_confirmed_by_reading_measure_first",
+      "status": "step_1_handed_over_12be759_review_and_measurement_open",
       "observed": "src/web/vectordb.rs similarity_search tokenizes every entry three times, builds one dense TF-IDF vector of vocabulary length per entry and sorts all results before truncating; the stored embedding_json is not used for scoring. compute_embedding_for_storage stores a dense vector of the vocabulary size at insertion time.",
       "acceptance": "A sparse computation in the same term order returns identical entry IDs, score bits and order as the dense reference for empty texts, unknown words, Unicode, ties and several collection sizes; search time and database bytes are measured before and after. The stored format is a separate decision.",
       "boundary": "The functions of web::vectordb are public; signatures and stored bytes stay unchanged in the first step.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "handover": "opt/OPT-06 at 12be759, quick candidate run 20261129T095140Z-677c4c6a by the analysis agent; an earlier uncompiled draft was read and found equivalent to the dense computation"
     },
     {
       "id": "OPT03",
@@ -332,20 +346,22 @@
       "priority": "P2",
       "category": 8,
       "name": "Reuse vector norms in exact vector search",
-      "status": "reported_unmeasured_open",
+      "status": "handed_over_23190f5_read_and_found_correct_timing_measurement_open",
       "observed": "cosine_similarity recomputes the query norm and the document norm for every admitted vector (src/semantic.rs, exact re-scoring in src/ann.rs).",
       "acceptance": "Identical IDs and score bits for exact, hybrid and ANN search over filters, thresholds, replace, delete and cache round trip; p50/p95 and the added memory per vector reported as a pair.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "handover": "opt/OPT-02 at 23190f5, quick candidate run 20261129T091516Z-68c13a2e by the analysis agent"
     },
     {
       "id": "OPT07",
       "priority": "P2",
       "category": 8,
       "name": "Skip a Unicode normalization pass for text that is already normalized",
-      "status": "reported_unmeasured_open",
+      "status": "first_candidate_378338e_rejected_second_candidate_7aa0c1e_handed_over_review_and_measurement_open",
       "observed": "Non-ASCII text runs through NFKC, lowercase and NFKC again (src/text.rs).",
       "acceptance": "Output and index signatures identical to the current path for single scalar values and mixed sequences including combining marks, Hangul and dotted capital I; the added check is measured on ASCII, mixed and non-normalized text.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "handover": "opt/OPT-07-v2 at 7aa0c1e, quick candidate run 20261129T094139Z-c7d8b58d by the analysis agent; the first candidate missed its own cost gate"
     },
     {
       "id": "OPT11",
@@ -355,10 +371,11 @@
         2
       ],
       "name": "Fewer temporary allocations in relate and fuzzy matching",
-      "status": "reported_unmeasured_open",
+      "status": "handed_over_2e8c047_read_and_found_correct_timing_measurement_open",
       "observed": "relate builds word sets and copies explanations before the top-k selection; the fuzzy path computes the word overlap before the length filter and decodes the query repeatedly (src/index.rs, src/matching.rs).",
       "acceptance": "Identical IDs, score bits, shared terms and similarity for frequent words, stop words, Unicode, ties, limits and cancellation; cancellation returns no partial result; allocations and time measured separately for both paths.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "handover": "opt/OPT-11 at 2e8c047, quick candidate run 20261129T092926Z-306c11c3 by the analysis agent"
     },
     {
       "id": "OPT10",
@@ -638,10 +655,10 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 is published and closed. 0.6.6 (MEM2, PERF1) is prepared on work-0.6.6 and is released under the standing authorization once every gate of docs/validation-0.6.6/RELEASE.md has passed on the release commit; verify tag, registry version, release page and local-lab/release-0.6.6-2026-11-29/ before repeating a step. Next engineering work: the OPT items of the analysis report (measure first; OPT07, OPT06 step 1 and OPT02 are prepared by the analysis agent on branches for review), MEMCOST1, SCHED1. OPT01 needs a user decision. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 and 0.6.6 are published and closed. Next: patch 0.6.7 from the analysis agent's branches opt/OPT-02, opt/OPT-11, opt/OPT-07-v2 and opt/OPT-06 (all based on 0d426c7): finish the lead developer's review, run each paired timing measurement under a frozen policy on a quiet host, integrate, run the release gates and publish under the standing authorization. Split the full profile and the deep checks so that no single background command exceeds two hours. Open: OPT01 (user decision), MEMCOST1, SCHED1. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.6/RELEASE.md",
-  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.5",
+  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.6",
   "categories": {
     "1": "critical defects and security",
     "2": "memory and resource management",

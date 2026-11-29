@@ -22,6 +22,20 @@
   - a registry consumer
 - **Measurements.** The first-start comparison and the memory cost comparison ran on `0300c84` ([validation record](README.md)). The release commit adds the version number and documentation to that source and changes no measured code; the measurements are reused, not repeated.
 
+## Result (2026-11-29)
+
+All gates passed, and 0.6.6 is published.
+
+- **Source.** Release commit `0d426c7`; annotated tag `v0.6.6` (tag object `5d7f138`).
+- **Package.** `airust-0.6.6.crate`, 7,724,408 bytes, 4,248 files, SHA-256 `1caa5f2ac0b40d0fb9cc84e19a4fe6e3caf2a630c5e43c00507b2441412c513a`. The anonymous registry download and the GitHub release asset are byte-identical to the local package.
+- **Quick candidate run** `20261129T065753Z-2579870c`: format, both Clippy sets, 266 default tests, 976 all-feature tests (1 ignored), contracts and five short ASAN fuzz runs without an artifact.
+- **Full profile**, run `20261129T071306Z-00530c6b`, isolated worktree. Its fresh suite executed and passed completely: the checks above, the controller tests, the PDF backend, the complete `test.sh` with 1,539 test passes, Rust 1.89 and 1.92, the backend ABI and provenance. Its deep phase passed 17 checks: all 13 Miri groups (138 tests), 25 repetitions of the concurrency suite (2,450 passes), the stress examples, and deep fuzzing of the worker protocol (901 s, 27,516,630 executions) and of knowledge input (1,201 s, 18,165 executions).
+- **Interrupted.** That run was stopped by an operator time limit of two hours while `fuzz-lexical/deep` was running. It wrote no run report; its results are the per-check entries of the status store. The interrupted fuzz run counts as not executed.
+- **Completion run** `20261129T092400Z-18c0d7c5` (`nightly --focus fuzz`) executed the three outstanding deep fuzz runs completely: lexical 1,201 s with 12,657 executions, memory 1,201 s with 216,675 and PDF 1,502 s with 16,683. No run produced an artifact. Other workloads ran on the host during these runs.
+- **Consumers.** Twelve runs against the extracted package with Rust 1.89.0 and 1.92.0, including an example of the new marker behaviour; the native worker with Rust 1.92.0 completed 8 load, score and drop cycles of 80 scored results each with bit-identical scores and an empty snapshot directory after every drop; a registry consumer with Rust 1.89.0 built the marker example from crates.io.
+- **Audit.** `cargo-audit` 0.23.0, advisory database `3eebb90`, still the newest commit on 2026-11-29: no vulnerability in the three lock files; maintenance notices for `chrono`, `paste`, `ttf-parser`, and `anymap2` in the backend lock.
+- **Hosted CI.** Branch run 46231500977, master run 46236966776 and tag run 46252707694: 6 of 6 jobs each, on Linux and macOS arm64.
+
 ## Limits
 
 - **Behaviour change in `memory`.** A supersession marker no longer survives the removal of its superseding record. A snapshot written by 0.6.4 or 0.6.5 keeps such a marker until the marked record is stored again ([guide](../MEMORY.md#lifetime-of-a-supersession-marker)).
