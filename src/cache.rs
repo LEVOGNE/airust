@@ -358,7 +358,7 @@ impl IndexCache {
             if (norm - 1.0).abs() > 0.0001 {
                 return Err(CacheError::InvalidData("cached vector is not normalized"));
             }
-            validated.insert(id, vector);
+            validated.insert(id, (vector, norm));
         }
         if validated.len() != originals.len() {
             return Err(CacheError::InvalidData(

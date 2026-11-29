@@ -7,7 +7,7 @@ use crate::{
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 use thiserror::Error;
 
@@ -131,12 +131,54 @@ pub(crate) fn vector_norm(values: &[f32], dimensions: usize) -> Result<f64, Embe
 pub fn cosine_similarity(left: &[f32], right: &[f32]) -> Result<f64, EmbeddingError> {
     let left_norm = vector_norm(left, left.len())?;
     let right_norm = vector_norm(right, left.len())?;
+    Ok(cosine_with_norms(left, left_norm, right, right_norm))
+}
+
+pub(crate) fn cosine_with_norms(
+    left: &[f32],
+    left_norm: f64,
+    right: &[f32],
+    right_norm: f64,
+) -> f64 {
     let dot: f64 = left
         .iter()
         .zip(right)
         .map(|(&a, &b)| f64::from(a) * f64::from(b))
         .sum();
-    Ok((dot / left_norm / right_norm).clamp(-1.0, 1.0))
+    (dot / left_norm / right_norm).clamp(-1.0, 1.0)
+}
+
+#[derive(Debug, Clone)]
+struct StoredVector {
+    values: Arc<Vec<f32>>,
+    norm: OnceLock<f64>,
+}
+
+impl StoredVector {
+    fn validated(values: Vec<f32>) -> Self {
+        Self {
+            values: Arc::new(values),
+            norm: OnceLock::new(),
+        }
+    }
+
+    #[cfg(feature = "cache")]
+    fn with_norm(values: Vec<f32>, norm: f64) -> Self {
+        Self {
+            values: Arc::new(values),
+            norm: OnceLock::from(norm),
+        }
+    }
+
+    fn norm(&self) -> f64 {
+        if let Some(norm) = self.norm.get() {
+            return *norm;
+        }
+        let norm =
+            vector_norm(&self.values, self.values.len()).expect("stored vectors are validated");
+        let _ = self.norm.set(norm);
+        norm
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -283,7 +325,7 @@ impl Ranked for SemanticResult<'_> {
 pub struct SemanticIndex {
     lexical: Engine,
     space: EmbeddingSpace,
-    vectors: BTreeMap<String, Arc<Vec<f32>>>,
+    vectors: BTreeMap<String, StoredVector>,
 }
 
 impl SemanticIndex {
@@ -291,14 +333,14 @@ impl SemanticIndex {
     pub(crate) fn from_cached_parts(
         lexical: Engine,
         space: EmbeddingSpace,
-        vectors: BTreeMap<String, Vec<f32>>,
+        vectors: BTreeMap<String, (Vec<f32>, f64)>,
     ) -> Self {
         Self {
             lexical,
             space,
             vectors: vectors
                 .into_iter()
-                .map(|(id, vector)| (id, Arc::new(vector)))
+                .map(|(id, (vector, norm))| (id, StoredVector::with_norm(vector, norm)))
                 .collect(),
         }
     }
@@ -331,7 +373,7 @@ impl SemanticIndex {
             let embedded = embed_batch(provider, &texts, EmbeddingPurpose::Document)?;
             space.require(provider.space())?;
             for (entry, embedding) in batch.into_iter().zip(embedded) {
-                vectors.insert(entry.id.clone(), Arc::new(embedding.values));
+                vectors.insert(entry.id.clone(), StoredVector::validated(embedding.values));
             }
         }
         drop(entries);
@@ -346,7 +388,7 @@ impl SemanticIndex {
     pub(crate) fn shared_embeddings(&self) -> impl Iterator<Item = (&str, Arc<Vec<f32>>)> {
         self.vectors
             .iter()
-            .map(|(id, vector)| (id.as_str(), Arc::clone(vector)))
+            .map(|(id, vector)| (id.as_str(), Arc::clone(&vector.values)))
     }
 
     pub fn space(&self) -> &EmbeddingSpace {
@@ -366,7 +408,13 @@ impl SemanticIndex {
         self.lexical.is_empty()
     }
     pub fn embedding(&self, id: &str) -> Option<&[f32]> {
-        self.vectors.get(id).map(|vector| vector.as_slice())
+        self.vectors.get(id).map(|vector| vector.values.as_slice())
+    }
+    #[cfg(feature = "hnsw")]
+    pub(crate) fn stored_embedding(&self, id: &str) -> Option<(&[f32], f64)> {
+        self.vectors
+            .get(id)
+            .map(|vector| (vector.values.as_slice(), vector.norm()))
     }
     #[cfg(feature = "snapshots")]
     pub(crate) fn replace_unchanged_text(
@@ -391,7 +439,7 @@ impl SemanticIndex {
         self.space.require(embedding.space())?;
         let normalized = validate_entry(&entry)?;
         self.vectors
-            .insert(entry.id.clone(), Arc::new(embedding.values));
+            .insert(entry.id.clone(), StoredVector::validated(embedding.values));
         Ok(self.lexical.insert_validated(entry, normalized))
     }
 
@@ -406,7 +454,7 @@ impl SemanticIndex {
         self.space.require(provider.space())?;
         let embedding = embedded.pop().expect("validated single embedding");
         self.vectors
-            .insert(entry.id.clone(), Arc::new(embedding.values));
+            .insert(entry.id.clone(), StoredVector::validated(embedding.values));
         Ok(self.lexical.insert_validated(entry, normalized))
     }
 
@@ -439,7 +487,7 @@ impl SemanticIndex {
         let count = prepared.len();
         for ((entry, normalized), embedding) in prepared.into_iter().zip(embeddings) {
             self.vectors
-                .insert(entry.id.clone(), Arc::new(embedding.values));
+                .insert(entry.id.clone(), StoredVector::validated(embedding.values));
             self.lexical.insert_validated(entry, normalized);
         }
         Ok(count)
@@ -495,6 +543,7 @@ impl SemanticIndex {
         if options.limit == 0 {
             return Ok(Vec::new());
         }
+        let query_norm = vector_norm(query.values(), query.values().len())?;
         #[cfg(feature = "execution")]
         options.progress(
             crate::execution::WorkPhase::Ranking,
@@ -524,7 +573,8 @@ impl SemanticIndex {
             {
                 continue;
             }
-            let score = cosine_similarity(query.values(), vector)?;
+            let score =
+                cosine_with_norms(query.values(), query_norm, &vector.values, vector.norm());
             if score >= options.min_score {
                 results.push(SemanticResult { entry, score });
             }
@@ -570,5 +620,94 @@ impl EmbeddingProvider for ControlledProvider<'_> {
             );
         }
         result
+    }
+}
+
+#[cfg(test)]
+mod stored_norm_tests {
+    use super::*;
+
+    #[test]
+    fn norms_are_lazy_concurrent_and_bound_to_the_stored_values() {
+        let space = EmbeddingSpace::new("stored-norm-lifecycle", 3).unwrap();
+        let query = Embedding::new(space.clone(), vec![1.0, 3.0, 4.0]).unwrap();
+        let mut index = SemanticIndex::new(space.clone());
+        for id in ["a", "b"] {
+            let entry = KnowledgeEntry::new(id, id).with_metadata(serde_json::json!({"group": id}));
+            index.upsert_embedded(entry, query.clone()).unwrap();
+        }
+        let cold = index.clone();
+        let expected = vector_norm(query.values(), 3).unwrap().to_bits();
+        let scoped =
+            SemanticSearchOptions::new(2).with_context(Context::new().with_metadata("group", "a"));
+        let ready = std::sync::Barrier::new(2);
+        assert!(index
+            .vectors
+            .values()
+            .all(|vector| vector.norm.get().is_none()));
+        std::thread::scope(|scope| {
+            for _ in 0..2 {
+                scope.spawn(|| {
+                    ready.wait();
+                    let hits = index.search_embedding(&query, &scoped).unwrap();
+                    assert_eq!(hits.len(), 1);
+                    assert_eq!(hits[0].entry.id, "a");
+                    assert_eq!(
+                        hits[0].score.to_bits(),
+                        query.cosine(&query).unwrap().to_bits()
+                    );
+                });
+            }
+        });
+        let warm = index.clone();
+        assert!(cold
+            .vectors
+            .values()
+            .all(|vector| vector.norm.get().is_none()));
+        for current in [&index, &warm] {
+            assert_eq!(current.vectors["a"].norm.get().unwrap().to_bits(), expected);
+            assert!(current.vectors["b"].norm.get().is_none());
+        }
+        let changed = Embedding::new(space, vec![0.0, -1.0, 0.0]).unwrap();
+        index
+            .upsert_embedded(KnowledgeEntry::new("a", "replaced"), changed.clone())
+            .unwrap();
+        assert!(index.vectors["a"].norm.get().is_none());
+        let hits = index
+            .search_embedding(&changed, &SemanticSearchOptions::new(2))
+            .unwrap();
+        assert_eq!(
+            hits[0].score.to_bits(),
+            changed.cosine(&changed).unwrap().to_bits()
+        );
+        assert_eq!(index.vectors["a"].norm.get(), Some(&1.0));
+        assert_eq!(warm.vectors["a"].norm.get().unwrap().to_bits(), expected);
+        index.remove("a");
+        assert!(!index.vectors.contains_key("a"));
+        assert!(warm.vectors.contains_key("a"));
+    }
+
+    #[cfg(feature = "cache")]
+    #[test]
+    fn cache_import_reuses_the_validated_norm_while_export_leaves_it_cold() {
+        use crate::cache::{CacheIdentity, IndexCache};
+        let directory = tempfile::tempdir().unwrap();
+        let cache = IndexCache::new(
+            directory.path().join("vectors"),
+            CacheIdentity::new("norm-cache").unwrap(),
+        );
+        let space = EmbeddingSpace::new("restored-norm", 3).unwrap();
+        let embedding = Embedding::new(space.clone(), vec![1.0, 2.0, -3.0]).unwrap();
+        let norm = vector_norm(embedding.values(), 3).unwrap();
+        let entry = KnowledgeEntry::new("v", "document");
+        let mut index = SemanticIndex::new(space.clone());
+        index.upsert_embedded(entry.clone(), embedding).unwrap();
+        cache.save_semantic(&index).unwrap();
+        assert!(index.vectors["v"].norm.get().is_none());
+        let loaded = cache.load_semantic(&mut vec![entry], &space).unwrap();
+        assert_eq!(
+            loaded.index().vectors["v"].norm.get().unwrap().to_bits(),
+            norm.to_bits()
+        );
     }
 }

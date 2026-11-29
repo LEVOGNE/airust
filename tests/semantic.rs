@@ -456,3 +456,107 @@ fn local_provider_requires_explicit_files_and_positive_threads() {
     )
     .is_err());
 }
+
+#[test]
+fn stored_norms_keep_score_bits_ties_thresholds_scopes_and_replacements() {
+    fn reference_score(left: &[f32], right: &[f32]) -> f64 {
+        let norm = |values: &[f32]| {
+            values
+                .iter()
+                .fold(0.0, |acc, &v| acc + f64::from(v) * f64::from(v))
+                .sqrt()
+        };
+        let dot: f64 = left
+            .iter()
+            .zip(right)
+            .map(|(&x, &y)| f64::from(x) * f64::from(y))
+            .sum();
+        (dot / norm(left) / norm(right)).clamp(-1.0, 1.0)
+    }
+
+    let dimensions = 24;
+    let space = EmbeddingSpace::new("generated-norm-bits-v1", dimensions).unwrap();
+    let mut state = 0x2545_f491_4f6c_dd1du64;
+    let mut next = || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    let generate = |next: &mut dyn FnMut() -> u64| -> Vec<f32> {
+        let scale = [1e-30f32, 1e-3, 1.0, 1e3, 1e30][(next() % 5) as usize];
+        (0..dimensions)
+            .map(|_| ((next() % 2001) as f32 - 1000.0) / 1000.0 * scale)
+            .map(|value| if value == 0.0 { scale } else { value })
+            .collect()
+    };
+    let count = if cfg!(miri) { 9 } else { 400 };
+    let mut index = SemanticIndex::new(space.clone());
+    for n in 0..count {
+        let values = generate(&mut next);
+        index
+            .upsert_embedded(
+                KnowledgeEntry::new(format!("{n:04}"), "text")
+                    .with_metadata(json!({"half": n % 2})),
+                Embedding::new(space.clone(), values.clone()).unwrap(),
+            )
+            .unwrap();
+        if n % 7 == 0 {
+            index
+                .upsert_embedded(
+                    KnowledgeEntry::new(format!("tie{n:04}"), "text"),
+                    Embedding::new(space.clone(), values).unwrap(),
+                )
+                .unwrap();
+        }
+    }
+    for n in (0..count).step_by(11) {
+        index
+            .upsert_embedded(
+                KnowledgeEntry::new(format!("{n:04}"), "replaced"),
+                Embedding::new(space.clone(), generate(&mut next)).unwrap(),
+            )
+            .unwrap();
+    }
+    for n in (0..count).step_by(13) {
+        index.remove(&format!("{n:04}"));
+    }
+    for round in 0..if cfg!(miri) { 2 } else { 24 } {
+        let query = Embedding::new(space.clone(), generate(&mut next)).unwrap();
+        let threshold = [-1.0, -0.2, 0.0, 0.35][round % 4];
+        let scope = (round % 3 == 1).then(|| Context::new().with_metadata("half", 1));
+        let mut reference: Vec<(String, u64)> = index
+            .lexical()
+            .entries()
+            .filter(|entry| scope.as_ref().is_none_or(|scope| scope.includes(entry)))
+            .map(|entry| {
+                let score = reference_score(query.values(), index.embedding(&entry.id).unwrap());
+                (entry.id.clone(), score.to_bits())
+            })
+            .filter(|(_, bits)| f64::from_bits(*bits) >= threshold)
+            .collect();
+        reference.sort_by(|a, b| {
+            f64::from_bits(b.1)
+                .total_cmp(&f64::from_bits(a.1))
+                .then_with(|| a.0.cmp(&b.0))
+        });
+        for limit in [1, 5, 50, usize::MAX] {
+            let mut options = SemanticSearchOptions::new(limit)
+                .with_min_score(threshold)
+                .unwrap();
+            if let Some(scope) = &scope {
+                options = options.with_context(scope.clone());
+            }
+            let actual: Vec<(String, u64)> = index
+                .search_embedding(&query, &options)
+                .unwrap()
+                .iter()
+                .map(|hit| (hit.entry.id.clone(), hit.score.to_bits()))
+                .collect();
+            assert_eq!(
+                actual,
+                reference.iter().take(limit).cloned().collect::<Vec<_>>()
+            );
+        }
+    }
+}

@@ -3,7 +3,7 @@
 use crate::{
     ranking::TopK,
     semantic::{
-        cosine_similarity, embed_batch, Embedding, EmbeddingError, EmbeddingProvider,
+        cosine_with_norms, embed_batch, vector_norm, Embedding, EmbeddingError, EmbeddingProvider,
         EmbeddingPurpose, SemanticIndex, SemanticResult, SemanticSearchOptions,
     },
     KnowledgeEntry,
@@ -363,10 +363,14 @@ impl HnswIndex {
             }
         }
         let candidates_scored = seen.len();
+        let query_norm = vector_norm(query.values(), query.values().len())?;
         for id in seen {
             let entry = self.semantic.lexical().get(id).expect("live ANN candidate");
-            let vector = self.semantic.embedding(id).expect("semantic vector exists");
-            let score = cosine_similarity(query.values(), vector)?;
+            let (vector, norm) = self
+                .semantic
+                .stored_embedding(id)
+                .expect("semantic vector exists");
+            let score = cosine_with_norms(query.values(), query_norm, vector, norm);
             if score >= options.semantic.min_score() {
                 selected.push(SemanticResult { entry, score });
             }
