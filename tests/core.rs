@@ -78,6 +78,167 @@ fn ascii_normalization_matches_general_unicode_reference_and_whitespace() {
 }
 
 #[test]
+fn unicode_normalization_matches_full_nfkc_reference_around_every_ascii_space_boundary() {
+    use unicode_normalization::char::{canonical_combining_class, compose, is_public_assigned};
+    use unicode_normalization::{is_nfkc_quick, IsNormalized, UnicodeNormalization};
+    const SPACES: [char; 6] = [' ', '\t', '\n', '\u{b}', '\u{c}', '\r'];
+    struct Oracle {
+        source: String,
+        raw: String,
+        expected: String,
+    }
+    impl Oracle {
+        fn check(&mut self) {
+            self.raw.clear();
+            self.raw
+                .extend(self.source.nfkc().flat_map(char::to_lowercase).nfkc());
+            self.expected.clear();
+            for word in self.raw.split_whitespace() {
+                if !self.expected.is_empty() {
+                    self.expected.push(' ');
+                }
+                self.expected.push_str(word);
+            }
+            assert_eq!(
+                text::normalize(&self.source),
+                self.expected,
+                "{:?}",
+                self.source
+            );
+        }
+
+        fn push_full(&mut self, scalar: char) {
+            self.source.push(scalar);
+            for space in SPACES {
+                self.source.push(space);
+                self.source.push(scalar);
+            }
+            self.source.push_str(" x\tA");
+            self.source.push(scalar);
+            self.source.push_str("b\ty");
+        }
+
+        fn push_short(&mut self, scalar: char) {
+            self.source.push(scalar);
+            self.source.push(' ');
+            self.source.push(scalar);
+        }
+
+        fn check_long_enough(&mut self) {
+            if self.source.is_empty() {
+                return;
+            }
+            if self.source.len() < 128 {
+                let words = (128 - self.source.len()).div_ceil(5);
+                self.source.insert_str(0, &"abcd ".repeat(words));
+            }
+            self.check();
+        }
+
+        fn check_after_fast_prefix(&mut self, tail: impl Fn(&mut String)) {
+            self.source.clear();
+            self.source.push_str("abcd");
+            for _ in 0..14 {
+                self.source.push_str(" abcd");
+            }
+            self.source.push_str(" ä");
+            tail(&mut self.source);
+            self.source.push_str(" zz");
+            self.check();
+        }
+    }
+    let mut oracle = Oracle {
+        source: String::new(),
+        raw: String::new(),
+        expected: String::new(),
+    };
+    for split in [16, 17] {
+        let prefix = format!("Ä{}", "x".repeat(split - "Ä".len()));
+        oracle.source = format!("{prefix}\tﬁ{}", "a".repeat(256 - split - "\tﬁ".len()));
+        assert_eq!(oracle.source.len(), 256);
+        oracle.check();
+    }
+    let step = if cfg!(miri) { 16381 } else { 1 };
+    let mut scalars: Vec<char> = (0..=0x10ffffu32)
+        .step_by(step)
+        .filter_map(char::from_u32)
+        .collect();
+    if cfg!(miri) {
+        scalars.extend(['\u{301}', '\u{308}', 'ä', 'İ', 'ﬁ', '\u{212a}', '\u{1100}']);
+    }
+    for block in scalars.chunks(64) {
+        let mut full = Vec::with_capacity(block.len());
+        let mut short = Vec::with_capacity(block.len());
+        for &scalar in block {
+            for space in SPACES {
+                assert_eq!(compose(scalar, space), None, "{scalar:?} {space:?}");
+                assert_eq!(compose(space, scalar), None, "{space:?} {scalar:?}");
+            }
+            oracle.source.clear();
+            oracle.source.push(scalar);
+            oracle.check();
+            let quick = is_nfkc_quick(std::iter::once(scalar)) == IsNormalized::Yes
+                && is_nfkc_quick(scalar.to_lowercase()) == IsNormalized::Yes;
+            if !quick {
+                oracle.source.clear();
+                oracle.push_full(scalar);
+                oracle.check();
+                for space in SPACES {
+                    oracle.check_after_fast_prefix(|source| {
+                        source.push(space);
+                        source.push(scalar);
+                    });
+                }
+                oracle.check_after_fast_prefix(|source| {
+                    source.push_str("\tA");
+                    source.push(scalar);
+                    source.push('b');
+                });
+            } else if is_public_assigned(scalar)
+                || canonical_combining_class(scalar) != 0
+                || !scalar.to_lowercase().eq([scalar])
+            {
+                full.push(scalar);
+            } else {
+                short.push(scalar);
+            }
+        }
+        oracle.source.clear();
+        for scalar in full {
+            oracle.source.push(' ');
+            oracle.push_full(scalar);
+        }
+        oracle.check_long_enough();
+        oracle.source.clear();
+        for scalar in short {
+            oracle.source.push(' ');
+            oracle.push_short(scalar);
+        }
+        oracle.check_long_enough();
+    }
+    let alphabet: Vec<char> = " \t\n\u{b}\u{c}\raAzZ09\u{a0}\u{3000}\u{2003}\u{85}äÄöÖüÜßẞéÉİıΣσςάΆ\u{345}\u{301}\u{300}\u{308}\u{307}\u{327}\u{93c}ﬁﬃＲｕ\u{212a}\u{2126}\u{212b}Ⅻŉǅ\u{1100}\u{1161}\u{11a8}가\u{f900}①㎏हिंदी中文😀\u{fe0f}\u{200d}\u{1c}"
+        .chars()
+        .collect();
+    let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+    for _ in 0..if cfg!(miri) { 4 } else { 20000 } {
+        seed = seed
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        let length = 1 + (seed >> 58) as usize;
+        oracle.source.clear();
+        for _ in 0..length {
+            seed = seed
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            oracle
+                .source
+                .push(alphabet[(seed >> 33) as usize % alphabet.len()]);
+        }
+        oracle.check();
+    }
+}
+
+#[test]
 fn merged_and_wide_postings_preserve_complete_scoped_candidate_sets() {
     use std::collections::BTreeSet;
     let documents = if cfg!(miri) { 6 } else { 96 };
