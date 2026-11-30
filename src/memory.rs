@@ -5,6 +5,7 @@ use crate::versioning::{ChangeMetadata, ExpectedRevision, Revision, VersionError
 use crate::KnowledgeEntry;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 #[derive(Debug, thiserror::Error)]
 pub enum MemoryError {
@@ -174,7 +175,7 @@ struct StoredMeta {
 #[derive(Debug, Clone)]
 struct Meta {
     provenance: Vec<(String, String)>,
-    claims: Vec<Statement>,
+    claims: Option<Arc<[Statement]>>,
     created_at: u64,
     updated_at: u64,
     pinned: bool,
@@ -182,10 +183,25 @@ struct Meta {
 }
 
 impl Meta {
+    fn shared(claims: Vec<Statement>) -> Option<Arc<[Statement]>> {
+        (!claims.is_empty()).then(|| Arc::from(claims))
+    }
+
+    fn claims(&self) -> &[Statement] {
+        self.claims.as_deref().unwrap_or_default()
+    }
+
+    fn visible(&self) -> Option<Arc<[Statement]>> {
+        self.superseded_by
+            .is_none()
+            .then(|| self.claims.clone())
+            .flatten()
+    }
+
     fn stored(&self) -> StoredMeta {
         StoredMeta {
             provenance: self.provenance.clone(),
-            claims: self.claims.iter().map(Claim::from_statement).collect(),
+            claims: self.claims().iter().map(Claim::from_statement).collect(),
             created_at: self.created_at,
             updated_at: self.updated_at,
             pinned: self.pinned,
@@ -194,17 +210,38 @@ impl Meta {
     }
 }
 
+type IndexedRecords = BTreeMap<String, Option<Arc<[Statement]>>>;
+
 #[derive(Default)]
 struct ClaimIndex {
-    by_subject: BTreeMap<String, BTreeMap<String, BTreeSet<String>>>,
+    by_subject: BTreeMap<String, BTreeMap<String, IndexedRecords>>,
 }
 
 impl ClaimIndex {
-    fn records(&self, subject: &str, predicate: &str) -> Option<&BTreeSet<String>> {
+    fn records(&self, subject: &str, predicate: &str) -> Option<&IndexedRecords> {
         self.by_subject.get(subject)?.get(predicate)
     }
 
-    fn insert(&mut self, statement: &Statement, id: &str) {
+    fn insert_all(&mut self, id: &str, claims: &[Statement], visible: Option<&Arc<[Statement]>>) {
+        for claim in claims {
+            self.insert(claim, id, visible);
+        }
+    }
+
+    fn set_visible(&mut self, id: &str, claims: &[Statement], visible: Option<&Arc<[Statement]>>) {
+        for claim in claims {
+            if let Some(slot) = self
+                .by_subject
+                .get_mut(claim.subject())
+                .and_then(|predicates| predicates.get_mut(claim.predicate()))
+                .and_then(|records| records.get_mut(id))
+            {
+                *slot = visible.cloned();
+            }
+        }
+    }
+
+    fn insert(&mut self, statement: &Statement, id: &str, visible: Option<&Arc<[Statement]>>) {
         let predicates = match self.by_subject.get_mut(statement.subject()) {
             Some(predicates) => predicates,
             None => self
@@ -218,8 +255,8 @@ impl ClaimIndex {
                 .entry(statement.predicate().to_owned())
                 .or_default(),
         };
-        if !records.contains(id) {
-            records.insert(id.to_owned());
+        if !records.contains_key(id) {
+            records.insert(id.to_owned(), visible.cloned());
         }
     }
 
@@ -365,14 +402,14 @@ impl MemoryStore {
             else {
                 continue;
             };
-            for record in records.iter().filter(|record| record.as_str() != excluding) {
-                let Some(meta) = self.meta.get(record) else {
+            for (record, visible) in records
+                .iter()
+                .filter(|(record, _)| record.as_str() != excluding)
+            {
+                let Some(existing_claims) = visible else {
                     continue;
                 };
-                if meta.superseded_by.is_some() {
-                    continue;
-                }
-                for existing in &meta.claims {
+                for existing in existing_claims.iter() {
                     if let Some(kind) = self.conflict(existing, incoming) {
                         found.push(MemoryConflict {
                             kind,
@@ -427,9 +464,9 @@ impl MemoryStore {
                 other => MemoryError::Version(other),
             })?;
         let marked = self.release(&id);
-        for claim in &claims {
-            self.claims.insert(claim, &id);
-        }
+        let claims = Meta::shared(claims);
+        self.claims
+            .insert_all(&id, claims.as_deref().unwrap_or_default(), claims.as_ref());
         let meta = Meta {
             provenance: provenance
                 .iter()
@@ -679,14 +716,16 @@ impl MemoryStore {
             {
                 return Err(MemoryError::InvalidData("record metadata"));
             }
-            let claims = meta
+            let claims = Meta::shared(
+                meta.claims
+                    .iter()
+                    .map(Claim::statement)
+                    .collect::<Result<Vec<_>, _>>()?,
+            );
+            let visible = claims.as_ref().filter(|_| meta.superseded_by.is_none());
+            store
                 .claims
-                .iter()
-                .map(Claim::statement)
-                .collect::<Result<Vec<_>, _>>()?;
-            for claim in &claims {
-                store.claims.insert(claim, &id);
-            }
+                .insert_all(&id, claims.as_deref().unwrap_or_default(), visible);
             if let Some(other) = &meta.superseded_by {
                 store
                     .superseding
@@ -729,9 +768,9 @@ impl MemoryStore {
     }
 
     fn contradicts(&self, record: &Meta, other: &Meta) -> bool {
-        record.claims.iter().any(|claim| {
+        record.claims().iter().any(|claim| {
             other
-                .claims
+                .claims()
                 .iter()
                 .any(|existing| self.conflict(existing, claim).is_some())
         })
@@ -741,11 +780,11 @@ impl MemoryStore {
         let meta = self.meta.get(id)?;
         let written = self.index.revision(id)?;
         let mut latest: Option<(Revision, &String)> = None;
-        for claim in &meta.claims {
+        for claim in meta.claims() {
             let Some(records) = self.claims.records(claim.subject(), claim.predicate()) else {
                 continue;
             };
-            for record in records.iter().filter(|record| record.as_str() != id) {
+            for record in records.keys().filter(|record| record.as_str() != id) {
                 let Some(revision) = self.index.revision(record) else {
                     continue;
                 };
@@ -756,7 +795,7 @@ impl MemoryStore {
                     continue;
                 };
                 if other
-                    .claims
+                    .claims()
                     .iter()
                     .any(|existing| self.conflict(existing, claim).is_some())
                 {
@@ -772,6 +811,12 @@ impl MemoryStore {
             return;
         };
         let previous = std::mem::replace(&mut meta.superseded_by, by.map(str::to_owned));
+        if previous.is_some() != by.is_some() {
+            let claims = meta.claims.clone();
+            let visible = meta.visible();
+            self.claims
+                .set_visible(id, claims.as_deref().unwrap_or_default(), visible.as_ref());
+        }
         if let Some(previous) = previous {
             self.unlink(&previous, id);
         }
@@ -831,7 +876,7 @@ impl MemoryStore {
 
     fn release(&mut self, id: &str) -> BTreeSet<String> {
         if let Some(meta) = self.meta.remove(id) {
-            for claim in &meta.claims {
+            for claim in meta.claims() {
                 self.claims.remove(claim, id);
             }
             if let Some(other) = &meta.superseded_by {
@@ -839,5 +884,231 @@ impl MemoryStore {
             }
         }
         self.superseding.remove(id).unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod conflict_index_tests {
+    use super::*;
+
+    struct Reference;
+
+    impl Reference {
+        fn conflicts(
+            store: &MemoryStore,
+            claims: &[Statement],
+            excluding: &str,
+        ) -> Vec<MemoryConflict> {
+            let records: Vec<(&String, StoredMeta)> = store
+                .meta
+                .iter()
+                .map(|(id, meta)| (id, meta.stored()))
+                .collect();
+            let mut found = Vec::new();
+            for incoming in claims {
+                for (record, stored) in &records {
+                    if record.as_str() == excluding || stored.superseded_by.is_some() {
+                        continue;
+                    }
+                    let existing: Vec<Statement> = stored
+                        .claims
+                        .iter()
+                        .map(|claim| claim.statement().unwrap())
+                        .collect();
+                    if !existing.iter().any(|claim| {
+                        claim.subject() == incoming.subject()
+                            && claim.predicate() == incoming.predicate()
+                    }) {
+                        continue;
+                    }
+                    for claim in &existing {
+                        if let Some(kind) = store.conflict(claim, incoming) {
+                            found.push(MemoryConflict {
+                                kind,
+                                existing_record: (*record).clone(),
+                                existing: claim.clone(),
+                                incoming: incoming.clone(),
+                            });
+                        }
+                    }
+                }
+            }
+            found
+        }
+    }
+
+    struct Sequence {
+        state: u64,
+        store: MemoryStore,
+        ids: Vec<String>,
+        checks: usize,
+    }
+
+    impl Sequence {
+        fn new(policy: ConflictPolicy, seed: u64) -> Self {
+            Self {
+                state: seed,
+                store: MemoryStore::new()
+                    .with_policy(policy)
+                    .with_history_limit(8)
+                    .with_single_valued(["p0"])
+                    .unwrap(),
+                ids: (0..14).map(|n| format!("m{n:02}")).collect(),
+                checks: 0,
+            }
+        }
+
+        fn next(&mut self, bound: u64) -> u64 {
+            self.state = self
+                .state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (self.state >> 33) % bound
+        }
+
+        fn claims(&mut self) -> Vec<Statement> {
+            let count = self.next(6) as usize;
+            let mut claims = Vec::with_capacity(count + 1);
+            for _ in 0..count {
+                let claim = Statement::new(
+                    format!("s{}", self.next(5)),
+                    format!("p{}", self.next(3)),
+                    format!("o{}", self.next(3)),
+                )
+                .unwrap()
+                .with_negative(self.next(6) == 0);
+                claims.push(claim);
+            }
+            if count > 0 && self.next(5) == 0 {
+                claims.push(claims[0].clone());
+            }
+            claims
+        }
+
+        fn id(&mut self) -> String {
+            let pick = self.next(self.ids.len() as u64) as usize;
+            self.ids[pick].clone()
+        }
+
+        fn check(&mut self, step: usize) {
+            for _ in 0..4 {
+                let probe = self.claims();
+                let excluding = if self.next(2) == 0 {
+                    String::new()
+                } else {
+                    self.id()
+                };
+                assert_eq!(
+                    self.store.conflicts_for(&probe, &excluding),
+                    Reference::conflicts(&self.store, &probe, &excluding),
+                    "step {step}, excluding {excluding:?}"
+                );
+                self.checks += 1;
+            }
+        }
+
+        fn remember(&mut self, step: usize) {
+            let id = self.id();
+            let claims = self.claims();
+            let expected_conflicts = Reference::conflicts(&self.store, &claims, &id);
+            let expected = self
+                .store
+                .versioned()
+                .revision(&id)
+                .map_or(ExpectedRevision::Absent, ExpectedRevision::Exact);
+            let entry = KnowledgeEntry::new(&id, format!("record {id} step {step}"));
+            let source = SourceVersion::new(format!("q{}", self.next(3)), "v1").unwrap();
+            let outcome = self.store.remember(
+                entry,
+                vec![source],
+                claims,
+                expected,
+                ChangeMetadata::default(),
+                step as u64,
+            );
+            match outcome {
+                Ok(outcome) => assert_eq!(outcome.conflicts, expected_conflicts, "step {step}"),
+                Err(MemoryError::Rejected(conflicts)) => {
+                    assert_eq!(self.store.policy(), ConflictPolicy::Reject);
+                    assert!(!conflicts.is_empty());
+                    assert_eq!(conflicts, expected_conflicts, "step {step}");
+                }
+                Err(error) => panic!("step {step}: {error:?}"),
+            }
+        }
+
+        fn widen_single_valued(&mut self) {
+            let store = std::mem::take(&mut self.store);
+            self.store = store.with_single_valued(["p1"]).unwrap();
+        }
+
+        fn step(&mut self, step: usize) {
+            match self.next(20) {
+                0..=8 => self.remember(step),
+                9..=11 => {
+                    let id = self.id();
+                    if self.store.is_pinned(&id).is_some() {
+                        let revision = self.store.versioned().revision(&id).unwrap();
+                        self.store
+                            .forget(
+                                &id,
+                                ExpectedRevision::Exact(revision),
+                                ChangeMetadata::default(),
+                            )
+                            .unwrap();
+                    }
+                }
+                12 => {
+                    let id = self.id();
+                    let pinned = self.next(2) == 0;
+                    let _ = self.store.pin(&id, pinned);
+                }
+                13..=14 => {
+                    let policy = RetentionPolicy {
+                        max_records: Some(self.store.len().saturating_sub(2)),
+                        max_age_seconds: (self.next(2) == 0).then_some(30),
+                    };
+                    self.store
+                        .apply_retention(&policy, step as u64, false)
+                        .unwrap();
+                }
+                15 => {
+                    let sequence = self.store.versioned().sequence();
+                    if sequence > 0 {
+                        self.store.purge_forgotten(Revision::new(sequence).unwrap());
+                    }
+                }
+                16..=17 => {
+                    let json = self.store.to_json().unwrap();
+                    self.store = MemoryStore::from_json(&json).unwrap();
+                    assert_eq!(self.store.to_json().unwrap(), json, "step {step}");
+                }
+                _ => self.remember(step),
+            }
+            self.check(step);
+        }
+    }
+
+    #[test]
+    fn indexed_conflicts_match_the_metadata_reference_through_random_sequences() {
+        let steps = if cfg!(miri) { 25 } else { 400 };
+        let mut checks = 0;
+        for policy in [
+            ConflictPolicy::Report,
+            ConflictPolicy::Reject,
+            ConflictPolicy::SupersedeOlder,
+        ] {
+            for seed in [1u64, 7, 0x5eed, 42] {
+                let mut sequence = Sequence::new(policy, seed);
+                for step in 0..steps {
+                    if step == steps / 2 {
+                        sequence.widen_single_valued();
+                    }
+                    sequence.step(step);
+                }
+                checks += sequence.checks;
+            }
+        }
+        assert!(checks > 0);
     }
 }

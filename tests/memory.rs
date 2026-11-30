@@ -1145,3 +1145,14 @@ fn the_default_snapshot_limit_admits_100000_memory4_records_and_refuses_150000()
         Err(MemoryError::Limit("snapshot bytes"))
     ));
 }
+
+struct ThreadBounds;
+
+impl ThreadBounds {
+    fn require<T: Send + Sync>() {}
+}
+
+#[test]
+fn a_memory_store_can_be_shared_between_threads() {
+    ThreadBounds::require::<MemoryStore>();
+}
