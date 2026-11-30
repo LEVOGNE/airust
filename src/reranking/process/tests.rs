@@ -583,3 +583,81 @@ fn a_healthy_idle_worker_is_preferred_and_exited_ones_free_their_slots() {
     drop(pool);
     assert_eq!(fs::read_dir(&copies).unwrap().count(), 0);
 }
+
+const COLLECTED_ELSEWHERE: &str = "reranking::process::tests::collected_elsewhere_inner";
+
+// With SIGCHLD ignored the kernel collects exited children itself, so
+// `try_wait` reports an error instead of a status. An ignored disposition
+// survives exec, so `env --ignore-signal` runs the inner test in its own process
+// without unsafe code. A shell `trap '' CHLD` does not ignore the signal in
+// dash, which is why the inner test checks the mask first. The inner run waits
+// on no child of its own.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_pool_replaces_an_idle_worker_that_was_collected_elsewhere() {
+    let (root, worker, runtime) = fixture("good");
+    let copies = root.path().join("copies");
+    fs::create_dir(&copies).unwrap();
+    let output = Command::new("/usr/bin/env")
+        .arg("--ignore-signal=CHLD")
+        .arg(std::env::current_exe().unwrap())
+        .args([COLLECTED_ELSEWHERE, "--exact", "--ignored", "--nocapture"])
+        .env("AIRUST_COLLECTED_ROOT", root.path())
+        .env("AIRUST_COLLECTED_WORKER", &worker)
+        .env("AIRUST_COLLECTED_RUNTIME", &runtime)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains("1 passed"),
+        "{stdout}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(fs::read_dir(&copies).unwrap().count(), 0);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "runs only inside a_pool_replaces_an_idle_worker_that_was_collected_elsewhere"]
+fn collected_elsewhere_inner() {
+    let status = fs::read_to_string("/proc/self/status").unwrap();
+    let ignored = status
+        .lines()
+        .find_map(|line| line.strip_prefix("SigIgn:"))
+        .map(|mask| u64::from_str_radix(mask.trim(), 16).unwrap())
+        .unwrap();
+    assert_ne!(ignored & (1 << 16), 0, "SIGCHLD is not ignored");
+    let root = PathBuf::from(std::env::var_os("AIRUST_COLLECTED_ROOT").unwrap());
+    let copies = root.join("copies");
+    let pool = ProcessPool::multilingual_minilm_v2_from_snapshot(
+        ProcessOptions::new(std::env::var_os("AIRUST_COLLECTED_WORKER").unwrap()),
+        &root,
+        std::env::var_os("AIRUST_COLLECTED_RUNTIME").unwrap(),
+        2,
+        &copies,
+        1,
+        1,
+    )
+    .unwrap();
+    let mut lease = pool.acquire(Duration::from_secs(5)).unwrap();
+    assert_eq!(lease.score("q", &["a"]).unwrap().len(), 1);
+    let pid = lease.worker_id().unwrap();
+    drop(lease);
+    // Waiting reports an error here once kill has exited, because the kernel
+    // collects it; the loop below checks the actual outcome.
+    let _ = Command::new("/bin/kill")
+        .args(["-9", &pid.to_string()])
+        .status();
+    let proc_entry = PathBuf::from(format!("/proc/{pid}"));
+    let until = Instant::now() + Duration::from_secs(5);
+    while proc_entry.exists() {
+        assert!(Instant::now() < until, "worker {pid} was not collected");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let mut replacement = pool.acquire(Duration::from_secs(5)).unwrap();
+    assert_ne!(replacement.worker_id(), Some(pid));
+    assert_eq!(replacement.score("q", &["a", "b"]).unwrap().len(), 2);
+    assert_eq!(pool.live_workers(), 1);
+    drop(replacement);
+    drop(pool);
+}

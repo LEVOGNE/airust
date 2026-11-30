@@ -159,8 +159,10 @@ impl Transport {
 
     pub fn abort(&mut self) {
         self.requests.take();
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        if matches!(self.child.try_wait(), Ok(None)) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
         if let Some(io) = self.io.take() {
             let _ = io.join();
         }
@@ -181,9 +183,11 @@ impl Drop for Transport {
         let until = Instant::now() + Duration::from_secs(1);
         loop {
             match self.child.try_wait() {
-                Ok(Some(_)) => return,
+                // An error means the child was collected elsewhere; its PID may
+                // already belong to another process, so it must not be signalled.
+                Ok(Some(_)) | Err(_) => return,
                 Ok(None) if Instant::now() < until => thread::sleep(Duration::from_millis(5)),
-                _ => break,
+                Ok(None) => break,
             }
         }
         let _ = self.child.kill();
