@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "milestone": "after-0.6.8-to-1.0",
+  "milestone": "after-0.6.9-to-1.0",
   "direction": "Evidence-led evolution; conditional version targets, no blanket future publication authorization.",
   "priorities": [
     "memory safety",
@@ -85,6 +85,19 @@
         "docs/validation-0.6.8/README.md"
       ],
       "result": "Tag v0.6.8 on fbd9ff3; crates.io checksum b8e6966f040b2d00c8f3d9d9383715a4ec866082ae9a51e993b519a4df5abd26, anonymous download byte-identical; GitHub release with crate, SHA256SUMS and manifest; branch CI 46311091669, master CI 46312939169 and tag CI 46330271590 passed 6 of 6 jobs."
+    },
+    {
+      "id": "R069",
+      "priority": "P0",
+      "category": 9,
+      "name": "Release 0.6.9",
+      "status": "in_release_checks",
+      "authorization": "Standing authorization of 2026-11-29 for versions that pass the complete release gates; content decided under the owner's delegation of 2026-11-30.",
+      "evidence": [
+        "docs/validation-0.6.9/RELEASE.md",
+        "docs/validation-0.6.9/README.md"
+      ],
+      "scope": "OPT01 (tracked-ID bound), the add_to_kb correction (92dabcd as 2f0b0f6), PKG1 (crate without measurement data), MIRI1 (split Miri group), SCHED1 documentation; WEBKB1 if its handover is complete before the release checks start."
     },
     {
       "id": "HOST1",
@@ -352,7 +365,7 @@
         5
       ],
       "name": "Deleted IDs keep a revision head forever",
-      "status": "awaiting_user_decision_on_the_contract",
+      "status": "complete_in_0.6.9",
       "observed": "VersionedIndex keeps a deleted head per ID (documented in docs/VERSIONING.md); the history limit trims only the journal. A memory store that keeps receiving new IDs and removes them by retention grows without bound in tracked IDs and in its snapshot. When a snapshot exceeds the import budget is unmeasured.",
       "options": [
         "Explicit limit for tracked IDs with a clean rejection that keeps existing data",
@@ -360,7 +373,13 @@
       ],
       "decision_needed": "Whether ExpectedRevision::Absent must keep recognizing an ID that was deleted earlier. MemoryLimits has public fields, so a new limit needs an additive API.",
       "acceptance": "200,000 unique IDs in batches reduced to 1,000 live records: the agreed bound holds, old snapshots stay readable, Absent and stale Exact revisions give the agreed result before and after export, and a limit error keeps the existing data.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "decision": "Owner's delegation of 2026-11-30: both options, opt-in. An explicit purge of deleted heads up to a revision (a purged ID counts as absent again, a stale Exact revision still conflicts, the head of the latest change stays so that format 1 snapshots remain readable) and a runtime limit on tracked IDs with a clean rejection. ExpectedRevision::Absent keeps recognizing a deleted ID until it is purged.",
+      "result": "Commit 778bce2. 200,000 IDs held at 1,000 records: 200,000 tracked IDs and a 33.2 MB snapshot without purge, 1,001 and 0.33 MB with a purge after each retention pass. Cost rule held with a valid control arm (candidate between 0.968 and 1.002 of the baseline on all ten figures). Five deliberately wrong variants detected.",
+      "evidence": [
+        "docs/validation-0.6.9/README.md",
+        "docs/validation-0.6.9/evidence-2026-11-30/tracked-id-bound/"
+      ]
     },
     {
       "id": "OPT06",
@@ -764,9 +783,9 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 to 0.6.8 are published and closed. Measured or decided on 2026-11-30 without a release (docs/measurements/optimization-2026-11-30/): OPT10 is closed as a negative result (acceptance series of branch d9ed83f with a control arm); OPT03 stage 2 is closed as a negative result after two lookup micro-benchmarks; OPT08 is closed as not worthwhile. No change is accepted for a 0.6.9 yet. Next for the analysis agent: OPT13 (web training) with a correction of the add_to_kb error path first. On 2026-11-30 the owner delegated the five open decisions: WEBKB1 (persist), OPT01 (bound tracked IDs), MEMCOST1 (optimize), PKG1 (done: evidence data out of the crate) and SCHED1 (nightly routine) are in work. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.9 is in its release checks on branch work-0.6.9 (docs/validation-0.6.9/RELEASE.md). Measured or decided on 2026-11-30 without a release (docs/measurements/optimization-2026-11-30/): OPT10 closed as a negative result; OPT03 stage 2 closed; OPT08 closed as not worthwhile; OPT-13 commit 2 missed its cost rule and gets one last series after WEBKB1. Owner's delegation of 2026-11-30: OPT01 done in 0.6.9, PKG1 done, SCHED1 installed (first scheduled run due 2026-12-01), WEBKB1 with the analysis agent, MEMCOST1 analysis on 778bce2. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
-  "active_work_receipt": "docs/validation-0.6.8/RELEASE.md",
+  "active_work_receipt": "docs/validation-0.6.9/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.8",
   "categories": {
     "1": "critical defects and security",

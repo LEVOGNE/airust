@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.9 — 2026-11-30: bounded tracked IDs, a web-terminal fix and a smaller crate
+
+Decisions the project owner delegated to the lead developer on 2026-11-30. No stored format changed, the new controls are opt-in, and no existing call behaves differently unless it uses them. Checks and measurements are in the [validation record](docs/validation-0.6.9/README.md).
+
+- **Bound on tracked IDs (`versioning`, `memory`).** A versioned index keeps a head for every ID it has seen, deleted ones included, so a store that keeps receiving new IDs grew without bound in tracked IDs and snapshot size even when retention held the number of records constant.
+  - `VersionedIndex::purge_deleted(through)` and `MemoryStore::purge_forgotten(through)` remove the heads and retained history of IDs deleted up to a revision. A purged ID can be created again with `ExpectedRevision::Absent`; a stale `Exact` revision still conflicts. The head of the latest change is always kept, so a snapshot stays readable by earlier releases.
+  - `with_tracked_id_limit(n)` on both types rejects a new ID beyond `n` tracked IDs with `VersionError::TrackedIdLimit` (in the memory store `MemoryError::Limit("tracked IDs")`) and changes nothing. The limit is not stored in a snapshot.
+  - Neither runs by itself; retention and `forget` keep their deletion heads as before ([versioning](docs/VERSIONING.md#bounding-tracked-ids), [memory](docs/MEMORY.md#retention)).
+  - **Measured.** 200,000 IDs written in rounds of 1,000 and held at 1,000 records: without purge 200,000 tracked IDs and a snapshot of 33.2 MB, with a purge after each retention pass 1,001 tracked IDs and 0.33 MB. The existing write paths did not become slower: against the baseline all ten deciding figures were between 0.968 and 1.002, with a control arm between 0.973 and 1.013.
+- **Web terminal: approved bot data after a failed mark.** The route that adds approved bot data to the knowledge base added an item before marking it. When the mark failed, the item stayed unmarked in the knowledge base, the agents were not retrained, and the next call added it again. Items are now marked first and the agents are retrained on what was accepted before the error is returned.
+- **Smaller crate.** Measurement and validation data are no longer packaged: below `docs/measurements/` and `docs/validation-<version>/` the crate carries the Markdown records only, plus one data file a packaged test reads. The repository keeps every file. The package check enforces this and a budget of 24 MiB before compression; the crate shrinks from about 8.0 MB to about 5.1 MB compressed.
+- **Test control.** The Miri group `core` is split into `core` and `core-heavy` so that neither part nears its limit of 1,800 s; no test changed.
+
+Measured on 2026-11-29 and 2026-11-30 and not included, recorded with their numbers in [measurements/optimization-2026-11-30](docs/measurements/optimization-2026-11-30/README.md): loading disk-index texts after ranking (faster for many hits, up to 1.55 times slower for searches whose context rejects every hit), the document term table as a sorted slice (less memory, slower short queries), and incremental training of the web agents (the cost limit for the first chat request was missed).
+
 ## 0.6.8 — 2026-11-29: faster normalization of non-ASCII text
 
 One change that keeps every normalized text and every index signature. It was measured as a single commit against 0.6.7 under a rule frozen before the measurement; rule, program, all samples and limits are in the [validation record](docs/validation-0.6.8/README.md). The corpora are synthetic.

@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.8/assets/airust-logo-512.png" alt="AIRust logo" width="180"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.9/assets/airust-logo-512.png" alt="AIRust logo" width="180"></p>
 
 # AIRust
 
@@ -16,7 +16,7 @@ AIRust stores, finds and returns evidence. It does not generate answers and it i
 
 **Small by design.** With the optional `web` feature, AIRust is a single server binary of about 13 MB with a built-in DOS-style terminal, using about 12 MB of memory when idle (macOS arm64, stripped release build, measured for 0.6.5). No Python, Node, Docker or external AI service is required.
 
-<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.8/assets/airust-terminal.png" alt="AIRust web terminal showing HELP and an answered question" width="720"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.9/assets/airust-terminal.png" alt="AIRust web terminal showing HELP and an answered question" width="720"></p>
 
 ## Start in 15 minutes
 
@@ -28,7 +28,7 @@ Use Rust 1.89 or newer. Add the published library:
 
 ```toml
 [dependencies]
-airust = { version = "=0.6.8", default-features = false }
+airust = { version = "=0.6.9", default-features = false }
 ```
 
 ```rust
@@ -70,7 +70,7 @@ Keep the snapshot together with its passages. Resolve citations against that rev
 Install the published read-only MCP executable:
 
 ```bash
-cargo install airust --version 0.6.8 --locked --no-default-features --features mcp --bin airust-mcp
+cargo install airust --version 0.6.9 --locked --no-default-features --features mcp --bin airust-mcp
 airust-mcp --knowledge /absolute/path/knowledge.json
 ```
 
@@ -117,7 +117,9 @@ The [historical 0.4.4 comparison](docs/HONEST-COMPARISON-0.4.4.md) found no gene
 
 ## Recent releases
 
-**AIRust 0.6.8** normalizes non-ASCII text faster without changing a result, which shortens index construction for such text; the gain was measured on synthetic corpora. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.8/README.md).
+**AIRust 0.6.9** adds an opt-in bound on the IDs a versioned index or memory store tracks: deleted IDs can be purged and new IDs limited, which keeps a store that receives new IDs from growing without bound. It also corrects a failure path of the web terminal and ships a crate without measurement data. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.9/README.md).
+
+AIRust 0.6.8 normalizes non-ASCII text faster without changing a result, which shortens index construction for such text; the gain was measured on synthetic corpora ([validation record](docs/validation-0.6.8/README.md)).
 
 AIRust 0.6.7 made `relate`, fuzzy matching, exact semantic search and the vector search of the web interface faster without changing a result ([validation record](docs/validation-0.6.7/README.md)).
 
