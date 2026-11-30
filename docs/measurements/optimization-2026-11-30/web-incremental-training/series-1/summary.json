@@ -1,0 +1,406 @@
+{
+  "failures": 0,
+  "completeness": {
+    "run add_knowledge-1000 A": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_knowledge-1000 A2": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_knowledge-1000 B": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_knowledge-100000 A": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_knowledge-100000 A2": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_knowledge-100000 B": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_training_data-1000 A": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_training_data-1000 A2": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_training_data-1000 B": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_training_data-100000 A": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_training_data-100000 A2": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "run add_training_data-100000 B": {
+      "records": 15,
+      "usable": 15,
+      "expected": 15,
+      "complete": true
+    },
+    "parallel add_knowledge-1000 A": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_knowledge-1000 A2": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_knowledge-1000 B": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_knowledge-100000 A": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_knowledge-100000 A2": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_knowledge-100000 B": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_training_data-1000 A": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_training_data-1000 A2": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_training_data-1000 B": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_training_data-100000 A": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_training_data-100000 A2": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    },
+    "parallel add_training_data-100000 B": {
+      "records": 6,
+      "usable": 6,
+      "expected": 6,
+      "complete": true
+    }
+  },
+  "cells": {
+    "add_knowledge-1000": {
+      "evaluated": true,
+      "A": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 7922824.5,
+          "T": 8032273
+        },
+        "query_ns": {
+          "M": 508182.0,
+          "T": 545662
+        }
+      },
+      "A2": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 8005597.0,
+          "T": 8122817
+        },
+        "query_ns": {
+          "M": 514166.5,
+          "T": 542262
+        }
+      },
+      "B": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 3090.0,
+          "T": 83811
+        },
+        "query_ns": {
+          "M": 506977.0,
+          "T": 533132
+        }
+      },
+      "ratios": {
+        "A2/A insert_ns M": 1.0104,
+        "B/A insert_ns M": 0.0004,
+        "A2/A insert_ns T": 1.0113,
+        "B/A insert_ns T": 0.0104,
+        "A2/A query_ns M": 1.0118,
+        "B/A query_ns M": 0.9976,
+        "A2/A query_ns T": 0.9938,
+        "B/A query_ns T": 0.977
+      },
+      "control_within_band": true,
+      "cost_within_limit": true,
+      "insert_faster_rounds": 15,
+      "insert_gain": true
+    },
+    "add_knowledge-100000": {
+      "evaluated": true,
+      "A": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 1360771220.5,
+          "T": 1377414642
+        },
+        "query_ns": {
+          "M": 64290784.5,
+          "T": 66388483
+        }
+      },
+      "A2": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 1371120682.5,
+          "T": 1378631305
+        },
+        "query_ns": {
+          "M": 64879861.0,
+          "T": 67290134
+        }
+      },
+      "B": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 19165.5,
+          "T": 8126157
+        },
+        "query_ns": {
+          "M": 62180276.5,
+          "T": 66393101
+        }
+      },
+      "ratios": {
+        "A2/A insert_ns M": 1.0076,
+        "B/A insert_ns M": 0.0,
+        "A2/A insert_ns T": 1.0009,
+        "B/A insert_ns T": 0.0059,
+        "A2/A query_ns M": 1.0092,
+        "B/A query_ns M": 0.9672,
+        "A2/A query_ns T": 1.0136,
+        "B/A query_ns T": 1.0001
+      },
+      "control_within_band": true,
+      "cost_within_limit": true,
+      "insert_faster_rounds": 15,
+      "insert_gain": true
+    },
+    "add_training_data-1000": {
+      "evaluated": true,
+      "A": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 132740632.0,
+          "T": 156319831
+        },
+        "query_ns": {
+          "M": 1054849.0,
+          "T": 1142025
+        }
+      },
+      "A2": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 132763244.5,
+          "T": 166093063
+        },
+        "query_ns": {
+          "M": 1051839.0,
+          "T": 1108664
+        }
+      },
+      "B": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 121551511.0,
+          "T": 145217934
+        },
+        "query_ns": {
+          "M": 1213834.5,
+          "T": 1402826
+        }
+      },
+      "ratios": {
+        "A2/A insert_ns M": 1.0002,
+        "B/A insert_ns M": 0.9157,
+        "A2/A insert_ns T": 1.0625,
+        "B/A insert_ns T": 0.929,
+        "A2/A query_ns M": 0.9971,
+        "B/A query_ns M": 1.1507,
+        "A2/A query_ns T": 0.9708,
+        "B/A query_ns T": 1.2284
+      },
+      "control_within_band": true,
+      "cost_within_limit": false,
+      "insert_faster_rounds": 13,
+      "insert_gain": true
+    },
+    "add_training_data-100000": {
+      "evaluated": true,
+      "A": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 1482120506.0,
+          "T": 1568561603
+        },
+        "query_ns": {
+          "M": 65422497.0,
+          "T": 67380468
+        }
+      },
+      "A2": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 1477602016.0,
+          "T": 1585293144
+        },
+        "query_ns": {
+          "M": 64624689.5,
+          "T": 67343421
+        }
+      },
+      "B": {
+        "processes": 15,
+        "insert_ns": {
+          "M": 121599217.0,
+          "T": 225868353
+        },
+        "query_ns": {
+          "M": 76119908.0,
+          "T": 82632735
+        }
+      },
+      "ratios": {
+        "A2/A insert_ns M": 0.997,
+        "B/A insert_ns M": 0.082,
+        "A2/A insert_ns T": 1.0107,
+        "B/A insert_ns T": 0.144,
+        "A2/A query_ns M": 0.9878,
+        "B/A query_ns M": 1.1635,
+        "A2/A query_ns T": 0.9995,
+        "B/A query_ns T": 1.2264
+      },
+      "control_within_band": true,
+      "cost_within_limit": false,
+      "insert_faster_rounds": 15,
+      "insert_gain": true
+    }
+  },
+  "parallel": {
+    "add_knowledge-1000-A": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 8287625.0
+    },
+    "add_knowledge-1000-A2": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 8452011.0
+    },
+    "add_knowledge-1000-B": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 552627.0
+    },
+    "add_knowledge-100000-A": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 1386557926.0
+    },
+    "add_knowledge-100000-A2": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 1381479640.0
+    },
+    "add_knowledge-100000-B": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 68410284.5
+    },
+    "add_training_data-1000-A": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 144557642.5
+    },
+    "add_training_data-1000-A2": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 138894579.0
+    },
+    "add_training_data-1000-B": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 130797320.0
+    },
+    "add_training_data-100000-A": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 1627696510.5
+    },
+    "add_training_data-100000-A2": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 1602188047.5
+    },
+    "add_training_data-100000-B": {
+      "rounds": 6,
+      "waiting_chat_median_ns": 293363332.5
+    }
+  },
+  "complete": true,
+  "control_ok": true,
+  "cost_ok": false,
+  "decidable": true,
+  "accepted": false
+}

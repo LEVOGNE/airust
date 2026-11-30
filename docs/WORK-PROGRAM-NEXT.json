@@ -573,11 +573,15 @@
       "priority": "P3",
       "category": 8,
       "name": "Web training after one new example retrains everything",
-      "status": "commit_1_in_0.6.9_commit_2_missed_its_cost_rule_one_last_series_after_rebase_on_WEBKB1",
+      "status": "closed_commit_1_released_in_0.6.9_commit_2_negative_result_in_two_series",
       "observed": "A successful insert copies all examples and retrains every agent under the write lock (src/web/routes.rs, src/web/state.rs). Reading the code for it on bd44097 found an error path in add_to_kb (src/web/bots/routes.rs): an item is added to the knowledge base before it is marked; when the mark fails the route returns without retraining, and the item would be added twice by the next call.",
       "acceptance": "After a series of single inserts the IDs, predictions, weights and agent states equal a complete training; insert time and the wait of parallel chat requests measured at 1,000 and 100,000 examples.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
-      "proposal": "Two commits: first the correction of the add_to_kb error path with a test that fails on master, then append instead of a complete retraining in the two routes that add exactly one example (add_training_data, add_knowledge), with route-level tests against a fresh training. Cost gate: the first chat request after an insert."
+      "proposal": "Two commits: first the correction of the add_to_kb error path with a test that fails on master, then append instead of a complete retraining in the two routes that add exactly one example (add_training_data, add_knowledge), with route-level tests against a fresh training. Cost gate: the first chat request after an insert.",
+      "result": "Commit 1 (add_to_kb failure path) released in 0.6.9 as 2f0b0f6. Commit 2 (append instead of full training): series 1 under rule 4d32289d and series 2 under rule cdae50ff (200 ms pause before the chat request) both failed the cost limit for the first chat request; series 2 at 100,000 examples M/T 1.404/1.403 and 1.397/1.387 with a valid control (0.976 to 1.068), while the insertion fell from about 1.48 s to 0.12 s. Closed as a negative result; cause of the slower first chat request not isolated.",
+      "evidence": [
+        "docs/measurements/optimization-2026-11-30/web-incremental-training/"
+      ]
     },
     {
       "id": "WEBKB1",

@@ -167,3 +167,27 @@ The analysis report proposed to prepare documents in parallel during an index bu
 - **Decision.** Closed as not worthwhile: for clean German text the bound is 1.22, below the threshold of 1.5 that was to justify a proposal for a new public function with threads in the core. The threshold was set before these figures were looked at.
 - **What the figures show besides.** Where a text falls back to the previous normalization path, normalization is about half of the build. The lever there is the normalization itself, not threads. How common such texts are can only be seen on a real corpus.
 - **Limit.** The share is an estimate from two separately timed metrics of the same process, not a phase measurement inside the build. Over the seven processes it was between 0.197 and 0.215 for the German corpus.
+
+## Web terminal: incremental training after one new example (negative result; the item is closed)
+
+Directory: [web-incremental-training](web-incremental-training/). The candidate appends one new example to the four trained agents instead of training all of them again on the whole knowledge base, in the two routes that add exactly one example. Its first commit, a correction of the failure path of the route that adds approved bot data, does not depend on the measurement and is released in 0.6.9; this section is about the second commit. In the copied rule texts the path of the test-control lock is replaced by `<repository>`; the checksums in `rule-frozen.sha256` refer to the original files.
+
+Design of both series: three arms (baseline, a byte-identical copy of it as control, candidate), 15 rounds per cell in rotating order, one insertion per process into a knowledge base of 1,000 or 100,000 examples, followed by the first chat request. Deciding figures per cell: M, the median over the processes of the process medians, and T, the median over the processes of the process p95, for the insertion and for the first chat request. Limits: the candidate at most 1.10 times the baseline for M and T of the first chat request in all four cells; a gain only with a lower M and at least 13 of 15 faster rounds. The control stayed within its band in both series.
+
+**Series 1** (rule `4d32289d…`, baseline `eb4f610`, candidate `d97e599`; then `add_knowledge` did not write to disk). The insertion became 18 to 70,000 times faster, but the first chat request directly after `add_training_data` was 1.15 to 1.23 times slower (M and T, at 1,000 and 100,000 examples). Rule failed. Already in the baseline the chat request after the disk write of `add_training_data` was twice as slow as after `add_knowledge`; the lead developer read this as a machine-state effect after waiting for the disk and changed the bracket for one last series.
+
+**Series 2** (rule `cdae50ff…`, frozen 2026-11-30T10:23:27Z, baseline `eba8ef7` whose web source is identical to the 0.6.9 release, candidate `bb79174`). A fixed pause of 200 ms outside the clock separated insertion and chat request in every arm; the chat request without the pause was only reported. 312 processes ran once between 10:29:46Z and 11:07:07Z; every result matched the reference.
+
+| Route, examples | Insertion M, baseline → candidate | Insertion M / T ratio | First chat M, baseline → candidate | First chat M / T ratio |
+| --- | --- | --- | --- | --- |
+| `add_knowledge`, 1,000 | 130.7 ms → 108.6 ms | 0.831 / 0.857 | 1.36 ms → 1.41 ms | 1.042 / 1.019 |
+| `add_knowledge`, 100,000 | 1,486 ms → 117.0 ms | 0.079 / 0.136 | 62.5 ms → 87.8 ms | **1.404 / 1.403** |
+| `add_training_data`, 1,000 | 130.8 ms → 108.9 ms | 0.832 / 0.931 | 1.35 ms → 1.42 ms | 1.047 / 1.029 |
+| `add_training_data`, 100,000 | 1,476 ms → 119.3 ms | 0.081 / 0.137 | 62.4 ms → 87.1 ms | **1.397 / 1.387** |
+
+- **Control.** Valid: the control over the baseline was between 0.976 and 1.068 for all figures.
+- **Rule failed** in the two cells with 100,000 examples, for M and T of the first chat request; the candidate was slower there in 15 of 15 rounds. The second commit is closed as a negative result, as the rule stated before the series. It was not repeated.
+- **What the candidate would have given.** An insertion into 100,000 examples takes about 0.12 s instead of about 1.48 s, and a chat request that waits behind the insertion took 0.30 s instead of 1.61 s in the median. The cost is about 25 ms on the first chat request after the insertion, which is what the rule bounded.
+- **The bracket change did not help.** With the pause the difference became larger, not smaller, so the reading behind it was wrong.
+- **Cause not isolated.** Training an agent is clearing it and then the same appending path, so the extra cost does not come from appending as such. It lies in the state the index and the caches are in after a full rebuild compared with one insertion into a long-lived index; that is an assumption, not a measurement.
+- **Conditions.** The 1-minute load average before the processes was between 0.08 and 1.48.
