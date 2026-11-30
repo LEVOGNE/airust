@@ -300,13 +300,14 @@
       "priority": "P2",
       "category": 9,
       "name": "The published crate is at 80 % of the registry size limit",
-      "status": "open",
+      "status": "complete_effective_with_the_next_release",
       "observed": "airust-0.6.5.crate 7,694,034 bytes, 0.6.6 7,724,408, 0.6.7 7,935,952, 0.6.8 7,997,035; crates.io accepts at most 10 MB. The package includes docs/** except docs/measurements/**/*.json; the growth of 2026-11-29 comes from sample files under docs/validation-0.6.x/evidence-*.",
       "acceptance": "Decide where measurement samples live so that a release cannot fail on package size: keep new samples as JSON under docs/measurements/ (already excluded from the package), or exclude evidence directories from the package. Changing the package contents needs the owner's approval.",
       "evidence": [
         "Cargo.toml include list",
         "docs/validation-0.6.8/RELEASE.md"
-      ]
+      ],
+      "result": "Decided by the owner's delegation of 2026-11-30: measurement and validation data are not packaged. Below docs/measurements/ and docs/validation-<version>/ only Markdown is included, plus the one CSV a packaged test reads. Packed without verification from the 0.6.8 source: 3,247 files, 19.1 MiB, 5,101,591 bytes compressed (before: 4,327 files, 7,997,035 bytes). scripts/check_package.py enforces the rule and a budget of 24 MiB before compression; with the previous include list it fails."
     },
     {
       "id": "SIZE1",
@@ -765,7 +766,7 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 to 0.6.8 are published and closed. Measured or decided on 2026-11-30 without a release (docs/measurements/optimization-2026-11-30/): OPT10 is closed as a negative result (acceptance series of branch d9ed83f with a control arm); OPT03 stage 2 is closed as a negative result after two lookup micro-benchmarks; OPT08 is closed as not worthwhile. No change is accepted for a 0.6.9 yet. Next for the analysis agent: OPT13 (web training) with a correction of the add_to_kb error path first. PKG1 before the package grows further; SCHED1. OPT01, MEMCOST1 and WEBKB1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.8 are published and closed. Measured or decided on 2026-11-30 without a release (docs/measurements/optimization-2026-11-30/): OPT10 is closed as a negative result (acceptance series of branch d9ed83f with a control arm); OPT03 stage 2 is closed as a negative result after two lookup micro-benchmarks; OPT08 is closed as not worthwhile. No change is accepted for a 0.6.9 yet. Next for the analysis agent: OPT13 (web training) with a correction of the add_to_kb error path first. On 2026-11-30 the owner delegated the five open decisions: WEBKB1 (persist), OPT01 (bound tracked IDs), MEMCOST1 (optimize), PKG1 (done: evidence data out of the crate) and SCHED1 (nightly routine) are in work. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.8/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.8",

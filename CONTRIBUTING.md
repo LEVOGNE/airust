@@ -25,7 +25,7 @@ cargo package --locked
 cargo publish --locked --dry-run
 ```
 
-Inspect the package contents. Local databases, credentials, logs, and backups must stay out of the crate. Publishing with `cargo publish` requires explicit release authorization. Check that the repository tag, packaged commit, registry checksum, and release asset identify the same source.
+Inspect the package contents. Local databases, credentials, logs, and backups must stay out of the crate. Measurement and validation data stay in the repository: below `docs/measurements/` and `docs/validation-<version>/` the crate carries the Markdown records only, plus the one data file a packaged test reads; the files those records link to are in the repository at the release tag. `scripts/check_package.py` enforces this and a budget of 24 MiB before compression. Put new samples, programs and receipts into those two places, not into other packaged directories. Publishing with `cargo publish` requires explicit release authorization. Check that the repository tag, packaged commit, registry checksum, and release asset identify the same source.
 
 ## Release size and validation
 

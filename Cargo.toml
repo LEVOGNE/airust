@@ -12,7 +12,7 @@ keywords = ["knowledge", "memory", "retrieval", "search", "mcp"]
 categories = ["text-processing", "algorithms"]
 documentation = "https://docs.rs/airust"
 repository = "https://github.com/LEVOGNE/airust"
-include = ["/Cargo.toml", "/Cargo.lock", "src/**", "/build.rs", "knowledge/train.json", "data/pdf/sample.pdf", "examples/**", "scripts/**", "tests/**", "docs/**", "/README.md", "/STARTUP.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/AGENTS.md", "/ROADMAP.md", "/LICENSE", "/test.sh", "/Dockerfile", "/.dockerignore", "!**/.DS_Store", "!**/._*", "!local-lab/**", "!docs/measurements/**/*.json"]
+include = ["/Cargo.toml", "/Cargo.lock", "src/**", "/build.rs", "knowledge/train.json", "data/pdf/sample.pdf", "examples/**", "scripts/**", "tests/**", "docs/**", "/README.md", "/STARTUP.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/AGENTS.md", "/ROADMAP.md", "/LICENSE", "/test.sh", "/Dockerfile", "/.dockerignore", "!**/.DS_Store", "!**/._*", "!local-lab/**", "!docs/measurements/**", "docs/measurements/**/*.md", "docs/measurements/profile-practical-0.6.0/token-padding-pairs.csv", "!docs/validation-[0-9]*/**", "docs/validation-[0-9]*/**/*.md"]
  
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
