@@ -83,6 +83,33 @@ Commit `2f0b0f6`, taken over from `92dabcd`. The route that adds approved bot da
 
 Now an item is marked first and added afterwards, and the agents are retrained on what was accepted before the error is returned. A test fails the third of four marks with a SQLite trigger on a second connection and checks that the item is absent, that every item is in the knowledge base exactly when it is marked, and that all four agents answer as after a fresh training. On the previous code the test fails on both points; the second agent recorded that run with its own build directory.
 
+## Web terminal: knowledge that survives a restart (changed)
+
+Commit `8b7f665`, taken over from `eba8ef7`, read by the lead developer before it was taken over. No timed measurement: the insertion path is the one `POST /api/training/data` already had.
+
+### Problem
+
+`POST /api/knowledge` and the route that adds approved bot data changed only the knowledge base in memory. The database rebuild at server start and after `DELETE /api/training/data/:id` loads the embedded examples and the `training_data` table only, so those entries disappeared, and approved bot rows stayed marked as added and were never added again. The rebuild also read the newest rows first, so the answer to a duplicate question changed after a restart.
+
+### Change
+
+- Both routes store the example in `training_data` before they change the knowledge base. Approved bot data is stored in one `IMMEDIATE` transaction per row that claims an unmarked row, inserts it with its origin (`approved_data_id`, `source_url`) as metadata and commits; the example kept in memory is exactly the stored one. A failure keeps what was stored before it and retrains on it.
+- The rebuild reads in insertion order; the training-data list keeps its newest-first order. Deleting a row and reading the remaining rows is one transaction.
+- On the first start of this version, rows an earlier version marked as added are reset once, recorded by the setting `internal.bot_marks_repaired` in the same initialization transaction. A new database gets the setting in its first write, and a later start writes nothing.
+- No new column, no new public item, no new dependency.
+
+### Tests and checks
+
+- Six tests: a sequence of all four writing routes with a duplicate question, a deletion and a restart, checked after every step against a rebuild and a fresh training of all four agents (answers, confidence bits, metadata); a failed knowledge write that changes nothing; a failed reload after a deletion that keeps the row and the knowledge; a failed mark and a failed store of approved data; the one-time repair across a second start.
+- On `92dabcd` five of the six fail with the expected difference, each checkout with its own build directory; on the change all six pass. Seven deliberately wrong variants were detected. The web database test `a_new_database_is_initialized_in_one_write_transaction` of 0.6.6 passes unchanged.
+- SQLite runs native C code, so these tests are outside the Miri scope.
+
+### Limits
+
+- `POST /api/knowledge` now waits for a synchronous disk write; on the host's disk that took about 120 ms in an earlier series (not measured for this change).
+- Adding approved bot data commits once per row while it holds the state's write lock, as before; the number of open rows is not bounded.
+- Deleting a knowledge entry by index and loading a knowledge file still change the session only.
+
 ## Checks
 
 The release runs its gates on the release commit; they are listed in [RELEASE.md](RELEASE.md). Run identities and counts are in the release manifest on the [release page](https://github.com/LEVOGNE/airust/releases/tag/v0.6.9).

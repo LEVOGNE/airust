@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.9 — 2026-11-30: bounded tracked IDs, a web-terminal fix and a smaller crate
+## 0.6.9 — 2026-11-30: bounded tracked IDs, persistent web knowledge and a smaller crate
 
 Decisions the project owner delegated to the lead developer on 2026-11-30. No stored format changed, the new controls are opt-in, and no existing call behaves differently unless it uses them. Checks and measurements are in the [validation record](docs/validation-0.6.9/README.md).
 
@@ -10,10 +10,16 @@ Decisions the project owner delegated to the lead developer on 2026-11-30. No st
   - Neither runs by itself; retention and `forget` keep their deletion heads as before ([versioning](docs/VERSIONING.md#bounding-tracked-ids), [memory](docs/MEMORY.md#retention)).
   - **Measured.** 200,000 IDs written in rounds of 1,000 and held at 1,000 records: without purge 200,000 tracked IDs and a snapshot of 33.2 MB, with a purge after each retention pass 1,001 tracked IDs and 0.33 MB. The existing write paths did not become slower: against the baseline all ten deciding figures were between 0.968 and 1.002, with a control arm between 0.973 and 1.013.
 - **Web terminal: approved bot data after a failed mark.** The route that adds approved bot data to the knowledge base added an item before marking it. When the mark failed, the item stayed unmarked in the knowledge base, the agents were not retrained, and the next call added it again. Items are now marked first and the agents are retrained on what was accepted before the error is returned.
+- **Web terminal: knowledge that survives a restart.** `POST /api/knowledge` and the route that adds approved bot data changed only the knowledge base in memory; a restart or the next deletion of training data rebuilt it from the database and dropped those entries, while the bot rows stayed marked as added.
+  - Both routes now store the example in `training_data` first, like `POST /api/training/data`. Approved bot data is stored and marked in one transaction per row, with its origin (`approved_data_id`, `source_url`) as metadata. The entries appear in the training-data list and can be deleted there.
+  - The rebuild reads training data in insertion order, so for a duplicate question the older entry answers before and after a restart. Deleting training data and reading the remaining rows is one transaction.
+  - **Once, on the first start of this version,** approved bot rows that an earlier version marked as added are reset, so that the next call stores them. The setting `internal.bot_marks_repaired` records this and appears in `GET /api/settings`.
+  - **Changed behaviour:** `POST /api/knowledge` now writes to disk and can fail with a database error, without changing anything; answers from bot data carry the origin metadata.
+  - **Still session-only:** deleting a knowledge entry by index and loading a knowledge file change the knowledge base in memory only; a stored entry deleted that way returns with the next rebuild. Saving exports only.
 - **Smaller crate.** Measurement and validation data are no longer packaged: below `docs/measurements/` and `docs/validation-<version>/` the crate carries the Markdown records only, plus one data file a packaged test reads. The repository keeps every file. The package check enforces this and a budget of 24 MiB before compression; the crate shrinks from about 8.0 MB to about 5.1 MB compressed.
 - **Test control.** The Miri group `core` is split into `core` and `core-heavy` so that neither part nears its limit of 1,800 s; no test changed.
 
-Measured on 2026-11-29 and 2026-11-30 and not included, recorded with their numbers in [measurements/optimization-2026-11-30](docs/measurements/optimization-2026-11-30/README.md): loading disk-index texts after ranking (faster for many hits, up to 1.55 times slower for searches whose context rejects every hit), the document term table as a sorted slice (less memory, slower short queries), and incremental training of the web agents (the cost limit for the first chat request was missed).
+Measured on 2026-11-29 and 2026-11-30 and not included, recorded with their numbers in [measurements/optimization-2026-11-30](docs/measurements/optimization-2026-11-30/README.md): loading disk-index texts after ranking (faster for many hits, up to 1.55 times slower for searches whose context rejects every hit), the document term table as a sorted slice (less memory, slower short queries), and incremental training of the web agents (the cost limit for the first chat request was missed; it gets one last series on top of the persistent web knowledge).
 
 ## 0.6.8 — 2026-11-29: faster normalization of non-ASCII text
 

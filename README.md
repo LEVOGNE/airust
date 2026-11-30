@@ -117,7 +117,7 @@ The [historical 0.4.4 comparison](docs/HONEST-COMPARISON-0.4.4.md) found no gene
 
 ## Recent releases
 
-**AIRust 0.6.9** adds an opt-in bound on the IDs a versioned index or memory store tracks: deleted IDs can be purged and new IDs limited, which keeps a store that receives new IDs from growing without bound. It also corrects a failure path of the web terminal and ships a crate without measurement data. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.9/README.md).
+**AIRust 0.6.9** adds an opt-in bound on the IDs a versioned index or memory store tracks: deleted IDs can be purged and new IDs limited, which keeps a store that receives new IDs from growing without bound. In the web terminal, knowledge added through the API or from approved bot data is now stored and survives a restart. The crate ships without measurement data. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.9/README.md).
 
 AIRust 0.6.8 normalizes non-ASCII text faster without changing a result, which shortens index construction for such text; the gain was measured on synthetic corpora ([validation record](docs/validation-0.6.8/README.md)).
 

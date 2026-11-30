@@ -21,4 +21,4 @@
   - exact-source branch, master and tag CI
   - an anonymous registry download, compared byte for byte
   - a registry consumer
-- **Measurements.** The cost of the tracked-ID bound was measured as the single commit `778bce2` against `9fede70` ([validation record](README.md)). The release commit adds the web correction, documentation and the version number; the measurement is reused, not repeated.
+- **Measurements.** The cost of the tracked-ID bound was measured as the single commit `778bce2` against `9fede70` ([validation record](README.md)). The release commit adds the two web changes, documentation and the version number; the measurement is reused, not repeated. The web changes need no timed measurement: their insertion path already existed in `POST /api/training/data`.
