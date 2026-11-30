@@ -85,11 +85,11 @@ Records were built like those of `examples/memory_benchmark.rs` (about 50 charac
 
 | Workload | IDs written | Records | Tracked IDs | Memory snapshot | Versioned snapshot | `MemoryStore::from_json` (64 MiB) | `VersionedIndex::from_json` (16 MiB) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| New records | 75,000 | 75,000 | 75,000 | 49.5 MB | 15.4 MB | accepted | accepted |
-| New records | 100,000 | 100,000 | 100,000 | 66.1 MB | 20.6 MB | accepted | rejected |
-| New records | 150,000 | 150,000 | 150,000 | 99.3 MB | 31.0 MB | rejected | rejected |
-| Retention, no purge | 400,000 | 1,000 | 400,000 | 66.4 MB | 56.4 MB | accepted (just) | rejected |
-| Retention with purge | 400,000 | 1,000 | 2,000 | 0.83 MB | 0.35 MB | accepted | accepted |
+| New records | 75,000 | 75,000 | 75,000 | 47.2 MiB | 14.7 MiB | accepted | accepted |
+| New records | 100,000 | 100,000 | 100,000 | 63.0 MiB | 19.6 MiB | accepted | rejected |
+| New records | 150,000 | 150,000 | 150,000 | 94.7 MiB | 29.6 MiB | rejected | rejected |
+| Retention, no purge | 400,000 | 1,000 | 400,000 | 63.4 MiB | 53.8 MiB | accepted (just) | rejected |
+| Retention with purge | 400,000 | 1,000 | 2,000 | 0.79 MiB | 0.33 MiB | accepted | accepted |
 
 - **Finding.** The default import limits are reached long before the default record limit of 1,000,000: the memory snapshot at about 101,000 records of this shape, the versioned snapshot alone at about 81,000. `to_json` writes such snapshots without a check, so an application that only uses the default functions can save a store that it cannot load after a restart.
 - **No data loss.** With `from_json_with_limit` and a sufficient limit every snapshot loaded, and serializing it again gave the same bytes, record and ID counts.

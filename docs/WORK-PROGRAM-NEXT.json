@@ -389,18 +389,19 @@
         5
       ],
       "name": "Memory snapshots outgrow the default import limits long before the record limit",
-      "status": "documented_in_0.6.9_phase_2_running_api_options_open",
+      "status": "documented_in_0.6.9_phase_2_complete_without_a_correctness_finding_api_option_open",
       "observed": "Measured on f985075 (snapshot sizes and load results, no timing): about 660 bytes per record of the memory_benchmark shape and 165 bytes per removed, unpurged ID in the memory snapshot. MemoryStore::from_json (64 MiB) rejects from about 101,000 such records, VersionedIndex::from_json (16 MiB) from about 81,000; MemoryLimits allows 1,000,000 records. to_json writes without a check. No data loss: from_json_with_limit round-trips byte for byte.",
       "options": [
         "(b) size check on writing, so that saving fails instead of the restart",
         "(c) a byte limit in MemoryLimits shared by writing and loading"
       ],
-      "decision_needed": "(b) or (c) after phase 2 (restart cycles under churn, history limits, SupersedeOlder, resident memory); both are additive API changes. Raising the default limits is not recommended.",
+      "decision_needed": "(b) or (c) after 0.6.9; both are additive API changes. Raising the default limits is not recommended.",
       "evidence": [
         "docs/validation-0.6.9/README.md#snapshot-size-against-the-default-import-limits",
         "docs/validation-0.6.9/evidence-2026-11-30/snapshot-size/"
       ],
-      "source": "Owner's request of 2026-11-30 08:39 to examine the memory store under realistic workloads; probe by the analysis agent, recomputed by the lead developer."
+      "source": "Owner's request of 2026-11-30 08:39 to examine the memory store under realistic workloads; probe by the analysis agent, recomputed by the lead developer.",
+      "phase_2": "2026-11-30, analysis agent, no timing: 12 restart runs under Report, Reject and SupersedeOlder with retention churn matched an uninterrupted run in every operation result (diverged = false); frequent updates of the same IDs keep the journal at exactly history_limit entries. Evidence kept with the analysis agent (airust-opt/local-lab/memload1/BEFUND-PHASE2.md, 16 checksums)."
     },
     {
       "id": "OPT06",
