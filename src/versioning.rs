@@ -10,7 +10,6 @@ use std::{
 use thiserror::Error;
 
 const FORMAT_VERSION: u32 = 1;
-const DEFAULT_JSON_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Error)]
 #[non_exhaustive]
@@ -39,6 +38,8 @@ pub enum VersionError {
     UnsupportedVersion(u32),
     #[error("versioned snapshot exceeds its input byte limit")]
     InputLimit,
+    #[error("versioned snapshot exceeds its output byte limit")]
+    OutputLimit,
     #[error("the limit of {0} tracked IDs is reached")]
     TrackedIdLimit(usize),
     #[error(transparent)]
@@ -296,6 +297,8 @@ impl Default for VersionedIndex {
     }
 }
 impl VersionedIndex {
+    pub const DEFAULT_SNAPSHOT_BYTES: usize = 16 * 1024 * 1024;
+
     pub fn new() -> Self {
         Self {
             index: Engine::new(),
@@ -549,8 +552,12 @@ impl VersionedIndex {
     pub fn to_json(&self) -> Result<String, VersionError> {
         Ok(serde_json::to_string(self)?)
     }
+    pub fn to_json_with_limit(&self, max_bytes: usize) -> Result<String, VersionError> {
+        crate::input::BoundedWriter::<Vec<u8>>::string(self, max_bytes)?
+            .ok_or(VersionError::OutputLimit)
+    }
     pub fn from_json(input: &str) -> Result<Self, VersionError> {
-        Self::from_json_with_limit(input, DEFAULT_JSON_BYTES)
+        Self::from_json_with_limit(input, Self::DEFAULT_SNAPSHOT_BYTES)
     }
     pub fn from_json_with_limit(input: &str, max_bytes: usize) -> Result<Self, VersionError> {
         if input.len() > max_bytes {

@@ -571,3 +571,46 @@ fn purging_deleted_heads_frees_their_ids_and_keeps_the_latest_change() {
         );
     }
 }
+
+#[test]
+fn a_snapshot_written_within_its_limit_equals_to_json_and_one_byte_less_is_refused() {
+    assert_eq!(VersionedIndex::DEFAULT_SNAPSHOT_BYTES, 16 * 1024 * 1024);
+    for size in [0usize, 1, 40, 400] {
+        let mut index = VersionedIndex::new().with_history_limit(8);
+        for n in 0..size {
+            let id = format!("v{n}");
+            index
+                .upsert(
+                    KnowledgeEntry::new(&id, format!("Grüße {n} 世界")),
+                    Expected::Absent,
+                    change("write"),
+                )
+                .unwrap();
+            if n % 3 == 0 {
+                let current = index.revision(&id).unwrap();
+                index
+                    .delete(&id, Expected::Exact(current), change("delete"))
+                    .unwrap();
+            }
+        }
+        let json = index.to_json().unwrap();
+        assert_eq!(index.to_json_with_limit(json.len()).unwrap(), json);
+        assert_eq!(index.to_json_with_limit(json.len() + 1).unwrap(), json);
+        assert!(matches!(
+            index.to_json_with_limit(json.len() - 1),
+            Err(VersionError::OutputLimit)
+        ));
+        assert!(matches!(
+            index.to_json_with_limit(0),
+            Err(VersionError::OutputLimit)
+        ));
+        let written = index.to_json_with_limit(json.len()).unwrap();
+        assert_eq!(
+            VersionedIndex::from_json_with_limit(&written, json.len())
+                .unwrap()
+                .to_json()
+                .unwrap(),
+            json
+        );
+    }
+}

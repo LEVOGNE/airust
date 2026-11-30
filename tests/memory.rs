@@ -968,3 +968,180 @@ fn the_tracked_id_limit_rejects_a_new_record_until_forgotten_ids_are_purged() {
         Err(MemoryError::Limit("tracked IDs"))
     ));
 }
+
+struct LimitedSnapshot;
+
+impl LimitedSnapshot {
+    fn churned(seed: u64, steps: u64) -> MemoryStore {
+        let mut rng = Lcg(seed);
+        let mut store = MemoryStore::new()
+            .with_single_valued(["capital"])
+            .unwrap()
+            .with_history_limit(16);
+        let mut latest = None;
+        for step in 0..steps {
+            let id = format!("k{}", rng.next() % 120);
+            match rng.next() % 6 {
+                0..=2 => {
+                    let expected = store
+                        .versioned()
+                        .revision(&id)
+                        .map_or(ExpectedRevision::Absent, ExpectedRevision::Exact);
+                    let claims = (0..4)
+                        .map(|k| {
+                            Fixture::claim(
+                                &format!("c{}", rng.next() % 30),
+                                if k == 0 { "capital" } else { "near" },
+                                &format!("v{}", rng.next() % 3),
+                            )
+                        })
+                        .collect();
+                    let source = Fixture::source(&format!("s{}", rng.next() % 10), "v1");
+                    latest = Some(
+                        store
+                            .remember(
+                                KnowledgeEntry::new(&id, format!("Größe {step} 世界")),
+                                vec![source],
+                                claims,
+                                expected,
+                                ChangeMetadata::default(),
+                                step,
+                            )
+                            .unwrap()
+                            .revision,
+                    );
+                }
+                3 if store.is_pinned(&id).is_some() => {
+                    let revision = store.versioned().revision(&id).unwrap();
+                    latest = Some(
+                        store
+                            .forget(
+                                &id,
+                                ExpectedRevision::Exact(revision),
+                                ChangeMetadata::default(),
+                            )
+                            .unwrap(),
+                    );
+                }
+                4 => {
+                    let policy = RetentionPolicy {
+                        max_records: Some(80),
+                        max_age_seconds: None,
+                    };
+                    store.apply_retention(&policy, step, false).unwrap();
+                }
+                _ => {
+                    if let Some(through) = latest {
+                        store.purge_forgotten(through);
+                    }
+                }
+            }
+        }
+        store
+    }
+
+    fn assert_limits(store: &MemoryStore) {
+        let json = store.to_json().unwrap();
+        assert_eq!(store.to_json_with_limit(json.len()).unwrap(), json);
+        let round_trips: &[usize] = if cfg!(miri) {
+            &[json.len()]
+        } else {
+            &[json.len(), json.len() + 1, json.len() * 2]
+        };
+        for &limit in round_trips {
+            let written = store.to_json_with_limit(limit).unwrap();
+            let restored =
+                MemoryStore::from_json_with_limits(&written, limit, MemoryLimits::default())
+                    .unwrap();
+            assert_eq!(restored.to_json().unwrap(), json);
+        }
+        let inner = store.versioned().to_json().unwrap().len();
+        let mut limits: Vec<usize> = if cfg!(miri) {
+            Vec::new()
+        } else {
+            (0..json.len()).step_by(json.len() / 64 + 1).collect()
+        };
+        limits.extend([inner.saturating_sub(1), json.len() - 1]);
+        if !cfg!(miri) {
+            limits.extend([inner, inner + 1]);
+        }
+        for limit in limits {
+            match store.to_json_with_limit(limit) {
+                Err(MemoryError::Limit("snapshot bytes")) => {}
+                other => panic!("limit {limit} of {}: {other:?}", json.len()),
+            }
+        }
+    }
+}
+
+#[test]
+fn snapshots_written_within_a_limit_equal_to_json_and_restore_under_that_limit() {
+    assert_eq!(MemoryStore::DEFAULT_SNAPSHOT_BYTES, 64 * 1024 * 1024);
+    LimitedSnapshot::assert_limits(&MemoryStore::new());
+    let cases: &[(u64, u64)] = if cfg!(miri) {
+        &[(1, 10)]
+    } else {
+        &[(1, 10), (7, 200), (0x5eed, 1_500)]
+    };
+    for &(seed, steps) in cases {
+        LimitedSnapshot::assert_limits(&LimitedSnapshot::churned(seed, steps));
+    }
+}
+
+#[test]
+fn an_oversized_inner_snapshot_reports_the_snapshot_limit_not_a_version_error() {
+    let store = LimitedSnapshot::churned(3, if cfg!(miri) { 10 } else { 400 });
+    let inner = store.versioned().to_json().unwrap();
+    assert!(matches!(
+        store.versioned().to_json_with_limit(inner.len() - 1),
+        Err(VersionError::OutputLimit)
+    ));
+    assert!(matches!(
+        store.to_json_with_limit(inner.len() - 1),
+        Err(MemoryError::Limit("snapshot bytes"))
+    ));
+}
+
+#[test]
+#[ignore = "heavy: about 30 s in a debug build; run with --ignored in a heavy group"]
+fn the_default_snapshot_limit_admits_100000_memory4_records_and_refuses_150000() {
+    let mut store = MemoryStore::new().with_single_valued(["p0", "p1"]).unwrap();
+    for i in 0..150_000usize {
+        let claims = (0..4)
+            .map(|k| {
+                Fixture::claim(
+                    &format!("subject{}", (i * 4 + k) % 50_000),
+                    &format!("p{k}"),
+                    &format!("o{}", i % 7),
+                )
+            })
+            .collect();
+        store
+            .remember(
+                KnowledgeEntry::new(
+                    format!("r{i:06}"),
+                    format!(
+                        "memory record {i} about topic {} and area {}",
+                        i % 97,
+                        i % 13
+                    ),
+                ),
+                vec![Fixture::source(&format!("s{}", i % 1000), "v1")],
+                claims,
+                ExpectedRevision::Absent,
+                ChangeMetadata::default(),
+                i as u64,
+            )
+            .unwrap();
+        if i + 1 == 100_000 {
+            let written = store
+                .to_json_with_limit(MemoryStore::DEFAULT_SNAPSHOT_BYTES)
+                .unwrap();
+            assert_eq!(MemoryStore::from_json(&written).unwrap().len(), 100_000);
+        }
+    }
+    assert!(matches!(
+        store.to_json_with_limit(MemoryStore::DEFAULT_SNAPSHOT_BYTES),
+        Err(MemoryError::Limit("snapshot bytes"))
+    ));
+}

@@ -266,6 +266,8 @@ impl Default for MemoryStore {
 }
 
 impl MemoryStore {
+    pub const DEFAULT_SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
+
     pub fn new() -> Self {
         Self {
             index: VersionedIndex::new(),
@@ -582,21 +584,39 @@ impl MemoryStore {
     }
 
     pub fn to_json(&self) -> Result<String, MemoryError> {
-        Ok(serde_json::to_string(&Snapshot {
+        Ok(serde_json::to_string(
+            &self.snapshot(self.index.to_json()?),
+        )?)
+    }
+
+    pub fn to_json_with_limit(&self, max_bytes: usize) -> Result<String, MemoryError> {
+        let versioned = self
+            .index
+            .to_json_with_limit(max_bytes)
+            .map_err(|error| match error {
+                VersionError::OutputLimit => MemoryError::Limit("snapshot bytes"),
+                other => MemoryError::Version(other),
+            })?;
+        crate::input::BoundedWriter::<Vec<u8>>::string(&self.snapshot(versioned), max_bytes)?
+            .ok_or(MemoryError::Limit("snapshot bytes"))
+    }
+
+    fn snapshot(&self, versioned: String) -> Snapshot {
+        Snapshot {
             format: 1,
             policy: self.policy,
             single_valued: self.single_valued.clone(),
-            versioned: self.index.to_json()?,
+            versioned,
             meta: self
                 .meta
                 .iter()
                 .map(|(id, meta)| (id.clone(), meta.stored()))
                 .collect(),
-        })?)
+        }
     }
 
     pub fn from_json(input: &str) -> Result<Self, MemoryError> {
-        Self::from_json_with_limit(input, 64 * 1024 * 1024)
+        Self::from_json_with_limit(input, Self::DEFAULT_SNAPSHOT_BYTES)
     }
 
     pub fn from_json_with_limit(input: &str, max_bytes: usize) -> Result<Self, MemoryError> {

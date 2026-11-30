@@ -193,6 +193,66 @@ pub(crate) fn json_error(error: serde_json::Error) -> serde_json::Error {
     ))
 }
 
+#[cfg(any(feature = "retrieval", feature = "versioning"))]
+pub(crate) struct BoundedWriter<W> {
+    inner: W,
+    remaining: usize,
+    exceeded: bool,
+}
+
+#[cfg(any(feature = "retrieval", feature = "versioning"))]
+impl<W: io::Write> io::Write for BoundedWriter<W> {
+    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        if b.len() > self.remaining {
+            self.exceeded = true;
+            return Err(io::Error::other("serialization limit"));
+        }
+        self.inner.write_all(b)?;
+        self.remaining -= b.len();
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[cfg(any(feature = "retrieval", feature = "versioning"))]
+impl<W: io::Write> BoundedWriter<W> {
+    pub(crate) fn serialize(
+        value: &impl serde::Serialize,
+        limit: usize,
+        inner: W,
+    ) -> Result<Option<W>, serde_json::Error> {
+        let mut writer = Self {
+            inner,
+            remaining: limit,
+            exceeded: false,
+        };
+        let result = serde_json::to_writer(&mut writer, value);
+        if writer.exceeded {
+            return Ok(None);
+        }
+        result?;
+        Ok(Some(writer.inner))
+    }
+}
+
+#[cfg(feature = "versioning")]
+impl BoundedWriter<Vec<u8>> {
+    pub(crate) fn string(
+        value: &impl serde::Serialize,
+        limit: usize,
+    ) -> Result<Option<String>, serde_json::Error> {
+        Self::serialize(value, limit, Vec::new())?
+            .map(|bytes| {
+                String::from_utf8(bytes).map_err(|error| {
+                    serde_json::Error::io(io::Error::new(io::ErrorKind::InvalidData, error))
+                })
+            })
+            .transpose()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

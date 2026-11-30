@@ -3,10 +3,7 @@
 use crate::{Context, Engine, KnowledgeEntry, SearchAlgorithm, SearchOptions};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{
-    collections::BTreeSet,
-    io::{self, Write},
-};
+use std::{collections::BTreeSet, io};
 use thiserror::Error;
 
 pub mod assessment;
@@ -649,52 +646,16 @@ impl RetrievalResponse {
         self.requested_limit
     }
 }
-struct BoundedWriter<W> {
-    inner: W,
-    remaining: usize,
-    exceeded: bool,
-}
-impl<W: Write> Write for BoundedWriter<W> {
-    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
-        if b.len() > self.remaining {
-            self.exceeded = true;
-            return Err(io::Error::other("retrieval serialization limit"));
-        }
-        self.inner.write_all(b)?;
-        self.remaining -= b.len();
-        Ok(b.len())
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-fn bounded_serialization<W: Write>(
-    value: &impl Serialize,
-    limit: usize,
-    inner: W,
-) -> Result<Option<W>, RetrievalError> {
-    let mut w = BoundedWriter {
-        inner,
-        remaining: limit,
-        exceeded: false,
-    };
-    let result = serde_json::to_writer(&mut w, value);
-    if w.exceeded {
-        return Ok(None);
-    }
-    result?;
-    Ok(Some(w.inner))
-}
 pub(crate) fn bounded_json(
     value: &impl Serialize,
     limit: usize,
 ) -> Result<Option<String>, RetrievalError> {
-    bounded_serialization(value, limit, Vec::new())?
+    crate::input::BoundedWriter::serialize(value, limit, Vec::new())?
         .map(|bytes| String::from_utf8(bytes).map_err(|_| RetrievalError::Output("non-UTF8 JSON")))
         .transpose()
 }
 pub(crate) fn json_fits(value: &impl Serialize, limit: usize) -> Result<bool, RetrievalError> {
-    Ok(bounded_serialization(value, limit, io::sink())?.is_some())
+    Ok(crate::input::BoundedWriter::serialize(value, limit, io::sink())?.is_some())
 }
 
 pub(crate) fn metadata_safe(value: &Value) -> bool {
