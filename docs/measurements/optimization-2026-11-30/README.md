@@ -1,12 +1,12 @@
 # Optimization measurements of 2026-11-30
 
-Three measurement series on items of the analysis report of 2026-11-29. None of them changed the library: one candidate failed its frozen rule, one passed its rule and was still not accepted, and one is a memory breakdown without a code change. They are recorded here so that the negative results and their numbers are not lost.
+Four measurement series on items of the analysis report of 2026-11-29. None of them changed the library: two variants of one idea failed their frozen rules, one candidate passed its rule and was still not accepted, and one is a memory breakdown without a code change. They are recorded here so that the negative results and their numbers are not lost.
 
-The candidates and measuring programs were written by a second automated agent. The lead developer read the code and the rules before the measurements, recomputed the rule figures of the first series from the raw samples and decided. This is the project's own work, not independent review.
+The candidates and measuring programs were written by a second automated agent. The lead developer read the code and the rules before the measurements, recomputed the rule figures of both disk-index series from the raw samples and decided. This is the project's own work, not independent review.
 
 Host: Linux x86_64 (Ubuntu 26.04, 32 logical CPUs), shared with other agents. During the timed series nothing else was started; the 1-minute load average is recorded with the samples. The series ran once each. Nothing was repeated. All workloads are synthetic.
 
-Estimator of both timed series: pooled median and pooled p95 on ascending sorted samples with the 0-based rank `ceil((n-1)*f)`, not the nearest-rank estimator used in older records. With 35 samples per version and case the p95 is the second-largest value.
+Estimator of the timed series: pooled median and pooled p95 on ascending sorted samples with the 0-based rank `ceil((n-1)*f)`, not the nearest-rank estimator used in older records. With 35 samples per version and case the p95 is the second-largest value, with 210 samples the eleventh-largest.
 
 The frozen rule texts are in German and are kept as frozen (`rule-frozen.de.md`). The raw per-process files stay local; their checksums are in each directory.
 
@@ -30,8 +30,30 @@ Design: four databases (100,000 and 1,000,000 records, 64 and 800 text bytes), n
 - **Other slower cells, within the limit.** The case without any hit was 1.8 % to 4.8 % slower in the median (p95 ratio at most 1.030).
 - **I/O.** For the frequent term on 1,000,000 records with 800 text bytes the median of `write_bytes` per query fell from 889.4 MB to 25.1 MB, which is consistent with a temporary file of the sorter. `read_bytes` was zero in every sample; the database files were in the page cache.
 - **Cause of the loss, derived from the code and not measured:** arm B prepares the second statement once per query and finds the body through the index on `id`. With one hit of about 0.1 ms that fixed cost is visible; the loss is 3 µs to 7 µs in the median.
-- **Open.** A second variant that keeps the lookup statement prepared per connection and loads by `rowid` is not written. It needs the same rule and the same 36 cells.
+- **Follow-up.** A second variant that keeps the lookup statement prepared per connection and loads by `rowid` was measured afterwards; see the next section.
 - **Conditions.** The 1-minute load average was between 0.59 and 1.72.
+
+## Disk index: second variant with a cached lookup by `rowid` (rule failed; the estimator could not decide)
+
+Directory: [disk-index-late-body-v2](disk-index-late-body-v2/). Rule frozen at 2026-11-30T01:45:41Z; the earliest time stamp in the raw files is 49 ms later.
+
+Arm B projects ID, BM25 and `rowid`, and loads the body of each checked row by `rowid` with a statement taken from the connection's statement cache ([arms.diff](disk-index-late-body-v2/arms.diff)). Same databases, cases and pairing as the first series. Changed before the first sample: the two cases that take less than a millisecond, the single hit and the query without a hit, got 30 timed queries per process instead of 5, so 210 samples per arm and cell. The first call of every connection is untimed in both arms, so the one-time preparation of the lookup statement is not in the figures. Results were identical in all 36 cells.
+
+| Records / text bytes | Frequent term, median A → B | Change | Single hit, median ratio | Single hit, p95 ratio | No hit, median ratio | No hit, p95 ratio |
+| --- | --- | --- | --- | --- | --- | --- |
+| 100,000 / 64 | 87.31 ms → 72.75 ms | −16.7 % | 1.005 | **1.671** | 0.992 | 0.690 |
+| 100,000 / 800 | 199.3 ms → 106.7 ms | −46.5 % | 0.998 | **1.104** | 1.010 | **1.530** |
+| 1,000,000 / 64 | 913.6 ms → 770.3 ms | −15.7 % | 0.993 | 0.997 | 0.994 | **1.571** |
+| 1,000,000 / 800 | 2,034 ms → 1,071 ms | −47.4 % | 1.003 | 0.640 | 1.009 | 0.959 |
+
+- **Rule:** p95 of B at most 1.10 times p95 of A in every one of the 36 cells. **Failed** in four cells, all of them short queries. Under the rule the variant is not put up for implementation, and this series was not repeated.
+- **Gains.** The 24 cells with many hits were 13 % to 50 % faster in the median, each in seven of seven pairs, with p95 ratios of 0.52 to 0.85. The rare-term case was 1.6 % to 28 % faster.
+- **Medians of the short queries.** 0.992 to 1.010 in all eight cells. The median loss of the first variant is gone.
+- **Why the p95 figures of the short queries decide nothing.** A process of these cells runs for 3 ms to 6 ms. In each of the four failed cells the excess comes from exactly one process with 7 to 15 slow samples in a row. Such processes occur in the baseline just as often: 5 of 56 processes in either arm had at least six samples above 1.25 times the cell median. Where the disturbed process is a baseline process, the ratio is 0.640 and 0.690; with the arms exchanged, the baseline would fail against the variant in two cells. The first timed sample of a process is, in the median over the 56 processes of an arm, 25 % above the cell median in the baseline and 22 % in the variant, so one untimed call does not warm a process up.
+- **Error in the rule.** The lead developer had raised the samples per process and not the number of processes. With 30 of 210 samples from one process, a single disturbed process decides the pooled p95.
+- **I/O.** For the frequent term on 1,000,000 records with 800 text bytes the median of `write_bytes` per query fell from 889.4 MB to 29.1 MB. `read_bytes` was zero in every sample.
+- **Open.** One last series is planned as the acceptance measurement of a library branch, under a rule frozen before it: a third arm that is a byte-identical copy of the baseline as a control, more and longer processes for the short queries, the median over the processes of each process's median and p95 as deciding figures, and the first call per connection as a cost of its own. If the control arm does not stay within the limit, the item is closed as not decidable on this host; if the variant fails, it is closed as a negative result. The estimator is changed after two failed series; that is why the control arm is part of the rule.
+- **Conditions.** The 1-minute load average was between 1.00 and 1.40.
 
 ## Lexical index: where the memory goes
 

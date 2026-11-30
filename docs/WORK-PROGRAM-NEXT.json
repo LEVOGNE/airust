@@ -466,15 +466,16 @@
         4
       ],
       "name": "Load full texts of the disk index after ranking",
-      "status": "first_variant_rejected_cost_rule_failed_second_variant_not_written",
+      "status": "two_lab_variants_failed_their_p95_rules_last_series_on_a_library_branch_in_preparation",
       "observed": "Without timing: on four databases the present query carries the full JSON body of every FTS hit into the sorter before the first row; a narrow projection that sorts BM25 and ID only returns identical IDs, order and score bits in all 20 comparisons; the ScanLimit boundary behaves as before (99 error, 100 and 101 hits). Comparison rule fed5d64e frozen; latency and I/O pending.",
       "acceptance": "Query plan and SQLite compile options recorded first. Revision, hits, scores, matched terms and errors identical for frequent, rare and missing words, ties, selective filters and the limits around ScanLimit; I/O and latency documented at 100,000 and one million entries.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
       "evidence": [
-        "docs/measurements/optimization-2026-11-30/disk-index-late-body/"
+        "docs/measurements/optimization-2026-11-30/disk-index-late-body/",
+        "docs/measurements/optimization-2026-11-30/disk-index-late-body-v2/"
       ],
-      "result": "Measured 2026-11-30 under rule fed5d64e (36 cells, 35 samples per arm, seven alternating process pairs): the narrow projection with a lookup per checked row was 17 % to 50 % faster in the median for queries with many hits (1,000,000 records with 800 text bytes: 2,083 ms to 1,091 ms), but the single-hit query exceeded the p95 limit of 1.10 in three of four databases (1.152, 1.161, 1.212). Rejected in this form. Results identical in all 36 cells.",
-      "proposal": "Second variant: keep the lookup statement prepared per connection and load by rowid; same rule and cells. Not written."
+      "result": "Measured 2026-11-30 under rule fed5d64e (36 cells, 35 samples per arm, seven alternating process pairs): the narrow projection with a lookup per checked row was 17 % to 50 % faster in the median for queries with many hits (1,000,000 records with 800 text bytes: 2,083 ms to 1,091 ms), but the single-hit query exceeded the p95 limit of 1.10 in three of four databases (1.152, 1.161, 1.212). Rejected in this form. Results identical in all 36 cells. Second variant (rowid lookup with a statement cached per connection), measured 2026-11-30 under rule 339de712 with 210 samples per arm in the short cells: failed in four of 36 cells (p95 ratios 1.104 to 1.671 for single-hit and no-hit queries), while the medians of all eight short cells were 0.992 to 1.010 and the 24 cells with many hits 13 % to 50 % faster. Each excess comes from one disturbed process; the baseline had as many (5 of 56 per arm), so the pooled p95 could not decide.",
+      "proposal": "One last series as the acceptance measurement of a library branch opt/OPT-10: control arm (byte-identical baseline copy), 15 rounds with 1,000 timed queries per process for the short cases, median over processes of the process median and p95, first call per connection as a separate cost. Control outside the limit: closed as not decidable on this host. Cost limit exceeded: closed as a negative result. No further estimator."
     },
     {
       "id": "OPT04",
@@ -741,7 +742,7 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 to 0.6.8 are published and closed. Measured on 2026-11-30 without a release: OPT10 first variant rejected, OPT03 stage 2 passed its rule and was not accepted (docs/measurements/optimization-2026-11-30/). In preparation by the analysis agent: a lookup micro-benchmark and a further OPT03 candidate under a rule per query case; a second OPT10 variant. MIRI1 before adding tests to tests/core.rs; PKG1 before the package grows further; SCHED1. OPT01 and MEMCOST1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.8 are published and closed. Measured on 2026-11-30 without a release (docs/measurements/optimization-2026-11-30/): both OPT10 lab variants failed their p95 rules, the second one only through single disturbed processes; OPT03 stage 2 passed its rule and was not accepted. In preparation by the analysis agent: the OPT10 library branch with the last, control-armed series; a second lookup micro-benchmark that decides whether OPT03 stage 2 gets a further candidate. MIRI1 before adding tests to tests/core.rs; PKG1 before the package grows further; SCHED1. OPT01 and MEMCOST1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.8/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.8",
