@@ -128,3 +128,71 @@ impl AppState {
 }
 
 pub type SharedState = Arc<RwLock<AppState>>;
+
+#[cfg(test)]
+impl AppState {
+    pub(crate) fn for_tests(inputs: &[&str]) -> (tempfile::TempDir, SharedState) {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("airust.db");
+        let db = Arc::new(Database::open(path.to_str().unwrap()).unwrap());
+        let knowledge_base = KnowledgeBase::from_examples(
+            inputs
+                .iter()
+                .enumerate()
+                .map(|(n, input)| TrainingExample {
+                    input: (*input).to_owned(),
+                    output: ResponseFormat::Text(format!("Startantwort {n}")),
+                    weight: 1.0,
+                    metadata: None,
+                })
+                .collect(),
+        );
+        let state = AppState {
+            agents: super::ServerReset::agents(&knowledge_base),
+            active_agents: super::ServerReset::active_agents(),
+            knowledge_base,
+            db: db.clone(),
+            scheduler: BotScheduler::new(db),
+            show_landing: false,
+        };
+        (directory, Arc::new(RwLock::new(state)))
+    }
+
+    pub(crate) fn probe_queries(&self, extra: &[String]) -> Vec<String> {
+        let mut queries: Vec<String> = self
+            .knowledge_base
+            .get_examples()
+            .iter()
+            .map(|example| example.input.clone())
+            .collect();
+        queries.extend(extra.iter().cloned());
+        queries.extend(["ownership", "größe", "völlig unbekannt", ""].map(str::to_owned));
+        queries
+    }
+
+    pub(crate) fn answers(&self, queries: &[String]) -> Vec<String> {
+        Self::signature(&self.agents, queries)
+    }
+
+    pub(crate) fn retrained_answers(&self, queries: &[String]) -> Vec<String> {
+        Self::signature(&super::ServerReset::agents(&self.knowledge_base), queries)
+    }
+
+    fn signature(agents: &[AgentWrapper], queries: &[String]) -> Vec<String> {
+        agents
+            .iter()
+            .flat_map(|agent| {
+                queries.iter().map(move |query| {
+                    let result = agent.predict_with_metadata(query);
+                    format!(
+                        "{}|{query}|{:?}|{}|{:?}",
+                        agent.name(),
+                        result.response,
+                        result.confidence.to_bits(),
+                        result.metadata
+                    )
+                })
+            })
+            .collect()
+    }
+}

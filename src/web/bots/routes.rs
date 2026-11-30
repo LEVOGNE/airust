@@ -223,19 +223,25 @@ pub async fn add_to_kb(
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
     let mut added = 0;
+    let mut failure = None;
     for item in &unadded {
+        if let Err(error) = s.db.mark_added_to_kb(item.id) {
+            failure = Some(error);
+            break;
+        }
         s.knowledge_base.add_example(
             item.input.clone(),
             ResponseFormat::Text(item.output.clone()),
             item.weight as f32,
         );
-        s.db.mark_added_to_kb(item.id)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
         added += 1;
     }
 
     let examples = s.knowledge_base.get_examples().to_vec();
     s.train_all(&examples);
+    if let Some(error) = failure {
+        return Err((StatusCode::INTERNAL_SERVER_ERROR, error));
+    }
 
     Ok(Json(
         serde_json::json!({"success": true, "added": added, "total": examples.len()}),
@@ -300,4 +306,62 @@ pub async fn search_vectors(
         })?
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     Ok(Json(results))
+}
+
+#[cfg(test)]
+mod add_to_kb_tests {
+    use super::add_to_kb;
+    use crate::web::state::AppState;
+    use axum::extract::State;
+
+    #[tokio::test]
+    async fn a_failed_mark_leaves_the_item_out_and_retrains_on_the_kept_knowledge() {
+        let (directory, state) = AppState::for_tests(&["Wie funktioniert Ownership?"]);
+        let path = directory.path().join("airust.db");
+        let db = state.read().await.db.clone();
+        let inputs: Vec<String> = (0..4).map(|n| format!("Frage {n} zur Größe")).collect();
+        let ids: Vec<i64> = inputs
+            .iter()
+            .enumerate()
+            .map(|(n, input)| {
+                db.insert_approved_data(None, input, &format!("Antwort {n}"), 1.0, None)
+                    .unwrap()
+            })
+            .collect();
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(&format!(
+                "CREATE TRIGGER fail_mark BEFORE UPDATE OF added_to_kb ON approved_data \
+                 WHEN NEW.id = {} BEGIN SELECT RAISE(ABORT, 'injected'); END;",
+                ids[2]
+            ))
+            .unwrap();
+        let (status, message) = add_to_kb(State(state.clone())).await.unwrap_err();
+        assert_eq!(status, axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(message.contains("injected"), "{message}");
+        let s = state.read().await;
+        let marked: Vec<String> = db
+            .get_approved_data()
+            .unwrap()
+            .into_iter()
+            .filter(|item| item.added_to_kb)
+            .map(|item| item.input)
+            .collect();
+        let known: Vec<&str> = s
+            .knowledge_base
+            .get_examples()
+            .iter()
+            .map(|example| example.input.as_str())
+            .collect();
+        let queries = s.probe_queries(&inputs);
+        let failed_item_absent = !known.contains(&inputs[2].as_str());
+        let marks_match = inputs
+            .iter()
+            .all(|input| known.contains(&input.as_str()) == marked.contains(input));
+        let agents_match = s.answers(&queries) == s.retrained_answers(&queries);
+        assert!(
+            failed_item_absent && marks_match && agents_match,
+            "failed_item_absent={failed_item_absent}, marks_match={marks_match}, agents_match={agents_match}, marked={marked:?}, known={known:?}"
+        );
+    }
 }
