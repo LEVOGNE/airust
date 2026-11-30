@@ -59,6 +59,30 @@ A first run of that consumer asked for the next lease as soon as the killed work
 
 Not timed. The added work is one non-blocking `waitpid` call for each idle worker handed out, under the pool lock, against a model request that takes milliseconds.
 
+## Process worker: no signal to a child that was collected elsewhere (corrected)
+
+Found by the lead developer's second review thread while reading the pool correction. When the operating system can no longer report a worker's status, typically because the host application collected it (for example with `SIGCHLD` ignored, or a `waitpid(-1)` of its own), `Transport::drop` and `Transport::abort` still sent `SIGKILL` to the worker's process ID, which may already belong to another process. The pool correction above makes this path more frequent, because such a worker is now retired and dropped.
+
+- Both paths now signal and wait only while `try_wait` reports the child as running. A child whose status cannot be read is treated as gone.
+- A new test runs in its own process with `SIGCHLD` ignored (started through `env --ignore-signal=CHLD`; an ignored signal survives `exec`. The inner test first checks the ignored-signal mask in `/proc/self/status` and fails if `SIGCHLD` is not ignored, so it cannot pass without testing anything. That check paid off at once: a first version used `/bin/sh` with `trap '' CHLD`, which dash does not turn into an ignored signal, and the inner test failed on its precondition). The kernel then collects exited children and `try_wait` reports an error, and the pool must replace an idle worker that was killed and collected this way. Linux only, like the other process-worker tests that read `/proc`. It fails with the variant that counts an unreadable status as alive: the pool then hands out the dead worker.
+- What no test shows: that no foreign process is signalled. That would need a reused process ID, which a test cannot arrange without unsafe code. This property rests on reading the code.
+- **Narrowed, not excluded.** Between `try_wait` reporting the child as running and the signal there is a short window. If the host application ignores `SIGCHLD`, the child can exit in that window, be collected at once and its process ID be reused. Closing that window would need a process file descriptor (`pidfd`), which the standard library does not offer in a stable form; no `libc` dependency is added for it.
+
+## Pilot profile: an isolated reranker recovers from a dead worker (corrected)
+
+`examples/reference_profiles`, used by the reference pilot. With `"isolated": true` the profile held one `ProcessReranker` for its whole lifetime. After that worker died, every later query failed with a rerank error, or fell back to lexical search under `lexical_fallback`, until the server was restarted.
+
+- The profile now holds the worker in a `ProcessPool` of one and takes a lease for each scoring request, so a dead worker is retired and the next request starts a new one. The first worker still starts when the profile loads, so asset errors still appear at startup, and the scorer checks that a replacement reports the same recipe.
+- **Checked with the real model**, release build, pinned model and ONNX Runtime, through the MCP server of the pilot with a local stand-in for the embedding service (the one the pilot tests use): first query, kill the worker, wait until it has fully ended (115 ms to 118 ms), query again, query once more.
+
+| Pilot build | Query after the kill | Next query |
+| --- | --- | --- |
+| Before the change (`ef610db`) | error after 2.5 ms: worker connection closed | error after 1.7 ms: worker is stopped, and so on until restart |
+| With the change | 3 hits, same IDs as the first query, 2,196 ms (starts the replacement) | 3 hits, 17.7 ms |
+
+- **Limit: the recovering request pays for the worker start.** In a debug build the replacement start took longer than the MCP time budget of 10 s, so that request returned `deadline_exceeded` and the next one, which got the then-started worker, succeeded after 2.8 s. Starting a worker copies and hashes the 470,883,696-byte model twice (see the start-cost item in the work program).
+- The change is in example code, not in the library API.
+
 ## Checks
 
 The release runs its gates on the release commit; they are listed in [RELEASE.md](RELEASE.md).

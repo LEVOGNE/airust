@@ -567,24 +567,51 @@ impl McpSearchBackend for Profile {
         self.query(index, query, algorithm, options)
     }
 }
+#[cfg(feature = "local-reranking")]
+struct IsolatedReranker {
+    pool: airust::reranking::process::ProcessPool,
+    recipe: String,
+}
+#[cfg(feature = "local-reranking")]
+impl Reranker for IsolatedReranker {
+    fn recipe(&self) -> &str {
+        &self.recipe
+    }
+    fn score(
+        &mut self,
+        query: &str,
+        documents: &[&str],
+    ) -> std::result::Result<Vec<f64>, airust::reranking::RerankError> {
+        let mut lease = self.pool.acquire(Duration::from_secs(1))?;
+        if lease.recipe() != self.recipe {
+            return Err(airust::reranking::RerankError::Output(
+                "isolated worker recipe changed",
+            ));
+        }
+        lease.score(query, documents)
+    }
+}
 fn native(paths: &NativeReranker) -> Result<Box<dyn Reranker + Send>> {
     #[cfg(feature = "local-reranking")]
     {
         use airust::reranking::local::FastEmbedReranker;
         if paths.isolated {
-            use airust::reranking::process::{ProcessOptions, ProcessReranker};
+            use airust::reranking::process::{ProcessOptions, ProcessPool};
             let options = ProcessOptions::new(std::env::current_exe()?);
-            let model = match &paths.model_snapshot_directory {
-                Some(directory) => ProcessReranker::multilingual_minilm_v2_from_snapshot(
+            let pool = match &paths.model_snapshot_directory {
+                Some(directory) => ProcessPool::multilingual_minilm_v2_from_snapshot(
                     options,
                     &paths.directory,
                     &paths.runtime,
                     paths.threads,
                     directory,
+                    1,
+                    1,
                 )?,
                 None => return Err("isolated reranking requires model_snapshot_directory".into()),
             };
-            return Ok(Box::new(model));
+            let recipe = pool.acquire(Duration::from_secs(1))?.recipe().to_owned();
+            return Ok(Box::new(IsolatedReranker { pool, recipe }));
         }
         let model = match &paths.model_snapshot_directory {
             Some(directory) => FastEmbedReranker::multilingual_minilm_v2_from_snapshot(
