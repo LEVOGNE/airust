@@ -288,7 +288,7 @@
         5
       ],
       "name": "Memory cost criterion M5.2 is not met on the Linux host",
-      "status": "repeated_on_quiet_host_current_code_misses_limit_awaiting_user_decision",
+      "status": "decided_optimize_step_1_measured_go_for_a_candidate",
       "observed": "remember with four claims, pooled p95. Under foreign load: 20.85 us for 0.6.5 and 20.57 us for the 0.6.6 change. Quiet host (load 0.40 to 0.76): 19.82 us for 0.6.5 and 20.75 us for the 0.6.6 change, above 20 us in four of five rounds. The limit of 20 us was set and passed on macOS arm64 with 7.67 us. The sign of the difference between the versions changed between the runs.",
       "evidence": [
         "docs/validation-0.6.6/evidence-2026-11-29/memory-cost/summary.json",
@@ -297,7 +297,10 @@
       "options": [
         "Optimize the four-claim path of remember and measure again under the same design",
         "State the budget per host; this changes a frozen criterion and needs the owner's approval"
-      ]
+      ],
+      "decision": "Owner's delegation of 2026-11-30 (04:59): optimize the four-claim remember path; the 20 us limit stays.",
+      "step_1": "2026-11-30, phase measurement of a lab copy of 9a2e2f9 under rule 80310ed3 (three arms with control and an instrumented copy, M5 design, 15 processes, all snapshots equal to the oracle; control x1.014/x1.023, instrumentation x1.047/x1.050 within the frozen bands). In the operations at and above the pooled p95 the four selected phases took 9.57 us in the median after subtracting the timer cost (go threshold 2.00 us); the conflict search alone 8.56 us. Building the returned conflict objects took 3.39 us and is bound by the public MemoryConflict type. The two baseline p95 values were 19.92 and 20.38 us, on both sides of the limit. Evidence with the analysis agent (airust-opt/local-lab/opt-MEMCOST1/phasen/).",
+      "next": "A candidate that reduces the conflict search without changing results, format or API, measured in the M5 design with a control arm under a rule frozen before the run; it must stay below 20 us with a margin."
     },
     {
       "id": "MIRI1",
@@ -390,7 +393,7 @@
         5
       ],
       "name": "Memory snapshots outgrow the default import limits long before the record limit",
-      "status": "documented_in_0.6.9_phase_2_complete_without_a_correctness_finding_api_option_open",
+      "status": "api_decided_implementation_in_progress_for_0.6.10",
       "observed": "Measured on f985075 (snapshot sizes and load results, no timing): about 660 bytes per record of the memory_benchmark shape and 165 bytes per removed, unpurged ID in the memory snapshot. MemoryStore::from_json (64 MiB) rejects from about 101,000 such records, VersionedIndex::from_json (16 MiB) from about 81,000; MemoryLimits allows 1,000,000 records. to_json writes without a check. No data loss: from_json_with_limit round-trips byte for byte.",
       "options": [
         "(b) size check on writing, so that saving fails instead of the restart",
@@ -402,7 +405,9 @@
         "docs/validation-0.6.9/evidence-2026-11-30/snapshot-size/"
       ],
       "source": "Owner's request of 2026-11-30 08:39 to examine the memory store under realistic workloads; probe by the analysis agent, recomputed by the lead developer.",
-      "phase_2": "2026-11-30, analysis agent, no timing: 12 restart runs under Report, Reject and SupersedeOlder with retention churn matched an uninterrupted run in every operation result (diverged = false); frequent updates of the same IDs keep the journal at exactly history_limit entries. Evidence kept with the analysis agent (airust-opt/local-lab/memload1/BEFUND-PHASE2.md, 16 checksums)."
+      "phase_2": "2026-11-30, analysis agent, no timing: 12 restart runs under Report, Reject and SupersedeOlder with retention churn matched an uninterrupted run in every operation result (diverged = false); frequent updates of the same IDs keep the journal at exactly history_limit entries. Evidence kept with the analysis agent (airust-opt/local-lab/memload1/BEFUND-PHASE2.md, 16 checksums).",
+      "decision": "Owner's delegation of 2026-11-30 (12:16, 'mach das beste für das Projekt'): additive snapshot output limits VersionedIndex::to_json_with_limit and MemoryStore::to_json_with_limit with DEFAULT_SNAPSHOT_BYTES (16 MiB and 64 MiB), VersionError::OutputLimit, MemoryError::Limit(\"snapshot bytes\") in the memory store; and VersionedIndex::safe_purge_horizon() -> Option<Revision> (oldest journal revision minus one, the sequence for an empty journal), so that purging up to it loses no retained history. to_json, purge_deleted and the format stay unchanged.",
+      "next": "Implementation on the analysis agent's branch opt/MEMLOAD1-B from 9a2e2f9, reviewed before it is taken over, after the MEMCOST1 candidate where both touch src/memory.rs."
     },
     {
       "id": "OPT06",
@@ -815,7 +820,7 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 to 0.6.9 are published and closed. Next: MEMCOST1 (four-claim remember path, analysis on 778bce2, candidate on the released source) and MEMLOAD1 option (b) after phase 2; OPT-13 commit 2 rebased on WEBKB1 (opt/OPT-13-v2 bb79174) gets one last series with a pause before the chat request; each with a rule frozen before its measurement window. SCHED1: first scheduled nightly run due 2026-12-01 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.9 are published and closed. Toward 0.6.10: MEMCOST1 (step 1 measured, go for a candidate on the conflict search) and MEMLOAD1 (API decided, implementation on opt/MEMLOAD1-B). OPT13 is closed. SCHED1: first scheduled nightly run due 2026-12-01 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.9/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.9",
