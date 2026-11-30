@@ -1,0 +1,38 @@
+--- compare/A/src/src/disk_index.rs	2026-11-29 21:09:25.000000000 +0100
++++ compare/B/src/src/disk_index.rs	2026-11-29 23:55:42.876249596 +0100
+@@ -428,7 +428,8 @@
+             .collect::<Vec<_>>()
+             .join(" OR ");
+         {
+-            let mut statement=tx.prepare("SELECT r.id,length(CAST(r.body AS BLOB)),r.body,bm25(search) FROM search JOIN records r ON r.rowid=search.rowid WHERE search MATCH ?1 ORDER BY bm25(search),r.id")?;
++            let mut statement=tx.prepare("SELECT r.id,bm25(search) FROM search JOIN records r ON r.rowid=search.rowid WHERE search MATCH ?1 ORDER BY bm25(search),r.id")?;
++            let mut fetch=tx.prepare("SELECT length(CAST(body AS BLOB)),body FROM records WHERE id=?1")?;
+             let mut rows = statement.query([expression])?;
+             let mut scanned = 0;
+             while let Some(row) = rows.next()? {
+@@ -438,12 +439,14 @@
+                 }
+                 scanned += 1;
+                 let id: String = row.get(0)?;
+-                let len = u64::try_from(row.get::<_, i64>(1)?)
++                let mut loaded = fetch.query([&id])?;
++                let payload = loaded.next()?.ok_or(DiskError::Invalid("missing ranked row"))?;
++                let len = u64::try_from(payload.get::<_, i64>(0)?)
+                     .map_err(|_| DiskError::Invalid("negative stored length"))?;
+                 if id.len() > 4096 || len > self.options.limits.max_entry_bytes() as u64 {
+                     return Err(DiskError::Limit("stored result bytes"));
+                 }
+-                let body: String = row.get(2)?;
++                let body: String = payload.get(1)?;
+                 let entry: KnowledgeEntry =
+                     serde_json::from_str(&body).map_err(crate::input::json_error)?;
+                 if entry.id != id {
+@@ -457,7 +460,7 @@
+                 {
+                     continue;
+                 }
+-                let score = -row.get::<_, f64>(3)?;
++                let score = -row.get::<_, f64>(1)?;
+                 if !score.is_finite() {
+                     return Err(DiskError::Invalid("nonfinite search score"));
+                 }

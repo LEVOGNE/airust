@@ -295,6 +295,19 @@
       "acceptance": "Split the group or reduce interpreter workloads so that it needs at most about 1,200 s, without removing a test or reducing native coverage; record the change in the test plan."
     },
     {
+      "id": "PKG1",
+      "priority": "P2",
+      "category": 9,
+      "name": "The published crate is at 80 % of the registry size limit",
+      "status": "open",
+      "observed": "airust-0.6.5.crate 7,694,034 bytes, 0.6.6 7,724,408, 0.6.7 7,935,952, 0.6.8 7,997,035; crates.io accepts at most 10 MB. The package includes docs/** except docs/measurements/**/*.json; the growth of 2026-11-29 comes from sample files under docs/validation-0.6.x/evidence-*.",
+      "acceptance": "Decide where measurement samples live so that a release cannot fail on package size: keep new samples as JSON under docs/measurements/ (already excluded from the package), or exclude evidence directories from the package. Changing the package contents needs the owner's approval.",
+      "evidence": [
+        "Cargo.toml include list",
+        "docs/validation-0.6.8/RELEASE.md"
+      ]
+    },
+    {
       "id": "SIZE1",
       "priority": "P3",
       "category": 8,
@@ -377,17 +390,19 @@
         8
       ],
       "name": "Break down the memory of the lexical index",
-      "status": "stage_1_measured_stage_2_branch_009f051_reviewed_measurement_pending",
+      "status": "stage_1_measured_stage_2_candidate_009f051_passed_its_rule_and_was_not_accepted_next_candidate_in_preparation",
       "depends_on": [
         "ASSET1"
       ],
-      "observed": "Stage 1 (DHAT on eight synthetic corpus shapes, a54eaf7): postings and per-document term tables together take 40.3 % to 81.2 % of the live heap; base corpus of 20,000 documents: postings 36.59 MiB, term tables 28.53 MiB of 87.32 MiB live heap, resident memory 94.07 MiB measured separately. Stage 2 candidate 009f051 stores the per-document term table as a sorted boxed slice; 3,792 frozen BM25 and TF-IDF cases byte-identical on base and candidate. Rule 3521c4ba frozen; measurement pending.",
+      "observed": "Stage 1 (DHAT, eight synthetic corpus shapes, a54eaf7): postings and per-document term tables together take 40.3 % to 81.2 % of the live heap; base corpus: 36.59 MiB and 28.53 MiB of 87.32 MiB.",
       "acceptance": "First delivery is a heap breakdown by postings, document term tables, text and metadata. A layout change is accepted only if live heap and resident memory fall, the frozen BM25 and TF-IDF signatures stay identical and p95 keeps an agreed budget.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
       "evidence": [
-        "analysis agent report: airust-opt/local-lab/opt-OPT-03/ERGEBNIS.md (local)",
-        "airust-opt/local-lab/opt-OPT-03-s2/ (local)"
-      ]
+        "docs/measurements/optimization-2026-11-30/index-memory-breakdown/",
+        "docs/measurements/optimization-2026-11-30/document-term-slice/"
+      ],
+      "result": "Stage 2 candidate 009f051 (sorted boxed slice per document) against fbd9ff3 under rule 3521c4ba: live heap -3.7 % to -38.4 % in 8 of 8 shapes, all 24 pooled p95 cost limits held (largest 1.086). Not accepted: the pooled search limit was blind to short queries; the median of a one-term search rose by more than 10 % in 10 of 16 cells and of a 32-term search in 12 of 16 (up to 1.36).",
+      "proposal": "Further candidate with a compact table and a forward search for sorted query terms, under a rule with a limit per corpus, ranker and query case. In preparation by the analysis agent."
     },
     {
       "id": "OPT02",
@@ -451,13 +466,15 @@
         4
       ],
       "name": "Load full texts of the disk index after ranking",
-      "status": "plan_confirmed_on_sqlite_3_54_1_timing_pending",
+      "status": "first_variant_rejected_cost_rule_failed_second_variant_not_written",
       "observed": "Without timing: on four databases the present query carries the full JSON body of every FTS hit into the sorter before the first row; a narrow projection that sorts BM25 and ID only returns identical IDs, order and score bits in all 20 comparisons; the ScanLimit boundary behaves as before (99 error, 100 and 101 hits). Comparison rule fed5d64e frozen; latency and I/O pending.",
       "acceptance": "Query plan and SQLite compile options recorded first. Revision, hits, scores, matched terms and errors identical for frequent, rare and missing words, ties, selective filters and the limits around ScanLimit; I/O and latency documented at 100,000 and one million entries.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
       "evidence": [
-        "airust-opt/local-lab/opt-OPT-10/ (local)"
-      ]
+        "docs/measurements/optimization-2026-11-30/disk-index-late-body/"
+      ],
+      "result": "Measured 2026-11-30 under rule fed5d64e (36 cells, 35 samples per arm, seven alternating process pairs): the narrow projection with a lookup per checked row was 17 % to 50 % faster in the median for queries with many hits (1,000,000 records with 800 text bytes: 2,083 ms to 1,091 ms), but the single-hit query exceeded the p95 limit of 1.10 in three of four databases (1.152, 1.161, 1.212). Rejected in this form. Results identical in all 36 cells.",
+      "proposal": "Second variant: keep the lookup statement prepared per connection and load by rowid; same rule and cells. Not written."
     },
     {
       "id": "OPT04",
@@ -724,7 +741,7 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 to 0.6.8 are published and closed. Next: measure OPT03 stage 2 (009f051) and OPT10 timing under their frozen rules in a quiet window; MIRI1 before adding tests to tests/core.rs; the remaining unmeasured OPT items; SCHED1. OPT01 and MEMCOST1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.8 are published and closed. Measured on 2026-11-30 without a release: OPT10 first variant rejected, OPT03 stage 2 passed its rule and was not accepted (docs/measurements/optimization-2026-11-30/). In preparation by the analysis agent: a lookup micro-benchmark and a further OPT03 candidate under a rule per query case; a second OPT10 variant. MIRI1 before adding tests to tests/core.rs; PKG1 before the package grows further; SCHED1. OPT01 and MEMCOST1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.8/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.8",
