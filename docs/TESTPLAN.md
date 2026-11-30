@@ -67,7 +67,14 @@ For `BIN WEG <duration>` sessions run `full`, then `nightly --budget-minutes <re
 
 ## Scheduling
 
-No automatic nightly trigger is installed. Until one is set up explicitly, start `nightly` manually (or during `BIN WEG`). Options: a user-level timer on the local host (`launchd` on macOS, a `systemd --user` timer or cron entry on Linux) calling `uv run --no-project scripts/testctl.py nightly`, or a scheduled GitHub workflow with a cached `.testctl/` (Linux needs no `DYLD_LIBRARY_PATH` for the ASAN runtime). None is active.
+On the maintainer's Linux host a scheduled agent routine starts `nightly --rev master --budget-minutes 85` every day at 06:00 Europe/Berlin (installed 2026-11-30, decided under the owner's delegation of that day).
+
+- **It only starts when the host is free:** not while a controller lock exists, not while a timed measurement runs, and not when the 1-minute load average is above 4. A skipped night stays visibly due.
+- **It reports only what needs attention:** a failed, aborted or incomplete run, a missing tool, a stale lock, or an area without success for more than twice its maximum age. It changes nothing, commits nothing and publishes nothing.
+- **Status: installed, not yet proven.** The first scheduled run is due on 2026-12-01. Until a run is recorded here with its run ID, treat the schedule as set up but unverified, and start `nightly` manually when coverage is due.
+- **Timed measurements** abort when a controller lock appears, so check for a running controller before starting one, and do not start one shortly before 06:00.
+
+Elsewhere no trigger is installed. Options there: a user-level timer (`launchd` on macOS, a `systemd --user` timer or cron entry on Linux) calling `uv run --no-project scripts/testctl.py nightly`, or a scheduled GitHub workflow with a cached `.testctl/` (Linux needs no `DYLD_LIBRARY_PATH` for the ASAN runtime).
 
 ## Areas
 
