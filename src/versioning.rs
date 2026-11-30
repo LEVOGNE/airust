@@ -370,6 +370,13 @@ impl VersionedIndex {
     pub fn tracked_id_limit(&self) -> Option<usize> {
         self.tracked_id_limit
     }
+    pub fn safe_purge_horizon(&self) -> Option<Revision> {
+        let horizon = match self.journal.front() {
+            Some(oldest) => oldest.version.revision.0 - 1,
+            None => self.sequence,
+        };
+        (horizon > 0).then_some(Revision(horizon))
+    }
     pub fn purge_deleted(&mut self, through: Revision) -> usize {
         let latest = self.sequence;
         let before = self.versions.len();

@@ -614,3 +614,168 @@ fn a_snapshot_written_within_its_limit_equals_to_json_and_one_byte_less_is_refus
         );
     }
 }
+
+struct Horizon;
+
+impl Horizon {
+    fn next(state: &mut u64) -> u64 {
+        *state = state
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        *state >> 33
+    }
+
+    fn advance(index: &mut VersionedIndex, state: &mut u64, steps: usize) {
+        for _ in 0..steps {
+            let id = format!("h{}", Self::next(state) % 24);
+            let roll = Self::next(state) % 5;
+            let head = index
+                .version(&id)
+                .map(|version| (version.revision(), version.is_deleted()));
+            match (roll, head) {
+                (0..=1, Some((current, false))) => {
+                    index
+                        .delete(&id, Expected::Exact(current), change("delete"))
+                        .unwrap();
+                }
+                (2, _) => {
+                    if let Some(through) = index.safe_purge_horizon() {
+                        index.purge_deleted(through);
+                    }
+                }
+                (3, Some((current, _))) => {
+                    let target = index
+                        .history_for(&id)
+                        .map(|record| record.version().revision())
+                        .find(|target| *target != current);
+                    if let Some(target) = target {
+                        index
+                            .restore(&id, target, Expected::Exact(current), change("restore"))
+                            .unwrap();
+                    }
+                }
+                (_, head) => {
+                    let expected =
+                        head.map_or(Expected::Absent, |(current, _)| Expected::Exact(current));
+                    let text = format!("Größe {} 世界", index.sequence());
+                    index
+                        .upsert(KnowledgeEntry::new(&id, text), expected, change("write"))
+                        .unwrap();
+                }
+            }
+        }
+    }
+
+    fn view(index: &VersionedIndex) -> String {
+        let history: Vec<&RevisionRecord> = index.history().collect();
+        let lookups: Vec<String> = history
+            .iter()
+            .map(|record| {
+                let at = index.at(record.id(), record.version().revision()).unwrap();
+                let own: Vec<&RevisionRecord> = index.history_for(record.id()).collect();
+                format!("{}|{:?}|{:?}|{:?}", at.id(), at.version(), at.entry(), own)
+            })
+            .collect();
+        let live: Vec<&KnowledgeEntry> = index.index().entries().collect();
+        format!("{history:?}\n{lookups:?}\n{live:?}\n{}", index.sequence())
+    }
+
+    fn assert_safe(index: &VersionedIndex) {
+        let Some(horizon) = index.safe_purge_horizon() else {
+            return;
+        };
+        let before = Self::view(index);
+        let mut purged = VersionedIndex::from_json(&index.to_json().unwrap()).unwrap();
+        purged.purge_deleted(horizon);
+        assert_eq!(Self::view(&purged), before, "purging through {horizon:?}");
+        let json = purged.to_json().unwrap();
+        assert_eq!(
+            VersionedIndex::from_json(&json).unwrap().to_json().unwrap(),
+            json
+        );
+        for id in (0..24).map(|n| format!("h{n}")) {
+            if index.version(&id).is_some() && purged.version(&id).is_none() {
+                assert_eq!(
+                    index.history_for(&id).count(),
+                    0,
+                    "{id} had journal history"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_safe_purge_horizon_is_none_until_something_lies_before_the_journal() {
+    assert_eq!(VersionedIndex::new().safe_purge_horizon(), None);
+    let mut index = VersionedIndex::new().with_history_limit(4);
+    index
+        .upsert(entry("eins"), Expected::Absent, change("write"))
+        .unwrap();
+    assert_eq!(index.safe_purge_horizon(), None);
+    let mut unjournaled = VersionedIndex::new();
+    unjournaled
+        .upsert(entry("eins"), Expected::Absent, change("write"))
+        .unwrap();
+    assert_eq!(
+        unjournaled.safe_purge_horizon(),
+        Some(Revision::new(1).unwrap())
+    );
+}
+
+#[test]
+fn purging_through_the_safe_horizon_keeps_a_deletion_at_the_start_of_the_journal() {
+    let mut index = VersionedIndex::new().with_history_limit(3);
+    for id in ["a", "b", "c"] {
+        index
+            .upsert(
+                KnowledgeEntry::new(id, format!("text {id}")),
+                Expected::Absent,
+                change("write"),
+            )
+            .unwrap();
+    }
+    let deleted = index
+        .delete(
+            "a",
+            Expected::Exact(index.revision("a").unwrap()),
+            change("delete"),
+        )
+        .unwrap();
+    for (n, id) in ["b", "c"].into_iter().enumerate() {
+        index
+            .upsert(
+                KnowledgeEntry::new(id, format!("again {n}")),
+                Expected::Exact(index.revision(id).unwrap()),
+                change("write"),
+            )
+            .unwrap();
+    }
+    assert_eq!(
+        index.history().next().unwrap().version().revision(),
+        deleted
+    );
+    assert_eq!(
+        index.safe_purge_horizon(),
+        Some(Revision::new(deleted.get() - 1).unwrap())
+    );
+    Horizon::assert_safe(&index);
+    let mut purged = VersionedIndex::from_json(&index.to_json().unwrap()).unwrap();
+    assert_eq!(purged.purge_deleted(index.safe_purge_horizon().unwrap()), 0);
+    assert_eq!(purged.history_for("a").count(), 1);
+}
+
+#[test]
+fn purging_through_the_safe_horizon_keeps_every_journal_view() {
+    let steps = if cfg!(miri) { 4 } else { 60 };
+    for history_limit in [0, 1, 3, 8] {
+        for seed in [1u64, 7, 0x5eed] {
+            let mut state = seed;
+            let mut index = VersionedIndex::new().with_history_limit(history_limit);
+            for _ in 0..10 {
+                Horizon::advance(&mut index, &mut state, steps);
+                Horizon::assert_safe(&index);
+            }
+        }
+    }
+}
