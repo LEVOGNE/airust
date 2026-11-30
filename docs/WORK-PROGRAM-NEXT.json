@@ -541,8 +541,19 @@
       "observed": "Every new native worker gets a newly copied and hashed model snapshot of 470,883,696 bytes; an idle worker is handed out without a liveness check; there is no timed idle reduction.",
       "acceptance": "Snapshot, session setup and first inference measured separately. A worker that ended while idle is detected at the next acquire and replaced within the existing budget; release, process cleanup, asset identity and snapshot lifetime are checked.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
-      "next": "Start cost (snapshot copy of 470,883,696 bytes per new worker) and timed idle reduction stay open; they need a measurement plan first.",
+      "next": "Start cost: every new worker copies and hashes the 470,883,696-byte model into its own private snapshot before it loads it. First a phase measurement of a worker start (copy and hash, model load, first request) under a rule frozen before the run; only then a decision whether workers of one pool may share one verified snapshot, which changes the worker protocol and the copy-then-load safety argument. Timed idle reduction stays open.",
       "result": "Step a (2026-11-30, lead developer): ProcessPool checks an idle worker with a non-blocking try_wait before handing it out; an exited one is reaped outside the pool lock, its slot is freed and waiting callers are woken. Two tests fail on 0.6.9 and pass on the change; four deliberately wrong variants detected (no check, slot kept, only the first exited worker retired, retired workers not reaped). No timing measurement: the added cost is one waitpid call per handed-out idle worker."
+    },
+    {
+      "id": "OPT04B",
+      "priority": "P2",
+      "category": 2,
+      "name": "Pilot profile: an isolated reranker stays broken after its worker died",
+      "status": "found_design_ready_not_started",
+      "observed": "Read from the code on 9c4c0df, not reproduced: examples/reference_profiles keeps one ProcessReranker for the lifetime of the profile. After its worker process dies, the transport is stopped and every later query fails with a rerank error, or falls back to lexical search under failure_policy lexical_fallback, until the server is restarted.",
+      "proposal": "Hold the isolated worker in a ProcessPool of one worker and take a lease per query; a failed lease retires its worker and the next query starts a new one, and since 0.6.10 an idle worker that exited is replaced before use. Start the first worker at profile load, as today, so asset errors still appear at startup. Reuses the validated pool instead of a second recovery path.",
+      "acceptance": "A pilot query after the worker was killed succeeds with the same scores; the profile still reports asset errors at load; no extra worker exists. Testing needs the pilot's embedding provider or a local stand-in.",
+      "source": "Lead developer, 2026-11-30, while implementing OPT04 step a."
     },
     {
       "id": "OPT08",
