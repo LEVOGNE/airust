@@ -20,6 +20,7 @@ Commit `7b99683`.
 - An exited worker is retired: its slot is freed, it is reaped and its private model snapshot removed outside the pool lock, and waiting callers are woken. The caller then gets the next healthy idle worker or a new one within `max_workers`.
 - Healthy idle workers are handed out as before.
 - No public item changed. A worker that hangs without exiting is still only detected by the request timeout.
+- A worker that is still exiting counts as alive, because the operating system does not report it as exited yet. The lease taken in that window fails on its first request and retires the worker, as before.
 
 ### Tests
 
@@ -28,6 +29,12 @@ Commit `7b99683`.
 - Both tests fail on 0.6.9: the first lease after the kill receives the dead worker. Both pass on the change, together with the 16 earlier tests of the process worker.
 - Four deliberately wrong variants are detected: no check, the slot of an exited worker kept, only the first exited worker retired, retired workers not reaped. A fifth candidate variant did not compile and is not counted.
 - The tests start real processes, so they are outside the Miri scope, like the other process-worker tests.
+
+### With the real model worker
+
+A consumer built against the change with Rust 1.92.0 ran a pool of one real worker (pinned model and ONNX Runtime) through four cycles: score 80 results, return the worker, kill it with `SIGKILL`, wait until its process has fully ended, take a new lease. Each time the pool handed out a new process, the 80 scores were bit-identical to the first worker's, there was exactly one private snapshot, and the snapshot parent was empty after the pool was dropped.
+
+A first run of that consumer asked for the next lease as soon as the killed worker showed as a zombie, and got the dying worker back: its main thread had ended, but other threads were still exiting (`ps` state `Zl`), so the operating system did not yet report the child as exited. Waiting until the process had fully ended took 119.6 ms to 124.1 ms in the four cycles. This is the window described above, not a failure of the check.
 
 ### Cost
 

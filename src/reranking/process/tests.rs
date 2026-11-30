@@ -480,7 +480,8 @@ fn exited(pid: u32) -> bool {
         .output()
         .unwrap();
     let state = String::from_utf8_lossy(&output.stdout);
-    state.trim().is_empty() || state.trim().starts_with('Z')
+    let state = state.trim();
+    state.is_empty() || (state.starts_with('Z') && !state.contains('l'))
 }
 
 fn end_while_idle(pid: u32) {
