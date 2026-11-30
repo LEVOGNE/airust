@@ -1,0 +1,108 @@
+import json
+import math
+import statistics
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ARMS = ("A", "A2", "B")
+MODES = ("versioned", "memory0", "memory4", "memory4s", "memory4u")
+MEMORY_MODES = MODES[1:]
+ROUNDS = 5
+OPS = 100_000
+BAND = 1.10
+COST = 1.10
+RSS = 1.05
+ADMIT = 0.95
+M52_US = 18.0
+
+
+class Stats:
+    @staticmethod
+    def rank(values, p):
+        ordered = sorted(values)
+        return ordered[math.ceil(len(ordered) * p) - 1]
+
+
+class Evaluation:
+    def __init__(self, folder):
+        self.folder = folder
+        self.index = [json.loads(line) for line in (folder / "runs.jsonl").read_text().splitlines() if line.strip()]
+
+    def usable(self, arm, mode):
+        rows = [r for r in self.index if (r["arm"], r["mode"]) == (arm, mode)]
+        good = []
+        for row in rows:
+            if row["exit_code"] != 0 or not row.get("matches_oracle"):
+                continue
+            result = json.loads((self.folder / "runs" / row["raw"]).read_text())
+            if len(result.get("op_latency_us", [])) != OPS:
+                continue
+            if mode in MEMORY_MODES and (len(result["extra"].get("freshness_pass_ms", [])) != 20 or len(result["extra"].get("retention_pass_ms", [])) != 20):
+                continue
+            good.append((row["round"], result))
+        complete = len(rows) == ROUNDS and len(good) == ROUNDS and sorted(r for r, _ in good) == list(range(ROUNDS))
+        return good, {"records": len(rows), "usable": len(good), "complete": complete}
+
+    def report(self):
+        failures = [r for r in self.index if r["exit_code"] != 0 or not r.get("matches_oracle")]
+        summary = {"failures": len(failures), "completeness": {}, "arms": {}}
+        data, complete = {}, True
+        for arm in ARMS:
+            summary["arms"][arm] = {}
+            for mode in MODES:
+                good, counts = self.usable(arm, mode)
+                summary["completeness"][f"{arm} {mode}"] = counts
+                complete &= counts["complete"]
+                data[(arm, mode)] = good
+                values = [v for _, result in good for v in result["op_latency_us"]]
+                cell = {
+                    "p50_us": Stats.rank(values, 0.50) if values else None,
+                    "p95_us": Stats.rank(values, 0.95) if values else None,
+                    "process_p95_us": {str(r): Stats.rank(result["op_latency_us"], 0.95) for r, result in good},
+                    "rss_growth_bytes_median": statistics.median(result["extra"]["rss_after_build_bytes"] - result["rss_baseline_bytes"] for _, result in good) if good else None,
+                }
+                if mode in MEMORY_MODES and good:
+                    for name in ("freshness", "retention"):
+                        passes = [v for _, result in good for v in result["extra"][f"{name}_pass_ms"]]
+                        cell[f"{name}_p50_ms"] = Stats.rank(passes, 0.50)
+                        cell[f"{name}_p95_ms"] = Stats.rank(passes, 0.95)
+                summary["arms"][arm][mode] = cell
+        ratio = lambda arm, mode, key: summary["arms"][arm][mode][key] / summary["arms"]["A"][mode][key]
+        decided = complete and not failures
+        ratios, checks = {}, {}
+        if decided:
+            for mode in MODES:
+                for key in ("p50_us", "p95_us"):
+                    ratios[f"A2/A {mode} {key}"] = ratio("A2", mode, key)
+                    ratios[f"B/A {mode} {key}"] = ratio("B", mode, key)
+                ratios[f"B/A {mode} rss"] = ratio("B", mode, "rss_growth_bytes_median")
+                ratios[f"A2/A {mode} rss"] = ratio("A2", mode, "rss_growth_bytes_median")
+            passes = [(mode, key) for mode in ("memory4", "memory4s") for key in ("freshness_p50_ms", "freshness_p95_ms", "retention_p50_ms", "retention_p95_ms")]
+            for mode, key in passes:
+                ratios[f"A2/A {mode} {key}"] = ratio("A2", mode, key)
+                ratios[f"B/A {mode} {key}"] = ratio("B", mode, key)
+            checks["control"] = all(1 / BAND <= ratios[f"A2/A {mode} {key}"] <= BAND for mode in MODES for key in ("p50_us", "p95_us")) and all(
+                1 / BAND <= ratios[f"A2/A {mode} {key}"] <= BAND for mode, key in passes)
+            checks["cost_remember"] = all(ratios[f"B/A {mode} {key}"] <= COST for mode in ("memory0", "memory4s", "memory4u") for key in ("p50_us", "p95_us")) and ratios["B/A memory4 p50_us"] <= COST
+            checks["cost_upsert"] = all(ratios[f"B/A versioned {key}"] <= COST for key in ("p50_us", "p95_us"))
+            checks["cost_passes"] = all(ratios[f"B/A {mode} {key}"] <= COST for mode, key in passes)
+            checks["rss"] = all(ratios[f"B/A {mode} rss"] <= RSS for mode in MEMORY_MODES)
+            b = summary["arms"]["B"]
+            checks["M5.1"] = b["memory0"]["p95_us"] / b["versioned"]["p95_us"] <= 1.25
+            checks["M5.3"] = b["memory0"]["rss_growth_bytes_median"] / b["versioned"]["rss_growth_bytes_median"] <= 1.5
+            checks["M5.4"] = all(b[mode]["freshness_p95_ms"] <= 1000 for mode in ("memory0", "memory4"))
+            checks["M5.5"] = all(b[mode]["retention_p95_ms"] <= 1000 for mode in ("memory0", "memory4"))
+            rounds_faster = sum(1 for r in range(ROUNDS) if b["memory4"]["process_p95_us"][str(r)] < summary["arms"]["A"]["memory4"]["process_p95_us"][str(r)])
+            summary["memory4_process_p95_rounds_faster"] = rounds_faster
+            checks["gain"] = ratios["B/A memory4 p95_us"] <= ADMIT and rounds_faster == ROUNDS
+        decidable = decided and checks.get("control", False)
+        admitted = decidable and all(checks[k] for k in checks if k != "control")
+        m52 = admitted and summary["arms"]["B"]["memory4"]["p95_us"] <= M52_US
+        summary.update({"ratios": ratios, "checks": checks, "complete": complete, "decidable": decidable, "admitted": admitted, "m52_met": m52})
+        (self.folder / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        print(json.dumps({k: summary[k] for k in ("failures", "complete", "decidable", "admitted", "m52_met")}))
+
+
+if __name__ == "__main__":
+    Evaluation(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE).report()

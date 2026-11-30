@@ -1,0 +1,64 @@
+import json, os, statistics, subprocess, sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+class StartCost:
+    MODES = ("copy", "hash1", "hash2", "memory", "snapshot", "worker")
+    ROUNDS = 15
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.assets = Path("/srv/az5-runner/projekte/airust/local-lab/native-assets")
+        self.binary = self.root / "target/release/opt04-start-probe"
+        self.snapshots = self.root / "snapshots-run"
+        self.out = self.root / "run-1"
+
+    def locks(self):
+        return [str(p) for p in (Path("/srv/az5-runner/projekte/airust/.testctl/lock"), Path("/srv/az5-runner/projekte/airust-opt/.testctl/lock")) if p.exists()]
+
+    def measure(self):
+        subprocess.run(["sha256sum", "--quiet", "-c", "frozen.sha256"], cwd=self.root, check=True)
+        self.out.mkdir(exist_ok=False)
+        self.snapshots.mkdir(exist_ok=True)
+        self.call("worker", warm=True)
+        with (self.out / "runs.jsonl").open("x") as runs:
+            for round_number in range(self.ROUNDS):
+                start = round_number % len(self.MODES)
+                for mode in self.MODES[start:] + self.MODES[:start]:
+                    if self.locks():
+                        raise RuntimeError(f"test control active: {self.locks()}")
+                    load = os.getloadavg()[0]
+                    result = self.call(mode)
+                    result.update({"round": round_number, "load1_before": round(load, 2), "utc": datetime.now(timezone.utc).isoformat()})
+                    runs.write(json.dumps(result) + "\n")
+                    runs.flush()
+
+    def call(self, mode, warm=False):
+        output = subprocess.run([str(self.binary), mode, str(self.assets / "model"), str(self.assets / "runtime/libonnxruntime.so"), str(self.snapshots)],
+                                capture_output=True, text=True, check=True, timeout=300).stdout
+        result = json.loads(output.strip().splitlines()[-1])
+        if result["leftover_entries"] != 0:
+            raise RuntimeError(f"{mode} left files behind")
+        return result
+
+    def analyze(self):
+        rows = [json.loads(l) for l in (self.out / "runs.jsonl").read_text().splitlines()]
+        by = {m: [r["ms"] for r in rows if r["mode"] == m] for m in self.MODES}
+        if any(len(v) != self.ROUNDS for v in by.values()):
+            raise ValueError("incomplete series")
+        med = {m: statistics.median(v) for m, v in by.items()}
+        share = (med["hash2"] - med["hash1"]) / med["worker"]
+        report = {"median_ms": med, "max_ms": {m: max(v) for m, v in by.items()}, "second_hash_share_of_worker_start": share,
+                  "go_parallel_hashing": share >= 0.25, "load1_range": [min(r["load1_before"] for r in rows), max(r["load1_before"] for r in rows)], "processes": len(rows)}
+        with (self.out / "summary.json").open("x") as target:
+            json.dump(report, target, indent=1)
+            target.write("\n")
+        print(json.dumps(report, indent=1))
+
+
+if __name__ == "__main__":
+    cost = StartCost(Path(__file__).resolve().parent)
+    if sys.argv[1:] == ["measure"]:
+        cost.measure()
+    cost.analyze()

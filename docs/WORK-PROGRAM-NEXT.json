@@ -288,11 +288,13 @@
         5
       ],
       "name": "Memory cost criterion M5.2 is not met on the Linux host",
-      "status": "decided_optimize_step_1_measured_go_for_a_candidate",
+      "status": "closed_m5_2_met_on_work_0.6.10",
       "observed": "remember with four claims, pooled p95. Under foreign load: 20.85 us for 0.6.5 and 20.57 us for the 0.6.6 change. Quiet host (load 0.40 to 0.76): 19.82 us for 0.6.5 and 20.75 us for the 0.6.6 change, above 20 us in four of five rounds. The limit of 20 us was set and passed on macOS arm64 with 7.67 us. The sign of the difference between the versions changed between the runs.",
       "evidence": [
         "docs/validation-0.6.6/evidence-2026-11-29/memory-cost/summary.json",
-        "docs/validation-0.6.8/evidence-2026-11-29/memory-cost-quiet-host/summary.json"
+        "docs/validation-0.6.8/evidence-2026-11-29/memory-cost-quiet-host/summary.json",
+        "docs/validation-0.6.10/README.md#memory-store-claims-kept-in-the-conflict-index-optimized-measured",
+        "docs/validation-0.6.10/evidence-2026-11-30/memory-cost-h1b/"
       ],
       "options": [
         "Optimize the four-claim path of remember and measure again under the same design",
@@ -300,7 +302,7 @@
       ],
       "decision": "Owner's delegation of 2026-11-30 (04:59): optimize the four-claim remember path; the 20 us limit stays.",
       "step_1": "2026-11-30, phase measurement of a lab copy of 9a2e2f9 under rule 80310ed3 (three arms with control and an instrumented copy, M5 design, 15 processes, all snapshots equal to the oracle; control x1.014/x1.023, instrumentation x1.047/x1.050 within the frozen bands). In the operations at and above the pooled p95 the four selected phases took 9.57 us in the median after subtracting the timer cost (go threshold 2.00 us); the conflict search alone 8.56 us. Building the returned conflict objects took 3.39 us and is bound by the public MemoryConflict type. The two baseline p95 values were 19.92 and 20.38 us, on both sides of the limit. Evidence with the analysis agent (airust-opt/local-lab/opt-MEMCOST1/phasen/).",
-      "next": "Candidate opt/MEMCOST1-H1b rebased on 4377b73 (work-0.6.10, which contains MEMLOAD1); M5 measurement with a control arm, A = 4377b73, under a rule frozen before the run; it must stay below 20 us with a margin."
+      "result": "2026-11-30, candidate of the analysis agent (claims kept in the conflict index, one shared Arc<str> ID per record), taken over as 03ebb47 and ba7a0c6. Rule bac2418d frozen before any timed sample; A = 4377b73, A2 = byte-identical copy, B = a694f5c; 75 processes, all matching the oracle. remember with four claims, pooled p95: A 20.86 us, A2 20.46 us, B 16.52 us (B/A 0.792, B faster in 5 of 5 rounds); control 0.972 to 1.024; every cost within 1.10 (largest: freshness pass in memory4 x1.064 at p50) and memory within 1.05 (x1.039 with unique subjects). Accepted and M5.2 met (at most 18 us as the rule's margin). Recomputed from the raw samples by the lead developer and the review thread. Replacing records and loading snapshots were not timed; Linux host only."
     },
     {
       "id": "MIRI1",
@@ -535,15 +537,16 @@
         8
       ],
       "name": "Start cost and idle behaviour of the process pool",
-      "status": "step_a_implemented_on_work_0.6.10_start_cost_open",
+      "status": "step_a_implemented_on_work_0.6.10_start_cost_measured_no_candidate",
       "depends_on": [
         "LAT1"
       ],
       "observed": "Every new native worker gets a newly copied and hashed model snapshot of 470,883,696 bytes; an idle worker is handed out without a liveness check; there is no timed idle reduction.",
       "acceptance": "Snapshot, session setup and first inference measured separately. A worker that ended while idle is detected at the next acquire and replaced within the existing budget; release, process cleanup, asset identity and snapshot lifetime are checked.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
-      "next": "Start cost: every new worker copies and hashes the 470,883,696-byte model into its own private snapshot before it loads it. First a phase measurement of a worker start (copy and hash, model load, first request) under a rule frozen before the run; only then a decision whether workers of one pool may share one verified snapshot, which changes the worker protocol and the copy-then-load safety argument. Timed idle reduction stays open.",
-      "result": "Step a (2026-11-30, lead developer): ProcessPool checks an idle worker with a non-blocking try_wait before handing it out; an exited one is reaped outside the pool lock, its slot is freed and waiting callers are woken. Two tests fail on 0.6.9 and pass on the change; four deliberately wrong variants detected (no check, slot kept, only the first exited worker retired, retired workers not reaped). No timing measurement: the added cost is one waitpid call per handed-out idle worker."
+      "next": "Timed idle reduction stays open; it needs a rule for when an idle worker may be ended and what the next start then costs (2.1 s measured).",
+      "result": "Step a (2026-11-30, lead developer): ProcessPool checks an idle worker with a non-blocking try_wait before handing it out; an exited one is reaped outside the pool lock, its slot is freed and waiting callers are woken. Two tests fail on 0.6.9 and pass on the change; four deliberately wrong variants detected (no check, slot kept, only the first exited worker retired, retired workers not reaped). No timing measurement: the added cost is one waitpid call per handed-out idle worker.",
+      "start_cost": "2026-11-30, lead developer, rule d9437cf8 frozen before the run, 90 processes from 77b0746 with Rust 1.92.0, warm page cache. Medians: worker start until ready 2,131 ms; FastEmbedReranker from a private snapshot 2,086 ms and from memory 2,062 ms (both read and hash the model twice); one SHA-256 pass with reading 245 ms, two passes 453 ms. The second pass is 0.097 of a worker start, below the frozen threshold of 0.25, so parallel hashing is closed. Most of the rest is native session setup, which a snapshot shared by the workers of a pool would not remove; sharing is not pursued. std::fs::copy (4,683 ms) is not used by the library and did not enter the decision. Foreign load: the review thread read files for about 3 s during round 2; not repeated under the rule."
     },
     {
       "id": "OPT04B",
@@ -836,7 +839,7 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 to 0.6.9 are published and closed. Toward 0.6.10, in this order: MEMLOAD1 (API decided, implementation on opt/MEMLOAD1-B), MEMCOST1 (step 1 measured, candidate on the conflict search), then OPT04 step a, OPT12 and OPT03 stage 3, each with a design or rule before code or measurement. OPT13 is closed. SCHED1: first scheduled nightly run due 2026-12-01 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.9 are published and closed. 0.6.10 is in release checks on work-0.6.10: MEMLOAD1 (snapshot output limits, safe purge horizon), MEMCOST1 (closed, M5.2 met), OPT04 step a and the transport correction, OPT04B (pilot). Then OPT12 (phase profile) and OPT03 stage 3, each with a rule before measurement. OPT13 is closed. SCHED1: first scheduled nightly run due 2026-12-01 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.9/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.9",
@@ -852,5 +855,5 @@
     "9": "tests, releases and platform compatibility",
     "10": "documentation and developer experience"
   },
-  "priority_order": "Order decided on 2026-11-30 under the owner's decision authority (optimize what exists first, every gain measured against a control): 1 MEMLOAD1, 2 MEMCOST1, 3 OPT04 step a, 4 OPT12, 5 OPT03 stage 3. OPT06 storage format and OPT05 rest."
+  "priority_order": "Order decided on 2026-11-30 under the owner's decision authority (optimize what exists first, every gain measured against a control): 1 MEMLOAD1 (done), 2 MEMCOST1 (done), 3 OPT04 step a (done; start cost measured, no candidate), 4 OPT12, 5 OPT03 stage 3. OPT06 storage format and OPT05 rest."
 }

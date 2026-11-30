@@ -1,0 +1,99 @@
+#![forbid(unsafe_code)]
+use airust::reranking::{
+    local::FastEmbedReranker,
+    process::{ProcessOptions, ProcessReranker, WORKER_ARGUMENT},
+    Reranker,
+};
+use sha2::{Digest, Sha256};
+use std::{error::Error, io::Read, path::PathBuf, time::Instant};
+
+struct Probe {
+    model: PathBuf,
+    runtime: PathBuf,
+    snapshots: PathBuf,
+}
+
+impl Probe {
+    const CHUNK: usize = 1 << 20;
+
+    fn model_file(&self) -> PathBuf {
+        self.model.join("onnx/model.onnx")
+    }
+
+    fn copy_only(&self) -> Result<f64, Box<dyn Error>> {
+        let target = tempfile::Builder::new().prefix("probe-copy-").tempfile_in(&self.snapshots)?;
+        let started = Instant::now();
+        std::fs::copy(self.model_file(), target.path())?;
+        Ok(started.elapsed().as_secs_f64() * 1000.0)
+    }
+
+    fn hash_passes(&self, passes: usize) -> Result<f64, Box<dyn Error>> {
+        let started = Instant::now();
+        let mut file = std::fs::File::open(self.model_file())?;
+        let mut buffer = vec![0; Self::CHUNK];
+        let mut digests: Vec<Sha256> = (0..passes).map(|_| Sha256::new()).collect();
+        loop {
+            let read = file.read(&mut buffer)?;
+            if read == 0 {
+                break;
+            }
+            for digest in &mut digests {
+                digest.update(&buffer[..read]);
+            }
+        }
+        let first = digests.into_iter().map(|d| d.finalize()).next();
+        std::hint::black_box(first);
+        Ok(started.elapsed().as_secs_f64() * 1000.0)
+    }
+
+    fn in_process(&self, snapshot: bool) -> Result<f64, Box<dyn Error>> {
+        let started = Instant::now();
+        let model = if snapshot {
+            FastEmbedReranker::multilingual_minilm_v2_from_snapshot(&self.model, &self.runtime, 2, &self.snapshots)?
+        } else {
+            FastEmbedReranker::multilingual_minilm_v2(&self.model, &self.runtime, 2)?
+        };
+        let elapsed = started.elapsed().as_secs_f64() * 1000.0;
+        std::hint::black_box(model.recipe().len());
+        Ok(elapsed)
+    }
+
+    fn worker(&self) -> Result<f64, Box<dyn Error>> {
+        let started = Instant::now();
+        let mut model = ProcessReranker::multilingual_minilm_v2_from_snapshot(
+            ProcessOptions::new(std::env::current_exe()?),
+            &self.model,
+            &self.runtime,
+            2,
+            &self.snapshots,
+        )?;
+        let ready = started.elapsed().as_secs_f64() * 1000.0;
+        let scores = model.score("Rust ownership", &["Rust owns its values."])?;
+        std::hint::black_box(scores);
+        Ok(ready)
+    }
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some(WORKER_ARGUMENT) {
+        airust::reranking::process::run_worker()?;
+        return Ok(());
+    }
+    if args.len() != 4 {
+        return Err("expected MODE MODEL_DIR RUNTIME SNAPSHOT_PARENT".into());
+    }
+    let probe = Probe { model: args[1].clone().into(), runtime: args[2].clone().into(), snapshots: args[3].clone().into() };
+    let ms = match args[0].as_str() {
+        "copy" => probe.copy_only()?,
+        "hash1" => probe.hash_passes(1)?,
+        "hash2" => probe.hash_passes(2)?,
+        "memory" => probe.in_process(false)?,
+        "snapshot" => probe.in_process(true)?,
+        "worker" => probe.worker()?,
+        _ => return Err("unknown mode".into()),
+    };
+    let leftovers = std::fs::read_dir(&probe.snapshots)?.count();
+    println!("{}", serde_json::json!({"mode": args[0], "ms": ms, "leftover_entries": leftovers}));
+    Ok(())
+}

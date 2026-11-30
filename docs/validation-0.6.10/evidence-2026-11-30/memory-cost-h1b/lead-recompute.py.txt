@@ -1,0 +1,90 @@
+import json
+import math
+import sys
+from pathlib import Path
+
+
+class Run:
+    def __init__(self, root, row):
+        self.row = row
+        self.data = json.loads((root / "runs" / row["raw"]).read_text())
+
+    def rank(self, values, p):
+        ordered = sorted(values)
+        return ordered[math.ceil(len(ordered) * p) - 1]
+
+
+class Check:
+    MODES = ["versioned", "memory0", "memory4", "memory4s", "memory4u"]
+    ARMS = ["A", "A2", "B"]
+
+    def __init__(self, root):
+        self.root = Path(root)
+        rows = [json.loads(line) for line in (self.root / "runs.jsonl").read_text().splitlines()]
+        self.runs = [Run(self.root, row) for row in rows]
+        self.oracle = {
+            mode: json.loads((self.root / "oracle" / f"a-{mode}.json").read_text())
+            for mode in self.MODES[1:]
+        }
+
+    def cell(self, arm, mode):
+        return sorted(
+            (r for r in self.runs if r.row["arm"] == arm and r.row["mode"] == mode),
+            key=lambda r: r.row["round"],
+        )
+
+    def pooled(self, arm, mode, field, p):
+        values = []
+        for run in self.cell(arm, mode):
+            source = run.data["op_latency_us"] if field == "op" else run.data["extra"][field]
+            values.extend(source)
+        return Run.rank(None, values, p), len(values)
+
+    def rss(self, arm, mode):
+        gains = sorted(
+            r.data["extra"]["rss_after_build_bytes"] - r.data["rss_baseline_bytes"]
+            for r in self.cell(arm, mode)
+        )
+        return gains[len(gains) // 2]
+
+    def complete(self):
+        problems = []
+        for arm in self.ARMS:
+            for mode in self.MODES:
+                runs = self.cell(arm, mode)
+                if [r.row["round"] for r in runs] != [0, 1, 2, 3, 4]:
+                    problems.append(f"rounds {arm} {mode}")
+                for run in runs:
+                    if run.row["exit_code"] != 0 or run.row["timed_out"]:
+                        problems.append(f"exit {run.row['raw']}")
+                    if len(run.data["op_latency_us"]) != 100000:
+                        problems.append(f"ops {run.row['raw']}")
+                    if mode != "versioned":
+                        oracle = self.oracle[mode]
+                        extra = run.data["extra"]
+                        if extra.get("snapshot_digest") != oracle["snapshot_digest"]:
+                            problems.append(f"snapshot {run.row['raw']}")
+                        if extra.get("superseded_digest") != oracle["superseded_digest"]:
+                            problems.append(f"superseded {run.row['raw']}")
+        return problems
+
+    def report(self):
+        out = {"problems": self.complete(), "cells": {}, "process_p95_memory4": {}}
+        for mode in self.MODES:
+            fields = ["op"] + (["freshness_pass_ms", "retention_pass_ms"] if mode != "versioned" else [])
+            cell = {}
+            for field in fields:
+                for p in (0.5, 0.95):
+                    key = f"{field}_p{int(p * 100)}"
+                    cell[key] = {arm: self.pooled(arm, mode, field, p)[0] for arm in self.ARMS}
+            cell["rss_gain"] = {arm: self.rss(arm, mode) for arm in self.ARMS}
+            out["cells"][mode] = cell
+        for arm in self.ARMS:
+            out["process_p95_memory4"][arm] = [
+                Run.rank(None, r.data["op_latency_us"], 0.95) for r in self.cell(arm, "memory4")
+            ]
+        return out
+
+
+if __name__ == "__main__":
+    print(json.dumps(Check(sys.argv[1]).report(), indent=1))

@@ -1,0 +1,74 @@
+import json
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+LOCK = Path("/srv/az5-runner/projekte/airust/.testctl/lock")
+ARMS = {"A": HERE / "bin" / "a", "A2": HERE / "bin" / "a2", "B": HERE / "bin" / "b"}
+MODES = ("versioned", "memory0", "memory4", "memory4s", "memory4u")
+ROUNDS = 5
+TIMEOUT_SECONDS = 900
+
+
+class Host:
+    @staticmethod
+    def snapshot():
+        load = Path("/proc/loadavg").read_text().split()[:3]
+        top = subprocess.run(["ps", "-eo", "pid,pcpu,comm", "--sort=-pcpu"], capture_output=True, text=True).stdout.splitlines()[1:11]
+        return {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "loadavg": load, "lock_present": LOCK.exists(), "top": top}
+
+
+class Campaign:
+    def __init__(self):
+        self.oracle = {mode: json.loads((HERE / "oracle" / f"a-{mode}.json").read_text()) for mode in MODES if mode != "versioned"}
+
+    @staticmethod
+    def rotate(items, steps):
+        steps %= len(items)
+        return items[steps:] + items[:steps]
+
+    def execute(self, index, round_number, position, arm, mode):
+        before = Host.snapshot()
+        raw = HERE / "runs" / f"{round_number}-{position:02d}-{arm}-{mode}.json"
+        try:
+            with raw.open("x") as output:
+                done = subprocess.run([str(ARMS[arm]), mode], stdout=output, stderr=subprocess.PIPE, text=True, timeout=TIMEOUT_SECONDS)
+            exit_code, stderr, timed_out = done.returncode, done.stderr, False
+        except subprocess.TimeoutExpired as expired:
+            exit_code, stderr, timed_out = None, expired.stderr if isinstance(expired.stderr, str) else "", True
+        after = Host.snapshot()
+        record = {"round": round_number, "position": position, "arm": arm, "mode": mode, "raw": raw.name, "exit_code": exit_code,
+                  "timed_out": timed_out, "before": before, "after": after, "stderr": (stderr or "")[-4000:]}
+        if exit_code == 0:
+            try:
+                result = json.loads(raw.read_text())
+            except json.JSONDecodeError:
+                record["unparsable_stdout"] = True
+            else:
+                record["ops"] = len(result.get("op_latency_us", []))
+                if mode != "versioned":
+                    extra, expected = result.get("extra", {}), self.oracle[mode]
+                    record["matches_oracle"] = all(extra.get(key) == expected[key] for key in ("snapshot_digest", "superseded_digest"))
+                else:
+                    record["matches_oracle"] = True
+        index.write(json.dumps(record) + "\n")
+        index.flush()
+        print(f"round {round_number} {arm} {mode} exit {exit_code} timed_out {timed_out}", flush=True)
+
+    def run(self):
+        if LOCK.exists():
+            sys.exit("chief developer's testctl lock is present; not measuring")
+        (HERE / "runs").mkdir()
+        with (HERE / "runs.jsonl").open("x") as index:
+            for round_number in range(ROUNDS):
+                position = 0
+                for mode in self.rotate(list(MODES), round_number):
+                    for arm in self.rotate(list(ARMS), round_number):
+                        self.execute(index, round_number, position, arm, mode)
+                        position += 1
+
+
+if __name__ == "__main__":
+    Campaign().run()
