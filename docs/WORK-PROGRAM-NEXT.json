@@ -290,9 +290,10 @@
       "priority": "P2",
       "category": 9,
       "name": "The Miri group core is close to its job limit",
-      "status": "open",
+      "status": "complete",
       "observed": "Group core (tests/core.rs under Miri) needed 1,392 s for 0.6.7 and 1,513 s for 0.6.8 of the 1,800 s limit in scripts/run_miri.py; an oversized new test made it time out on the first 0.6.7 candidate.",
-      "acceptance": "Split the group or reduce interpreter workloads so that it needs at most about 1,200 s, without removing a test or reducing native coverage; record the change in the test plan."
+      "acceptance": "Split the group or reduce interpreter workloads so that it needs at most about 1,200 s, without removing a test or reducing native coverage; record the change in the test plan.",
+      "result": "Measured per test on 2026-11-30: six of 28 tests take 1,328 s of 1,489 s. The group is split by name without changing a test: core-heavy runs the two longest tests (584 s), core skips the same names (26 tests, 894 s; other builds ran on the host). A new test lands in core. scripts/run_miri.py, docs/testplan.json (area miri-core-heavy) and docs/TESTPLAN.md record it; 14 Miri groups."
     },
     {
       "id": "PKG1",
@@ -764,7 +765,7 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 to 0.6.8 are published and closed. Measured or decided on 2026-11-30 without a release (docs/measurements/optimization-2026-11-30/): OPT10 is closed as a negative result (acceptance series of branch d9ed83f with a control arm); OPT03 stage 2 is closed as a negative result after two lookup micro-benchmarks; OPT08 is closed as not worthwhile. No change is accepted for a 0.6.9 yet. Next for the analysis agent: OPT13 (web training) with a correction of the add_to_kb error path first. MIRI1: split of the Miri group core in verification. PKG1 before the package grows further; SCHED1. OPT01, MEMCOST1 and WEBKB1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.8 are published and closed. Measured or decided on 2026-11-30 without a release (docs/measurements/optimization-2026-11-30/): OPT10 is closed as a negative result (acceptance series of branch d9ed83f with a control arm); OPT03 stage 2 is closed as a negative result after two lookup micro-benchmarks; OPT08 is closed as not worthwhile. No change is accepted for a 0.6.9 yet. Next for the analysis agent: OPT13 (web training) with a correction of the add_to_kb error path first. PKG1 before the package grows further; SCHED1. OPT01, MEMCOST1 and WEBKB1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.8/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.8",

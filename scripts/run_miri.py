@@ -23,6 +23,9 @@ def main():
              'sparse_vocabulary_shrinks_without_changing_retained_readers',
              'token_ties_keep_id_order_and_character_scores_for_long_text',
              'token_top_k_preserves_full_comparison_scores_and_unicode_explanations']
+    heavy = ['incremental_updates_equal_a_fresh_index_for_both_rankers',
+             'wide_sparse_scores_match_full_scan_bits_for_both_rankers_and_cache_states']
+    core = ['--no-default-features', '--features', 'shared-index', '--test', 'core']
     cases = [
         ('input', ['--no-default-features', '--lib', 'input::'], [], True),
         ('model-assets', ['--no-default-features', '--lib', 'model_assets::'], [], True),
@@ -31,7 +34,8 @@ def main():
         ('training-knowledge', ['--no-default-features', '--lib', 'knowledge::'], ['test_save_load_roundtrip'], True),
         ('training-properties', ['--no-default-features', '--test', 'knowledge_snapshots'], [], True),
         ('index', ['--no-default-features', '--features', 'shared-index,execution', '--lib', 'index::'], large, False),
-        ('core', ['--no-default-features', '--features', 'shared-index', '--test', 'core'], [], False),
+        ('core', core, heavy, False),
+        ('core-heavy', core, [], False),
         ('stability-state', ['--no-default-features', '--features', 'shared-index,execution', '--test', 'stability_state'], [], False),
         ('mcp-response', ['--no-default-features', '--features', 'mcp', '--lib', 'mcp::response_tests'], [], False),
         ('mcp-backend', ['--no-default-features', '--features', 'mcp', '--lib', 'mcp::search_backend_tests'], [], False),
@@ -45,6 +49,7 @@ def main():
           'm3_changed_and_removed_sources_are_all_detected_without_false_stale',
           'm4_random_operation_sequences_preserve_invariants_and_json_round_trips'], False),
     ]
+    only = {'core-heavy': heavy}
     full_scope = [name for name, *_ in cases]
     if args.groups:
         unknown = set(args.groups) - set(full_scope)
@@ -75,11 +80,13 @@ def main():
               'limitations': ['Finite test scope, not proof of absence of undefined behavior.',
                               'Pilot filesystem tests disable Miri isolation explicitly; they use temporary fixtures.',
                               'The stability-state and training property tests use their declared cfg(miri) reduced workloads.',
+                              'The core integration tests run as two jobs: core-heavy selects the two longest tests by name, core skips the same names.',
                               'macOS directory F_FULLFSYNC is unavailable in Miri; production persistence is unchanged and native publication controls remain mandatory.',
                               'Native model-asset tests cross a 64KiB chunk boundary; the Miri checksum fixture is reduced to 71 bytes, without FFI.']}
     for name, options, skips, filesystem in cases:
         flags = '-Zmiri-tree-borrows -Zmiri-no-extra-rounding-error' + (' -Zmiri-disable-isolation' if filesystem else '')
-        command = ['cargo', '+' + args.toolchain, 'miri', 'test', '--locked', *options, '--', '--test-threads=1']
+        command = ['cargo', '+' + args.toolchain, 'miri', 'test', '--locked', *options, '--', '--test-threads=1',
+                   *only.get(name, [])]
         for skip in skips:
             command += ['--skip', skip]
         env = dict(os.environ, MIRIFLAGS=flags)
