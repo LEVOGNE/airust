@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.10 — unreleased
+## 0.6.10 — 2026-12-01: faster conflict search, bounded snapshot writes and replacement of exited pool workers
 
 Optimizations and hardening of what exists, decided under the owner's decision authority of 2026-11-30. Checks and measurements are in the [validation record](docs/validation-0.6.10/README.md).
 

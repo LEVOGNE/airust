@@ -1,6 +1,6 @@
 # Start AIRust
 
-Choose the task you need below. AIRust 0.6.9 adds an opt-in bound on the IDs a versioned index or memory store tracks, stores knowledge added in the web terminal so that it survives a restart, and ships a smaller crate. It keeps the faster normalization of non-ASCII text of 0.6.8, the measured optimizations of `relate`, fuzzy matching, exact semantic search and the web vector search of 0.6.7, the supersession-marker fix and the one-transaction database initialization of 0.6.6, the DOS-style web terminal with an enforced Content Security Policy of 0.6.5, the optional `memory` lifecycle of 0.6.4, the bounded local pilot/live profiles, reranking settings, offline preflight and resource controls, the opt-in native-model process owner of 0.6.2, and adds a bounded worker pool and security fixes. Registry examples select 0.6.9. See the [0.6.9 validation record](docs/validation-0.6.9/README.md) for its checks and measurements, and the [0.6.4 release validation](docs/validation-0.6.4/RELEASE.md) for the open limits. New to AIRust? Start with the [quickstart](docs/QUICKSTART.md). Use Rust 1.89 for provider-neutral code, Rust 1.92 for local ONNX adapters, and Python 3.11 or newer for the repository checks.
+Choose the task you need below. AIRust 0.6.10 makes the conflict search of `remember` faster, bounds snapshot writes by the load limit and replaces exited idle workers in the process pool. It keeps the bound on tracked IDs, the persistent web knowledge and the smaller crate of 0.6.9, the faster normalization of non-ASCII text of 0.6.8, the measured optimizations of `relate`, fuzzy matching, exact semantic search and the web vector search of 0.6.7, the supersession-marker fix and the one-transaction database initialization of 0.6.6, the DOS-style web terminal with an enforced Content Security Policy of 0.6.5, the optional `memory` lifecycle of 0.6.4, the bounded local pilot/live profiles, reranking settings, offline preflight and resource controls, the opt-in native-model process owner of 0.6.2, and adds a bounded worker pool and security fixes. Registry examples select 0.6.10. See the [0.6.10 validation record](docs/validation-0.6.10/README.md) for its checks and measurements, and the [0.6.4 release validation](docs/validation-0.6.4/RELEASE.md) for the open limits. New to AIRust? Start with the [quickstart](docs/QUICKSTART.md). Use Rust 1.89 for provider-neutral code, Rust 1.92 for local ONNX adapters, and Python 3.11 or newer for the repository checks.
 
 ## Search records
 
@@ -46,7 +46,7 @@ An MCP client launches the compiled example executable with `serve` and the abso
 For the published executable:
 
 ```bash
-cargo install airust --version 0.6.9 --locked --no-default-features --features mcp --bin airust-mcp
+cargo install airust --version 0.6.10 --locked --no-default-features --features mcp --bin airust-mcp
 airust-mcp --knowledge /absolute/path/knowledge.json
 ```
 
