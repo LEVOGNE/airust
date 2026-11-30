@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.10 — unreleased
+
+Optimizations and hardening of what exists, decided under the owner's decision authority of 2026-11-30. Checks and measurements are in the [validation record](docs/validation-0.6.10/README.md).
+
+- **Process pool: an idle worker that exited is replaced.** `ProcessPool` handed an idle worker to the next caller without checking it, so a worker killed or crashed while it waited failed that caller's first request. The pool now asks the operating system, without blocking, whether the worker's process has exited before it hands it out; an exited worker is reaped, its private snapshot removed and its slot freed, and the caller gets the next healthy worker or a new one within the limit. A worker that is still exiting counts as alive (about 120 ms after `SIGKILL` for the real model worker); a lease taken then fails once and retires it, as before.
+
 ## 0.6.9 — 2026-11-30: bounded tracked IDs, persistent web knowledge and a smaller crate
 
 Decisions the project owner delegated to the lead developer on 2026-11-30. No stored format changed, the new controls are opt-in, and no existing call behaves differently unless it uses them. Checks and measurements are in the [validation record](docs/validation-0.6.9/README.md).
