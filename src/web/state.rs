@@ -4,7 +4,7 @@ use crate::knowledge::KnowledgeBase;
 use crate::match_agent::MatchAgent;
 use crate::tfidf_agent::TfidfAgent;
 use crate::web::bots::scheduler::BotScheduler;
-use crate::web::db::Database;
+use crate::web::db::{Database, TrainingDataRow};
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
@@ -114,6 +114,26 @@ impl AppState {
         }
     }
 
+    pub(crate) fn store_example(
+        &mut self,
+        category_id: Option<i64>,
+        example: TrainingExample,
+    ) -> Result<i64, String> {
+        let id = self.db.add_training_example(category_id, &example)?;
+        self.knowledge_base.push_example(example);
+        let examples = self.knowledge_base.get_examples().to_vec();
+        self.train_all(&examples);
+        Ok(id)
+    }
+
+    pub(crate) fn load_training_rows(&mut self, rows: Vec<TrainingDataRow>) {
+        let mut examples = KnowledgeBase::from_embedded().get_examples().to_vec();
+        examples.extend(rows.into_iter().map(TrainingDataRow::into_example));
+        self.knowledge_base = KnowledgeBase::from_examples(examples);
+        let examples = self.knowledge_base.get_examples().to_vec();
+        self.train_all(&examples);
+    }
+
     pub fn add_context_to_agents(&mut self, question: String, answer: ResponseFormat) {
         for agent in &mut self.agents {
             if self.active_agents.contains(&agent.name().to_string()) {
@@ -147,15 +167,27 @@ impl AppState {
                 })
                 .collect(),
         );
-        let state = AppState {
+        let state = Self::assembled_for_tests(db, knowledge_base);
+        (directory, Arc::new(RwLock::new(state)))
+    }
+
+    pub(crate) fn restarted_for_tests(directory: &tempfile::TempDir) -> SharedState {
+        let path = directory.path().join("airust.db");
+        let db = Arc::new(Database::open(path.to_str().unwrap()).unwrap());
+        let mut state = Self::assembled_for_tests(db, KnowledgeBase::from_embedded());
+        super::routes::rebuild_kb_from_db_public(&mut state).unwrap();
+        Arc::new(RwLock::new(state))
+    }
+
+    fn assembled_for_tests(db: Arc<Database>, knowledge_base: KnowledgeBase) -> AppState {
+        AppState {
             agents: super::ServerReset::agents(&knowledge_base),
             active_agents: super::ServerReset::active_agents(),
             knowledge_base,
             db: db.clone(),
             scheduler: BotScheduler::new(db),
             show_landing: false,
-        };
-        (directory, Arc::new(RwLock::new(state)))
+        }
     }
 
     pub(crate) fn probe_queries(&self, extra: &[String]) -> Vec<String> {

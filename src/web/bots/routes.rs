@@ -212,8 +212,6 @@ pub async fn get_approved_data(
     Ok(Json(data))
 }
 
-use crate::agent::ResponseFormat;
-
 pub async fn add_to_kb(
     State(state): State<SharedState>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -225,16 +223,17 @@ pub async fn add_to_kb(
     let mut added = 0;
     let mut failure = None;
     for item in &unadded {
-        if let Err(error) = s.db.mark_added_to_kb(item.id) {
-            failure = Some(error);
-            break;
+        match s.db.store_approved_in_training(item) {
+            Ok(Some(example)) => {
+                s.knowledge_base.push_example(example);
+                added += 1;
+            }
+            Ok(None) => {}
+            Err(error) => {
+                failure = Some(error);
+                break;
+            }
         }
-        s.knowledge_base.add_example(
-            item.input.clone(),
-            ResponseFormat::Text(item.output.clone()),
-            item.weight as f32,
-        );
-        added += 1;
     }
 
     let examples = s.knowledge_base.get_examples().to_vec();
@@ -363,5 +362,98 @@ mod add_to_kb_tests {
             failed_item_absent && marks_match && agents_match,
             "failed_item_absent={failed_item_absent}, marks_match={marks_match}, agents_match={agents_match}, marked={marked:?}, known={known:?}"
         );
+        let stored: Vec<(String, Option<serde_json::Value>)> = db
+            .training_data_in_insertion_order()
+            .unwrap()
+            .into_iter()
+            .map(|row| (row.input, row.metadata))
+            .collect();
+        let kept: Vec<(String, Option<serde_json::Value>)> = (0..2)
+            .map(|n| {
+                (
+                    inputs[n].clone(),
+                    Some(serde_json::json!({"approved_data_id": ids[n], "source_url": null})),
+                )
+            })
+            .collect();
+        assert_eq!(
+            stored, kept,
+            "only the kept prefix is stored, with its origin"
+        );
+        drop(s);
+
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch("DROP TRIGGER fail_mark")
+            .unwrap();
+        let axum::Json(reply) = add_to_kb(State(state.clone())).await.unwrap();
+        assert_eq!(reply["added"], 2);
+        let s = state.read().await;
+        let stored: Vec<String> = db
+            .training_data_in_insertion_order()
+            .unwrap()
+            .into_iter()
+            .map(|row| row.input)
+            .collect();
+        assert_eq!(stored, inputs, "a retry stores every item exactly once");
+        let known = s
+            .knowledge_base
+            .get_examples()
+            .iter()
+            .filter(|example| inputs.contains(&example.input))
+            .count();
+        assert_eq!(known, inputs.len());
+        assert!(db.get_unadded_approved_data().unwrap().is_empty());
+        let queries = s.probe_queries(&inputs);
+        assert_eq!(s.answers(&queries), s.retrained_answers(&queries));
+    }
+
+    #[tokio::test]
+    async fn a_failed_store_rolls_back_the_mark_of_that_item() {
+        let (directory, state) = AppState::for_tests(&["Wie funktioniert Ownership?"]);
+        let path = directory.path().join("airust.db");
+        let db = state.read().await.db.clone();
+        let inputs: Vec<String> = (0..3).map(|n| format!("Frage {n} zur Größe")).collect();
+        for (n, input) in inputs.iter().enumerate() {
+            db.insert_approved_data(None, input, &format!("Antwort {n}"), 1.0, None)
+                .unwrap();
+        }
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(&format!(
+                "CREATE TRIGGER fail_store BEFORE INSERT ON training_data \
+                 WHEN NEW.input = '{}' BEGIN SELECT RAISE(ABORT, 'injected'); END;",
+                inputs[1]
+            ))
+            .unwrap();
+        let (status, message) = add_to_kb(State(state.clone())).await.unwrap_err();
+        assert_eq!(status, axum::http::StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(message.contains("injected"), "{message}");
+        let marked: Vec<String> = db
+            .get_approved_data()
+            .unwrap()
+            .into_iter()
+            .filter(|item| item.added_to_kb)
+            .map(|item| item.input)
+            .collect();
+        let stored: Vec<String> = db
+            .training_data_in_insertion_order()
+            .unwrap()
+            .into_iter()
+            .map(|row| row.input)
+            .collect();
+        let s = state.read().await;
+        let known: Vec<&str> = s
+            .knowledge_base
+            .get_examples()
+            .iter()
+            .map(|example| example.input.as_str())
+            .filter(|input| inputs.iter().any(|item| item == input))
+            .collect();
+        assert_eq!(marked, [inputs[0].clone()]);
+        assert_eq!(stored, [inputs[0].clone()]);
+        assert_eq!(known, [inputs[0].as_str()]);
+        let queries = s.probe_queries(&inputs);
+        assert_eq!(s.answers(&queries), s.retrained_answers(&queries));
     }
 }

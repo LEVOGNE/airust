@@ -87,6 +87,8 @@ pub struct VectorEntryRow {
 }
 
 impl Database {
+    const BOT_MARK_REPAIR: &'static str = "internal.bot_marks_repaired";
+
     pub fn open(path: &str) -> Result<Self, String> {
         let mut conn = Connection::open(path).map_err(|e| format!("DB open error: {}", e))?;
         Self::initialize(&mut conn)?;
@@ -108,10 +110,28 @@ impl Database {
         if fresh {
             Self::create_lookup_indexes(&transaction)?;
         }
+        Self::repair_unstored_bot_marks(&transaction)?;
         Self::seed_defaults(&transaction)?;
         transaction
             .commit()
             .map_err(|e| format!("DB initialization commit: {}", e))
+    }
+
+    fn repair_unstored_bot_marks(conn: &Connection) -> Result<(), String> {
+        let first = conn
+            .execute(
+                "INSERT OR IGNORE INTO settings (key, value) VALUES (?1, 'true')",
+                params![Self::BOT_MARK_REPAIR],
+            )
+            .map_err(|error| format!("Bot mark repair: {error}"))?;
+        if first == 1 {
+            conn.execute(
+                "UPDATE approved_data SET added_to_kb = 0 WHERE added_to_kb = 1",
+                [],
+            )
+            .map_err(|error| format!("Bot mark repair: {error}"))?;
+        }
+        Ok(())
     }
 
     fn create_lookup_indexes(conn: &Connection) -> Result<(), String> {
@@ -793,39 +813,13 @@ impl Database {
     ) -> Result<Vec<TrainingDataRow>, String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
 
-        fn extract_row(row: &rusqlite::Row) -> rusqlite::Result<TrainingDataRow> {
-            Ok(TrainingDataRow {
-                id: row.get(0)?,
-                category_id: row.get(1)?,
-                input: row.get(2)?,
-                output_text: row.get(3)?,
-                output_format: row.get(4)?,
-                weight: row.get(5)?,
-                created_at: row.get(6)?,
-                metadata: row
-                    .get::<_, Option<String>>(7)?
-                    .map(|json| {
-                        serde_json::from_str(&json)
-                            .map_err(crate::input::json_error)
-                            .map_err(|error| {
-                                rusqlite::Error::FromSqlConversionFailure(
-                                    7,
-                                    rusqlite::types::Type::Text,
-                                    Box::new(error),
-                                )
-                            })
-                    })
-                    .transpose()?,
-            })
-        }
-
         let mut result = Vec::new();
         if let Some(cid) = category_id {
             let mut stmt = conn.prepare(
                 "SELECT id, category_id, input, output_text, output_format, weight, created_at, metadata_json FROM training_data WHERE category_id = ?1 ORDER BY id DESC"
             ).map_err(|e| format!("Query error: {}", e))?;
             let rows = stmt
-                .query_map(params![cid], extract_row)
+                .query_map(params![cid], Self::training_row)
                 .map_err(|e| format!("Query error: {}", e))?;
             for r in rows {
                 result.push(r.map_err(|e| format!("Row error: {}", e))?);
@@ -835,13 +829,73 @@ impl Database {
                 "SELECT id, category_id, input, output_text, output_format, weight, created_at, metadata_json FROM training_data ORDER BY id DESC"
             ).map_err(|e| format!("Query error: {}", e))?;
             let rows = stmt
-                .query_map([], extract_row)
+                .query_map([], Self::training_row)
                 .map_err(|e| format!("Query error: {}", e))?;
             for r in rows {
                 result.push(r.map_err(|e| format!("Row error: {}", e))?);
             }
         }
         Ok(result)
+    }
+
+    pub(crate) fn training_data_in_insertion_order(&self) -> Result<Vec<TrainingDataRow>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        Self::training_rows_ascending(&conn)
+    }
+
+    pub(crate) fn delete_training_data_and_reload(
+        &self,
+        id: i64,
+    ) -> Result<Vec<TrainingDataRow>, String> {
+        let mut conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let transaction = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|error| format!("Delete training data transaction: {error}"))?;
+        transaction
+            .execute("DELETE FROM training_data WHERE id = ?1", params![id])
+            .map_err(|e| format!("Delete training data error: {}", e))?;
+        let rows = Self::training_rows_ascending(&transaction)?;
+        transaction
+            .commit()
+            .map_err(|error| format!("Delete training data commit: {error}"))?;
+        Ok(rows)
+    }
+
+    fn training_rows_ascending(conn: &Connection) -> Result<Vec<TrainingDataRow>, String> {
+        let mut statement = conn.prepare(
+            "SELECT id, category_id, input, output_text, output_format, weight, created_at, metadata_json FROM training_data ORDER BY id ASC"
+        ).map_err(|e| format!("Query error: {}", e))?;
+        let rows = statement
+            .query_map([], Self::training_row)
+            .map_err(|e| format!("Query error: {}", e))?;
+        rows.map(|row| row.map_err(|e| format!("Row error: {}", e)))
+            .collect()
+    }
+
+    fn training_row(row: &rusqlite::Row) -> rusqlite::Result<TrainingDataRow> {
+        Ok(TrainingDataRow {
+            id: row.get(0)?,
+            category_id: row.get(1)?,
+            input: row.get(2)?,
+            output_text: row.get(3)?,
+            output_format: row.get(4)?,
+            weight: row.get(5)?,
+            created_at: row.get(6)?,
+            metadata: row
+                .get::<_, Option<String>>(7)?
+                .map(|json| {
+                    serde_json::from_str(&json)
+                        .map_err(crate::input::json_error)
+                        .map_err(|error| {
+                            rusqlite::Error::FromSqlConversionFailure(
+                                7,
+                                rusqlite::types::Type::Text,
+                                Box::new(error),
+                            )
+                        })
+                })
+                .transpose()?,
+        })
     }
 
     pub fn add_training_data(
@@ -876,11 +930,19 @@ impl Database {
         category_id: Option<i64>,
         example: &TrainingExample,
     ) -> Result<i64, String> {
-        example.validate().map_err(|error| error.to_string())?;
         let conn = self
             .conn
             .lock()
             .map_err(|error| format!("Lock error: {error}"))?;
+        Self::insert_training_example(&conn, category_id, example)
+    }
+
+    pub(crate) fn insert_training_example(
+        conn: &Connection,
+        category_id: Option<i64>,
+        example: &TrainingExample,
+    ) -> Result<i64, String> {
+        example.validate().map_err(|error| error.to_string())?;
         let format = match &example.output {
             ResponseFormat::Text(_) => "text",
             ResponseFormat::Markdown(_) => "markdown",
@@ -1044,5 +1106,62 @@ impl Database {
         collection_id: i64,
     ) -> Result<Vec<VectorEntryRow>, String> {
         self.list_vector_entries(collection_id)
+    }
+}
+
+#[cfg(test)]
+mod bot_mark_repair_tests {
+    use super::Database;
+
+    #[test]
+    fn earlier_bot_marks_are_reset_exactly_once() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("airust.db");
+        let path = path.to_str().unwrap();
+        let committed_writes = || -> u32 {
+            let header = std::fs::read(path).unwrap();
+            u32::from_be_bytes(header[24..28].try_into().unwrap())
+        };
+        let db = Database::open(path).unwrap();
+        for n in 0..3 {
+            db.insert_approved_data(
+                None,
+                &format!("Frage {n}"),
+                &format!("Antwort {n}"),
+                1.0,
+                None,
+            )
+            .unwrap();
+        }
+        db.conn
+            .lock()
+            .unwrap()
+            .execute_batch(&format!(
+                "UPDATE approved_data SET added_to_kb = 1; DELETE FROM settings WHERE key = '{}';",
+                Database::BOT_MARK_REPAIR
+            ))
+            .unwrap();
+        drop(db);
+
+        let db = Database::open(path).unwrap();
+        let unadded = db.get_unadded_approved_data().unwrap();
+        assert_eq!(unadded.len(), 3, "marks from before the repair are reset");
+        let stored = db.store_approved_in_training(&unadded[0]).unwrap().unwrap();
+        let row = db.training_data_in_insertion_order().unwrap().remove(0);
+        assert_eq!(row.input, stored.input);
+        db.delete_training_data_and_reload(row.id).unwrap();
+        drop(db);
+
+        let writes = committed_writes();
+        let db = Database::open(path).unwrap();
+        assert_eq!(committed_writes(), writes, "a later start writes nothing");
+        let marked: Vec<i64> = db
+            .get_approved_data()
+            .unwrap()
+            .into_iter()
+            .filter(|item| item.added_to_kb)
+            .map(|item| item.id)
+            .collect();
+        assert_eq!(marked, [unadded[0].id], "a mark set after the repair stays");
     }
 }

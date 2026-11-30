@@ -413,21 +413,19 @@ pub async fn add_knowledge(
     State(state): State<SharedState>,
     Json(req): Json<AddKnowledgeRequest>,
 ) -> Result<Json<AddKnowledgeResponse>, (StatusCode, String)> {
-    validate_web_example(&crate::TrainingExample {
-        input: req.input.clone(),
-        output: req.output.clone().into(),
+    let example = crate::TrainingExample {
+        input: req.input,
+        output: ResponseFormat::Text(req.output),
         weight: req.weight,
         metadata: None,
-    })?;
+    };
+    validate_web_example(&example)?;
     let mut s = state.write().await;
-    s.knowledge_base
-        .add_example(req.input, ResponseFormat::Text(req.output), req.weight);
-
-    let examples = s.knowledge_base.get_examples().to_vec();
-    s.train_all(&examples);
+    s.store_example(None, example)
+        .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
 
     Ok(Json(AddKnowledgeResponse {
-        examples: examples.len(),
+        examples: s.knowledge_base.get_examples().len(),
     }))
 }
 
@@ -846,14 +844,11 @@ pub async fn add_training_data(
         metadata: req.metadata,
     };
     validate_web_example(&example)?;
-    let id =
-        s.db.add_training_example(req.category_id, &example)
-            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    s.knowledge_base.push_example(example);
-    let examples = s.knowledge_base.get_examples().to_vec();
-    s.train_all(&examples);
+    let id = s
+        .store_example(req.category_id, example)
+        .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
     Ok(Json(
-        serde_json::json!({"id": id, "examples": examples.len()}),
+        serde_json::json!({"id": id, "examples": s.knowledge_base.get_examples().len()}),
     ))
 }
 
@@ -862,10 +857,10 @@ pub async fn delete_training_data(
     Path(id): Path<i64>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut s = state.write().await;
-    s.db.delete_training_data(id)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-
-    rebuild_kb_from_db(&mut s).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    let rows =
+        s.db.delete_training_data_and_reload(id)
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    s.load_training_rows(rows);
     let count = s.knowledge_base.get_examples().len();
     Ok(Json(
         serde_json::json!({"success": true, "examples": count}),
@@ -992,15 +987,8 @@ pub async fn upload_json(
 }
 
 fn rebuild_kb_from_db(s: &mut crate::web::state::AppState) -> Result<(), String> {
-    let mut examples = KnowledgeBase::from_embedded().get_examples().to_vec();
-    examples.extend(
-        s.db.get_all_training_data()?
-            .into_iter()
-            .map(crate::web::db::TrainingDataRow::into_example),
-    );
-    s.knowledge_base = KnowledgeBase::from_examples(examples);
-    let examples = s.knowledge_base.get_examples().to_vec();
-    s.train_all(&examples);
+    let rows = s.db.training_data_in_insertion_order()?;
+    s.load_training_rows(rows);
     Ok(())
 }
 
@@ -1787,5 +1775,289 @@ mod security_tests {
         assert!(validated_import(vec![make(-1.0)]).is_err());
         assert!(validated_import((0..1001).map(|_| make(1.0)).collect()).is_err());
         assert!(validated_import(vec![make(0.0)]).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod persistence_tests {
+    use super::*;
+    use crate::web::state::AppState;
+
+    struct Session {
+        directory: tempfile::TempDir,
+        state: SharedState,
+        asked: Vec<String>,
+    }
+
+    impl Session {
+        async fn new() -> Self {
+            let (directory, state) = AppState::for_tests(&[]);
+            rebuild_kb_from_db(&mut *state.write().await).unwrap();
+            Self {
+                directory,
+                state,
+                asked: Vec::new(),
+            }
+        }
+
+        async fn train(&mut self, input: &str, output: &str) -> i64 {
+            self.asked.push(input.to_owned());
+            let Json(reply) = add_training_data(
+                State(self.state.clone()),
+                Json(AddTrainingDataRequest {
+                    category_id: None,
+                    input: input.to_owned(),
+                    output: output.to_owned(),
+                    format: "markdown".to_owned(),
+                    weight: 1.0,
+                    metadata: Some(serde_json::json!({"source": "test"})),
+                }),
+            )
+            .await
+            .unwrap();
+            reply["id"].as_i64().unwrap()
+        }
+
+        async fn know(&mut self, input: &str, output: &str, weight: f32) {
+            self.asked.push(input.to_owned());
+            let before = self.state.read().await.knowledge_base.get_examples().len();
+            let Json(reply) = add_knowledge(
+                State(self.state.clone()),
+                Json(AddKnowledgeRequest {
+                    input: input.to_owned(),
+                    output: output.to_owned(),
+                    weight,
+                }),
+            )
+            .await
+            .unwrap();
+            assert_eq!(reply.examples, before + 1);
+        }
+
+        async fn approve(&mut self, items: &[(&str, &str, Option<&str>)]) -> serde_json::Value {
+            let db = self.state.read().await.db.clone();
+            for (input, output, url) in items {
+                self.asked.push((*input).to_owned());
+                db.insert_approved_data(None, input, output, 1.0, *url)
+                    .unwrap();
+            }
+            let Json(reply) = crate::web::bots::routes::add_to_kb(State(self.state.clone()))
+                .await
+                .unwrap();
+            reply
+        }
+
+        async fn delete(&self, id: i64) {
+            let Json(reply) = delete_training_data(State(self.state.clone()), Path(id))
+                .await
+                .unwrap();
+            assert_eq!(reply["success"], true);
+        }
+
+        async fn queries(&self, extra: &[&str]) -> Vec<String> {
+            let mut asked = self.asked.clone();
+            asked.extend(extra.iter().map(|query| (*query).to_owned()));
+            self.state.read().await.probe_queries(&asked)
+        }
+
+        async fn snapshot(
+            state: &SharedState,
+            queries: &[String],
+        ) -> (serde_json::Value, Vec<String>) {
+            let s = state.read().await;
+            (
+                serde_json::to_value(s.knowledge_base.get_examples()).unwrap(),
+                s.answers(queries),
+            )
+        }
+
+        async fn assert_rebuild_keeps(&self, step: &str) {
+            let queries = self.queries(&[]).await;
+            let before = Self::snapshot(&self.state, &queries).await;
+            assert_eq!(
+                before.1,
+                self.state.read().await.retrained_answers(&queries),
+                "{step}: agents"
+            );
+            rebuild_kb_from_db(&mut *self.state.write().await).unwrap();
+            assert_eq!(
+                Self::snapshot(&self.state, &queries).await,
+                before,
+                "{step}: rebuild"
+            );
+        }
+
+        fn database(&self) -> rusqlite::Connection {
+            rusqlite::Connection::open(self.directory.path().join("airust.db")).unwrap()
+        }
+    }
+
+    #[tokio::test]
+    async fn every_route_sequence_matches_a_rebuild_and_a_restart() {
+        let mut session = Session::new().await;
+        session.assert_rebuild_keeps("start").await;
+        let first = session.train("Was ist Ownership?", "Antwort T1").await;
+        session.assert_rebuild_keeps("training").await;
+        session.know("Größe und Straße", "Wissen K1", 1.5).await;
+        session.assert_rebuild_keeps("knowledge").await;
+        let reply = session
+            .approve(&[
+                (
+                    "Frage zur Größe",
+                    "Bot-Antwort 1",
+                    Some("https://example.org/a"),
+                ),
+                ("Was ist Ownership?", "Bot-Antwort 2", None),
+            ])
+            .await;
+        assert_eq!(reply["added"], 2);
+        session.assert_rebuild_keeps("approved").await;
+        session.know("Was ist Ownership?", "Wissen K2", 1.0).await;
+        session.assert_rebuild_keeps("duplicate").await;
+        session.delete(first).await;
+        session.assert_rebuild_keeps("delete").await;
+        let reply = session.approve(&[]).await;
+        assert_eq!(reply["added"], 0);
+        session.assert_rebuild_keeps("approved again").await;
+
+        let db = session.state.read().await.db.clone();
+        let approved: HashMap<String, i64> = db
+            .get_approved_data()
+            .unwrap()
+            .into_iter()
+            .map(|item| (item.input, item.id))
+            .collect();
+        assert!(db.get_unadded_approved_data().unwrap().is_empty());
+        let stored = db.training_data_in_insertion_order().unwrap();
+        let rows: Vec<_> = stored
+            .iter()
+            .map(|row| {
+                (
+                    row.category_id,
+                    row.input.as_str(),
+                    row.output_text.as_str(),
+                    row.output_format.as_str(),
+                    row.weight,
+                    row.metadata.clone(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (None, "Größe und Straße", "Wissen K1", "text", 1.5, None),
+                (
+                    None,
+                    "Frage zur Größe",
+                    "Bot-Antwort 1",
+                    "text",
+                    1.0,
+                    Some(
+                        serde_json::json!({"approved_data_id": approved["Frage zur Größe"], "source_url": "https://example.org/a"})
+                    ),
+                ),
+                (
+                    None,
+                    "Was ist Ownership?",
+                    "Bot-Antwort 2",
+                    "text",
+                    1.0,
+                    Some(
+                        serde_json::json!({"approved_data_id": approved["Was ist Ownership?"], "source_url": null})
+                    ),
+                ),
+                (None, "Was ist Ownership?", "Wissen K2", "text", 1.0, None),
+            ]
+        );
+        let ascending: Vec<i64> = stored.iter().map(|row| row.id).collect();
+        let listed: Vec<i64> = db
+            .get_all_training_data()
+            .unwrap()
+            .iter()
+            .map(|row| row.id)
+            .collect();
+        assert!(ascending.windows(2).all(|pair| pair[0] < pair[1]));
+        assert_eq!(
+            listed,
+            ascending.iter().rev().copied().collect::<Vec<_>>(),
+            "the list keeps its newest-first order"
+        );
+
+        let queries = session.queries(&[]).await;
+        let before = Session::snapshot(&session.state, &queries).await;
+        let restarted = AppState::restarted_for_tests(&session.directory);
+        assert_eq!(
+            Session::snapshot(&restarted, &queries).await,
+            before,
+            "restart"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_failed_knowledge_write_changes_nothing() {
+        let mut session = Session::new().await;
+        session.know("Größe und Straße", "Wissen K1", 1.0).await;
+        session
+            .database()
+            .execute_batch(
+                "CREATE TRIGGER fail_store BEFORE INSERT ON training_data \
+                 BEGIN SELECT RAISE(ABORT, 'injected'); END;",
+            )
+            .unwrap();
+        let queries = session.queries(&["Was ist ein Borrow?"]).await;
+        let before = Session::snapshot(&session.state, &queries).await;
+        let (status, message) = add_knowledge(
+            State(session.state.clone()),
+            Json(AddKnowledgeRequest {
+                input: "Was ist ein Borrow?".to_owned(),
+                output: "Wissen K2".to_owned(),
+                weight: 1.0,
+            }),
+        )
+        .await
+        .err()
+        .expect("the write must fail");
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(message.contains("injected"), "{message}");
+        assert_eq!(Session::snapshot(&session.state, &queries).await, before);
+        let stored = session
+            .state
+            .read()
+            .await
+            .db
+            .training_data_in_insertion_order()
+            .unwrap();
+        assert_eq!(stored.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_failed_reload_keeps_the_deleted_row_and_the_knowledge() {
+        let mut session = Session::new().await;
+        let first = session.train("Was ist Ownership?", "Antwort T1").await;
+        session.train("Größe und Straße", "Antwort T2").await;
+        session
+            .database()
+            .execute_batch(
+                "INSERT INTO training_data (input, output_text, metadata_json) \
+                 VALUES ('kaputt', 'kaputt', '{');",
+            )
+            .unwrap();
+        let queries = session.queries(&[]).await;
+        let before = Session::snapshot(&session.state, &queries).await;
+        let (status, message) = delete_training_data(State(session.state.clone()), Path(first))
+            .await
+            .unwrap_err();
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert!(message.contains("Row error"), "{message}");
+        let kept: i64 = session
+            .database()
+            .query_row(
+                "SELECT COUNT(*) FROM training_data WHERE id = ?1",
+                [first],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, 1, "the deletion is rolled back");
+        assert_eq!(Session::snapshot(&session.state, &queries).await, before);
     }
 }
