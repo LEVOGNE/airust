@@ -1,6 +1,6 @@
 # Optimization measurements of 2026-11-30
 
-Measurements on items of the analysis report of 2026-11-29: two lab variants of one disk-index idea that failed their frozen rules, a memory breakdown of the lexical index, a candidate for it that passed its rule and was still not accepted, two lookup micro-benchmarks that closed that candidate's line, and one item closed from samples that were already published. None of them changed the library. They are recorded here so that the negative results and their numbers are not lost.
+Measurements on items of the analysis report of 2026-11-29: two lab variants of one disk-index idea that failed their frozen rules and the acceptance series of its library branch, which closed the idea as a negative result, a memory breakdown of the lexical index, a candidate for it that passed its rule and was still not accepted, two lookup micro-benchmarks that closed that candidate's line, and one item closed from samples that were already published. None of them changed the library. They are recorded here so that the negative results and their numbers are not lost.
 
 The candidates and measuring programs were written by a second automated agent. The lead developer read the code and the rules before the measurements, recomputed the deciding figures of the disk-index series and of the second micro-benchmark from the raw samples and decided. This is the project's own work, not independent review.
 
@@ -52,8 +52,38 @@ Arm B projects ID, BM25 and `rowid`, and loads the body of each checked row by `
 - **Why the p95 figures of the short queries decide nothing.** A process of these cells runs for 3 ms to 6 ms. In each of the four failed cells the excess comes from exactly one process with 7 to 15 slow samples in a row. Such processes occur in the baseline just as often: 5 of 56 processes in either arm had at least six samples above 1.25 times the cell median. Where the disturbed process is a baseline process, the ratio is 0.640 and 0.690; with the arms exchanged, the baseline would fail against the variant in two cells. The first timed sample of a process is, in the median over the 56 processes of an arm, 25 % above the cell median in the baseline and 22 % in the variant, so one untimed call does not warm a process up.
 - **Error in the rule.** The lead developer had raised the samples per process and not the number of processes. With 30 of 210 samples from one process, a single disturbed process decides the pooled p95.
 - **I/O.** For the frequent term on 1,000,000 records with 800 text bytes the median of `write_bytes` per query fell from 889.4 MB to 29.1 MB. `read_bytes` was zero in every sample.
-- **Open.** One last series is planned as the acceptance measurement of a library branch, under a rule frozen before it: a third arm that is a byte-identical copy of the baseline as a control, more and longer processes for the short queries, the median over the processes of each process's median and p95 as deciding figures, and the first call per connection as a cost of its own. If the control arm does not stay within the limit, the item is closed as not decidable on this host; if the variant fails, it is closed as a negative result. The estimator is changed after two failed series; that is why the control arm is part of the rule.
+- **Follow-up.** One last series followed as the acceptance measurement of a library branch, with a control arm and a changed estimator; see the next section.
 - **Conditions.** The 1-minute load average was between 1.00 and 1.40.
+
+## Disk index: acceptance series of the library branch (negative result; the item is closed)
+
+Directory: [disk-index-late-body-acceptance](disk-index-late-body-acceptance/). Baseline `07ca66d`, candidate `d9ed83f`, one commit on it that changes `DiskIndex` search as in the second variant ([library.diff](disk-index-late-body-acceptance/library.diff)); the branch is not merged. Rule frozen at 2026-11-30T02:47:18Z; the first call started 52.7 s later.
+
+The estimator was changed after two failed series, for the reason given above. Three things were added so that the change does not decide in the candidate's favour by itself:
+
+- **A control arm.** A2 is a byte-identical copy of the baseline program. The series only counts if A2 stays within 1/1.10 and 1.10 of A for every deciding figure in every cell.
+- **The least favourable path, derived from the code.** The candidate pays one lookup for every row it checks, while the baseline reads the text from the sorter. Two cases per database check and reject rows through a context that admits no entry: all 1,000 or 10,000 hits of a rare term, and 100,000 hits of a frequent term up to the default scan limit. The earlier series checked at most about 100 rows per query.
+- **The first call** of each connection, which includes the one-time preparation of the lookup statement, as a cost of its own.
+
+Design: 44 cells (four databases, eleven cases), three arms per round in rotating order, one process at a time. Cases with hits: 6 rounds, one untimed and five timed calls per process. Single hit and no hit: 45 rounds, per process the first call, 20 untimed calls and 1,000 timed calls. Deciding figures per cell and arm: M, the median over the processes of the process medians; T, the median over the processes of the process p95; F, the median of the first calls. Limits: B at most 1.10 times A for M, T and F in every cell. All 1,728 processes ran once; every result matched the reference computed from the baseline.
+
+| Records / text bytes | Frequent term, M of A → B | Single hit, M / T / F ratio | Rare term, every hit rejected: M of A → B | Ratio M / T | Frequent term, 100,000 rows rejected: ratio M / T |
+| --- | --- | --- | --- | --- | --- |
+| 100,000 / 64 | 83.42 ms → 68.56 ms (−17.8 %) | 0.991 / 1.004 / 1.068 | 3.227 ms → 4.939 ms | **1.531 / 1.498** | **1.157 / 1.152** |
+| 100,000 / 800 | 193.8 ms → 104.8 ms (−45.9 %) | 0.988 / 0.990 / 1.040 | 4.966 ms → 6.705 ms | **1.350 / 1.255** | 0.821 / 0.819 |
+| 1,000,000 / 64 | 919.4 ms → 760.5 ms (−17.3 %) | 1.006 / 1.005 / 1.043 | 33.01 ms → 51.02 ms | **1.546 / 1.506** | 0.858 / 0.871 |
+| 1,000,000 / 800 | 2,056 ms → 1,050 ms (−48.9 %) | 1.003 / 1.001 / 1.050 | 66.44 ms → 72.14 ms | 1.086 / 1.075 | 0.560 / 0.567 |
+
+- **Control.** Valid in all 44 cells: A2 against A was between 0.959 and 1.036 for M, 0.960 and 1.024 for T, and 0.920 and 1.066 for F.
+- **Rule: failed** in four cells, each for M and T: the rare term with every hit rejected on three of four databases, and the frequent term with 100,000 rejected rows on the smallest one. The candidate is not accepted, and the item is closed. No further series follows for it.
+- **What the candidate gains.** The 24 cells with many hits and few checked rows were 15 % to 50 % faster for M, each in six of six rounds. The rare-term case with ten returned hits was 4 % to 30 % faster.
+- **Short queries cost nothing.** For a single hit and for no hit, M was between 0.966 and 1.006 and T between 0.967 and 1.005. The first call was at most 1.068 times the baseline's, which is the size of the control's own differences.
+- **Where it loses.** When every hit is checked and rejected, the lookups cost 1.7 µs to 1.8 µs per row net on the three smaller databases (1,000 rows: 3.23 ms to 4.94 ms; 10,000 rows: 33.0 ms to 51.0 ms). Only with very many hits and large texts do the savings in the sorter outweigh them again (ratio 0.56 for 100,000 rejected rows on the largest database). A search with a narrow context is a normal use of this index, so this is a real regression and not a corner case.
+- **Cause, derived from the code and not measured:** the baseline reads the text while it joins the full-text hits to the records in `rowid` order; the candidate comes back to each checked row a second time in rank order, with a page cache of 2 MiB mostly through a page access of its own.
+- **The estimators side by side.** With 20 untimed calls and 1,000 timed calls per process the pooled p95 of the earlier rule was stable as well: 0.973 to 1.012 for B against A and 0.989 to 1.014 for the control in the eight short cells. Of 360 processes per arm in these cells, one (A), two (A2) and two (B) had a p95 above 1.25 times M.
+- **Not measured.** A query without a context whose limit equals the number of hits (every hit loaded and returned) pays the same lookup per row; no cell covers it.
+- **I/O.** For the frequent term on 1,000,000 records with 800 text bytes the median of `write_bytes` per query was 889.4 MB for both baseline arms and 29.1 MB for the candidate.
+- **Conditions.** The 1-minute load average was between 0.54 and 1.32. The series ran once.
 
 ## Lexical index: where the memory goes
 

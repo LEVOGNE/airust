@@ -1,0 +1,91 @@
+#![cfg(feature = "disk-index")]
+
+use airust::{
+    disk_index::{DiskError, DiskIndex, DiskOptions, DiskResults, DiskSearchOptions, DiskWork},
+    storage::StoreChange,
+    Context, KnowledgeEntry,
+};
+
+#[test]
+fn ranked_rows_keep_scores_order_and_scan_boundary_after_connection_reuse() {
+    const ONE: u64 = 0x3eb0_c6f7_a0b5_ed8d;
+    const TWO: u64 = 0x3eb7_1194_7cfa_26a2;
+    let folder = tempfile::tempdir().unwrap();
+    let mut db = DiskIndex::open(
+        folder.path().join("index.db"),
+        "rank",
+        DiskOptions::default(),
+    )
+    .unwrap();
+    let put = |id, text| StoreChange::Put(KnowledgeEntry::new(id, text));
+    let signature = |result: &DiskResults| {
+        result
+            .hits()
+            .iter()
+            .map(|hit| {
+                (
+                    hit.entry.id.clone(),
+                    hit.entry.text.clone(),
+                    hit.score.to_bits(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut revision = db.revision().unwrap();
+    for id in ["z", "b", "a"] {
+        revision = db
+            .apply(&revision, &[put(id, "alpha")], &DiskWork::default())
+            .unwrap();
+    }
+    let all = DiskSearchOptions::new(3).unwrap();
+    let scoped = DiskSearchOptions::new(1)
+        .unwrap()
+        .with_context(Context::new().with_entry("z"));
+    let before = [
+        ("a".to_owned(), "alpha".to_owned(), ONE),
+        ("b".to_owned(), "alpha".to_owned(), ONE),
+        ("z".to_owned(), "alpha".to_owned(), ONE),
+    ];
+    for _ in 0..2 {
+        let result = db.search("alpha", &all).unwrap();
+        assert_eq!(result.revision(), &revision);
+        assert_eq!(signature(&result), before);
+        let short = scoped.clone().with_scan_limit(2).unwrap();
+        assert!(matches!(
+            db.search("alpha", &short),
+            Err(DiskError::ScanLimit)
+        ));
+        let exact = scoped.clone().with_scan_limit(3).unwrap();
+        let result = db.search("alpha", &exact).unwrap();
+        assert_eq!(result.revision(), &revision);
+        assert_eq!(signature(&result), before[2..]);
+    }
+    let next = db
+        .apply(
+            &revision,
+            &[
+                StoreChange::Delete("a".into()),
+                put("b", "alpha beta"),
+                put("z", "alpha alpha"),
+            ],
+            &DiskWork::default(),
+        )
+        .unwrap();
+    assert_ne!(next, revision);
+    let result = db.search("alpha", &all).unwrap();
+    assert_eq!(result.revision(), &next);
+    assert_eq!(
+        signature(&result),
+        [
+            ("z".to_owned(), "alpha alpha".to_owned(), TWO),
+            ("b".to_owned(), "alpha beta".to_owned(), ONE),
+        ]
+    );
+    let result = db
+        .search("alpha", &scoped.with_scan_limit(1).unwrap())
+        .unwrap();
+    assert_eq!(
+        signature(&result),
+        [("z".to_owned(), "alpha alpha".to_owned(), TWO)]
+    );
+}

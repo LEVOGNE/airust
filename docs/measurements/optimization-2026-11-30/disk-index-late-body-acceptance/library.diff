@@ -1,0 +1,45 @@
+diff --git a/src/disk_index.rs b/src/disk_index.rs
+index b113c53..5925c61 100644
+--- a/src/disk_index.rs
++++ b/src/disk_index.rs
+@@ -428,7 +428,10 @@ impl DiskIndex {
+             .collect::<Vec<_>>()
+             .join(" OR ");
+         {
+-            let mut statement=tx.prepare("SELECT r.id,length(CAST(r.body AS BLOB)),r.body,bm25(search) FROM search JOIN records r ON r.rowid=search.rowid WHERE search MATCH ?1 ORDER BY bm25(search),r.id")?;
++            let mut statement=tx.prepare("SELECT r.id,bm25(search),r.rowid FROM search JOIN records r ON r.rowid=search.rowid WHERE search MATCH ?1 ORDER BY bm25(search),r.id")?;
++            let mut fetch = tx.prepare_cached(
++                "SELECT length(CAST(body AS BLOB)),body FROM records WHERE rowid=?1",
++            )?;
+             let mut rows = statement.query([expression])?;
+             let mut scanned = 0;
+             while let Some(row) = rows.next()? {
+@@ -438,12 +441,17 @@ impl DiskIndex {
+                 }
+                 scanned += 1;
+                 let id: String = row.get(0)?;
+-                let len = u64::try_from(row.get::<_, i64>(1)?)
++                let rowid: i64 = row.get(2)?;
++                let mut loaded = fetch.query([rowid])?;
++                let payload = loaded
++                    .next()?
++                    .ok_or(DiskError::Invalid("missing ranked row"))?;
++                let len = u64::try_from(payload.get::<_, i64>(0)?)
+                     .map_err(|_| DiskError::Invalid("negative stored length"))?;
+                 if id.len() > 4096 || len > self.options.limits.max_entry_bytes() as u64 {
+                     return Err(DiskError::Limit("stored result bytes"));
+                 }
+-                let body: String = row.get(2)?;
++                let body: String = payload.get(1)?;
+                 let entry: KnowledgeEntry =
+                     serde_json::from_str(&body).map_err(crate::input::json_error)?;
+                 if entry.id != id {
+@@ -457,7 +465,7 @@ impl DiskIndex {
+                 {
+                     continue;
+                 }
+-                let score = -row.get::<_, f64>(3)?;
++                let score = -row.get::<_, f64>(1)?;
+                 if !score.is_finite() {
+                     return Err(DiskError::Invalid("nonfinite search score"));
+                 }
