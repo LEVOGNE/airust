@@ -1,0 +1,13 @@
+diff --git a/src/versioning.rs b/src/versioning.rs
+index 98906f6..d36f6fe 100644
+--- a/src/versioning.rs
++++ b/src/versioning.rs
+@@ -374,7 +374,7 @@ impl VersionedIndex {
+             !version.deleted || version.revision > through || version.revision.0 == latest
+         });
+         let purged = before - self.versions.len();
+-        if purged > 0 {
++        if purged > usize::MAX - 1 {
+             let versions = &self.versions;
+             self.journal
+                 .retain(|record| versions.contains_key(&record.id));

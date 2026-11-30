@@ -1,0 +1,88 @@
+# AIRust 0.6.9 validation record
+
+0.6.9 follows 0.6.8 (`fbd9ff3`) with decisions the project owner delegated to the lead developer on 2026-11-30: a bound on the IDs a versioned index and a memory store track, a correction and a persistence change in the optional web terminal, and a smaller crate. Optimization candidates that were measured in the same days and not accepted are not part of this release; their records are in [measurements/optimization-2026-11-30](../measurements/optimization-2026-11-30/README.md).
+
+The bound on tracked IDs was designed and implemented by the lead developer. The web changes were implemented by a second automated agent on separate branches and read by the lead developer before they were taken over. This is the project's own work, not independent review.
+
+Host: Linux x86_64 (Ubuntu 26.04, 32 logical CPUs), shared with other agents. During the timed series nothing else was started on the host; the load before each process is recorded with the samples.
+
+## Bound on tracked IDs (new, opt-in)
+
+Rule, measuring program, summaries and the scenario output: [evidence-2026-11-30/tracked-id-bound](evidence-2026-11-30/tracked-id-bound/). The raw per-process files stay local; their checksum is in that directory.
+
+### Problem
+
+A `VersionedIndex` keeps a head for every ID it has ever seen, deleted ones included, and a `MemoryStore` is built on it. A store that keeps receiving new IDs while retention holds the number of records constant therefore grew without bound in tracked IDs, in memory and in snapshot size. The analysis report of 2026-11-29 named this; how large the growth is had not been measured.
+
+### Change
+
+Commit `778bce2`. Two additive controls, both opt-in. Without them the behaviour is as before, and the snapshot formats are unchanged.
+
+- **`VersionedIndex::purge_deleted(through)`** and **`MemoryStore::purge_forgotten(through)`** remove the head and the retained history of every ID whose deletion has a revision of at most `through`.
+  - A purged ID is unknown again: `ExpectedRevision::Absent` creates it with a new, higher revision, and a stale `Exact` revision still fails with a conflict, because the sequence never rewinds.
+  - Given up for a purged ID: the tombstone's protection against a writer that never saw the ID and creates it again.
+  - The head of the latest change is always kept. The format 1 validation requires the highest head to equal the sequence, so a purged index still writes a snapshot that this and earlier releases read.
+- **`with_tracked_id_limit(n)`** on both types rejects a new ID beyond `n` tracked IDs with `VersionError::TrackedIdLimit`, reported as `MemoryError::Limit("tracked IDs")` by the memory store, and changes nothing. IDs that are already tracked can still be written. The limit is a runtime policy and is not stored in a snapshot.
+- **Not automatic.** Retention and `forget` do not purge by themselves, because a deletion head and its `retention` record are documented behaviour that callers may rely on.
+
+### Scenario: 200,000 IDs held at 1,000 records
+
+A program outside the repository writes 200 rounds of 1,000 new IDs and applies retention to 1,000 records after each round, once without and once with a purge after every retention pass. Counts and bytes are deterministic; the durations come from one process each and are informative.
+
+| | Without purge | With purge |
+| --- | --- | --- |
+| Records at the end | 1,000 | 1,000 |
+| Tracked IDs | 200,000 | 1,001 |
+| Snapshot | 33,181,849 bytes | 332,905 bytes |
+| Resident memory of the process | 59,280 KiB | 6,776 KiB |
+| Export / import of the snapshot | 113.1 ms / 256.7 ms | 0.8 ms / 3.4 ms |
+| Purge call (1,000 IDs each, 200 calls) | | median 90.6 µs, largest 101.1 µs |
+
+- A deleted ID costs about 165 bytes in the snapshot and about 270 bytes of resident memory for these short IDs without change metadata.
+- At that rate the default import limit of 64 MiB of `MemoryStore::from_json` is reached at roughly 400,000 deleted IDs; this figure is extrapolated, not measured.
+- With a purge after every retention pass the store holds the records plus the one head of the latest change.
+
+### Cost of the change on the existing write paths
+
+Rule frozen at 2026-11-30T04:44:53Z, first sample at 04:48:00Z. Baseline `9fede70` (library source identical to 0.6.8), a byte-identical copy of the baseline program as control, candidate `778bce2`. The 0.6.6 memory cost design (100,000 records per process, three modes) with nine rounds instead of five and a control arm; 81 processes, one at a time. Deciding figures: the pooled nearest-rank p95 of the earlier records and the median over the nine processes of the process p95, for the three write modes, the retention pass and the freshness pass.
+
+| | Baseline | Control | Candidate | Candidate / baseline |
+| --- | --- | --- | --- | --- |
+| `upsert` p95, plain versioned index | 7.65 µs | 7.53 µs | 7.55 µs | 0.987 |
+| `remember` p95 without claims | 9.21 µs | 8.98 µs | 8.93 µs | 0.970 |
+| `remember` p95 with four claims | 20.45 µs | 20.62 µs | 20.39 µs | 0.997 |
+| Retention pass p95 | 21.69 ms | 21.62 ms | 21.73 ms | 1.002 |
+| Freshness pass p95 | 43.56 ms | 43.40 ms | 42.40 ms | 0.973 |
+
+- **Control.** Valid: control over baseline between 0.973 and 1.013 for all ten figures.
+- **Cost rule held.** Candidate over baseline between 0.968 and 1.002 for all ten figures, against a limit of 1.10. No cost of the change is measurable.
+- **Criterion M5.2** (`remember` with four claims at most 20 µs p95) stays missed on this host by all three arms, as recorded with 0.6.8. It is the subject of a separate item and was not changed here.
+- **Conditions.** The 1-minute load average fell from 1.96 to 1.12 during the series. It was the tail of a test run of the second agent that ended 21 seconds before the first sample; nothing ran beside the series.
+
+### Tests
+
+- **Limit.** A new ID beyond the limit is rejected and every observable state stays the same; a stale `Exact` expectation for an unknown ID is still reported as a conflict; live and deleted tracked IDs can still be written; the limit is absent after a snapshot round trip.
+- **Purge.** The bound `through` is respected; the latest change is kept when it is a deletion; history of a purged ID is gone; the written snapshot has format 1 with its highest head equal to the sequence and survives a round trip; on the original and on the restored index a stale `Exact` conflicts, `restore` reports the revision as unavailable, `delete` reports an unknown entry, and `Absent` creates the ID with a later revision.
+- **Memory store.** 200,000 IDs in 200 rounds with retention and purge stay at 1,000 records and at most 1,001 tracked IDs, the snapshot stops growing, and the checks above hold before and after export. A second test covers the limit error, the recovery through a purge and the limit after a restore.
+- **Fuzz model.** The memory campaign now sets a limit for inputs whose first byte is at least 192, purges after some steps, and checks the counts after every step.
+- **Deliberately wrong variants.** Each of five variants is detected by the tests of `tests/versioning.rs`; the diffs are in the evidence directory.
+
+| Variant | Detected by |
+| --- | --- |
+| The head of the latest change is purged as well | purge test, rolling-store test, fuzz campaign |
+| The limit also rejects IDs that are already tracked | both limit tests |
+| The history of a purged ID is kept | purge test, fuzz campaign |
+| The bound `through` is ignored | purge test |
+| The limit is off by one | both limit tests |
+
+- **Cost of the tests.** The rolling-store test takes 5.4 s natively in the test profile; the other three new tests take less than 10 ms together. In the Miri interpreter the rolling-store test runs a reduced size and took 48.6 s, the limit test 5.5 s; the group `memory` needed 662 s of its limit of 1,800 s before.
+
+## Web terminal: approved bot data and trained agents after a failed mark (corrected)
+
+Commit `2f0b0f6`, taken over from `92dabcd`. The route that adds approved bot data to the knowledge base added an item before it marked the item as added. When the mark failed, the route returned an error without retraining: the item stayed in the knowledge base without a mark, the agents answered from the old state, and the next call added the item a second time.
+
+Now an item is marked first and added afterwards, and the agents are retrained on what was accepted before the error is returned. A test fails the third of four marks with a SQLite trigger on a second connection and checks that the item is absent, that every item is in the knowledge base exactly when it is marked, and that all four agents answer as after a fresh training. On the previous code the test fails on both points; the second agent recorded that run with its own build directory.
+
+## Checks
+
+The release runs its gates on the release commit; they are listed in [RELEASE.md](RELEASE.md). Run identities and counts are in the release manifest on the [release page](https://github.com/LEVOGNE/airust/releases/tag/v0.6.9).

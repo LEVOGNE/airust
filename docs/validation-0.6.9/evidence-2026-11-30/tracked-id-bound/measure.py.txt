@@ -1,0 +1,107 @@
+import json
+import math
+import os
+import statistics
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+class MemoryCost:
+    MODES = ("versioned", "memory0", "memory4")
+    ARMS = ("baseline", "control", "candidate")
+    ROUNDS = 9
+    LIMIT = 1.10
+
+    def __init__(self, directory):
+        self.root = Path(__file__).resolve().parent
+        self.directory = Path(directory)
+        self.cells = [(arm, mode) for arm in self.ARMS for mode in self.MODES]
+
+    def measure(self):
+        subprocess.run(["sha256sum", "--quiet", "-c", "frozen.sha256"], cwd=self.root, check=True)
+        self.directory.mkdir(exist_ok=False)
+        with (self.directory / "runs.txt").open("x") as runs:
+            for round_number in range(self.ROUNDS):
+                start = round_number % len(self.cells)
+                for arm, mode in self.cells[start:] + self.cells[:start]:
+                    locks = [str(path) for path in (self.root.parents[1] / ".testctl/lock", self.root.parents[2] / "airust-opt/.testctl/lock") if path.exists()]
+                    if locks:
+                        raise RuntimeError(f"test control is active: {locks}")
+                    runs.write(f"{round_number} {arm} {mode} {datetime.now(timezone.utc).isoformat()} load1={os.getloadavg()[0]:.2f}\n")
+                    runs.flush()
+                    output = subprocess.run([str(self.root / "bin" / arm), mode], capture_output=True, text=True, check=True).stdout
+                    with (self.directory / f"round-{round_number}-{arm}-{mode}.json").open("x") as target:
+                        target.write(output)
+
+    @staticmethod
+    def rank(values, p):
+        ordered = sorted(values)
+        return ordered[math.ceil(len(ordered) * p) - 1]
+
+    def runs(self, arm, mode):
+        paths = sorted(self.directory.glob(f"round-*-{arm}-{mode}.json"))
+        if len(paths) != self.ROUNDS:
+            raise ValueError(f"{arm}/{mode}: {len(paths)} of {self.ROUNDS} processes")
+        return [json.loads(path.read_text()) for path in paths]
+
+    def quantities(self, arm):
+        data = {mode: self.runs(arm, mode) for mode in self.MODES}
+        result = {}
+        for mode, runs in data.items():
+            result[mode] = {
+                "pooled_p95": self.rank([v for run in runs for v in run["op_latency_us"]], 0.95),
+                "pooled_p50": self.rank([v for run in runs for v in run["op_latency_us"]], 0.50),
+                "process_p95": [self.rank(run["op_latency_us"], 0.95) for run in runs],
+                "rss_growth": [run["extra"]["rss_after_build_bytes"] - run["rss_baseline_bytes"] for run in runs],
+            }
+            result[mode]["median_process_p95"] = statistics.median(result[mode]["process_p95"])
+        for name in ("retention_pass_ms", "freshness_pass_ms"):
+            per_process = [[v for v in run["extra"][name]] for mode in ("memory0", "memory4") for run in data[mode]]
+            result[name] = {
+                "pooled_p95": self.rank([v for values in per_process for v in values], 0.95),
+                "process_p95": [self.rank(values, 0.95) for values in per_process],
+            }
+            result[name]["median_process_p95"] = statistics.median(result[name]["process_p95"])
+        growth = {mode: statistics.median(result[mode]["rss_growth"]) for mode in self.MODES}
+        result["criteria"] = {
+            "M5.1_remember0_over_upsert_p95": result["memory0"]["pooled_p95"] / result["versioned"]["pooled_p95"],
+            "M5.2_remember4_p95_us": result["memory4"]["pooled_p95"],
+            "M5.3_memory0_over_versioned_rss": growth["memory0"] / growth["versioned"],
+            "M5.4_freshness_pass_p95_ms": result["freshness_pass_ms"]["pooled_p95"],
+            "M5.5_retention_pass_p95_ms": result["retention_pass_ms"]["pooled_p95"],
+        }
+        return result
+
+    def analyze(self):
+        arms = {arm: self.quantities(arm) for arm in self.ARMS}
+        names = (*self.MODES, "retention_pass_ms", "freshness_pass_ms")
+        ratios = {arm: {name: {key: arms[arm][name][key] / arms["baseline"][name][key] for key in ("pooled_p95", "median_process_p95")}
+                        for name in names} for arm in ("control", "candidate")}
+        control = sorted(f"{name}/{key}" for name, values in ratios["control"].items() for key, ratio in values.items()
+                         if ratio > self.LIMIT or ratio < 1 / self.LIMIT)
+        cost = sorted(f"{name}/{key}" for name, values in ratios["candidate"].items() for key, ratio in values.items() if ratio > self.LIMIT)
+        outcome = "not decidable on this host" if control else ("cost rule failed" if cost else "cost rule held")
+        loads = [float(line.rsplit("load1=", 1)[1]) for line in (self.directory / "runs.txt").read_text().splitlines()]
+        report = {"outcome": outcome, "control_outside_band": control, "cost_above_limit": cost, "ratios_to_baseline": ratios,
+                  "load1_range": [min(loads), max(loads)], "processes": len(loads), "arms": arms}
+        with (self.directory / "summary.json").open("x") as target:
+            json.dump(report, target, indent=1)
+            target.write("\n")
+        print(json.dumps({key: report[key] for key in ("outcome", "control_outside_band", "cost_above_limit", "ratios_to_baseline", "load1_range", "processes")}, indent=1))
+        print(json.dumps({arm: arms[arm]["criteria"] for arm in self.ARMS}, indent=1))
+
+
+class Command:
+    def main(self, arguments):
+        if len(arguments) != 2 or arguments[0] not in ("measure", "analyze"):
+            raise SystemExit("usage: memory_cost3.py measure|analyze DIRECTORY")
+        cost = MemoryCost(arguments[1])
+        if arguments[0] == "measure":
+            cost.measure()
+        cost.analyze()
+
+
+if __name__ == "__main__":
+    Command().main(sys.argv[1:])

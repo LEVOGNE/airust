@@ -1,0 +1,14 @@
+[package]
+name = "opt01-scenario"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+airust = { path = "../src-candidate", default-features = false, features = ["memory"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[workspace]

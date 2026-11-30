@@ -1,0 +1,96 @@
+#![forbid(unsafe_code)]
+use airust::{
+    memory::{MemoryStore, RetentionPolicy},
+    versioning::{ChangeMetadata, ExpectedRevision, Revision},
+    KnowledgeEntry,
+};
+use std::{error::Error, time::Instant};
+
+struct Scenario {
+    rounds: usize,
+    batch: usize,
+    purge: bool,
+}
+
+impl Scenario {
+    fn rss_kib() -> u64 {
+        std::fs::read_to_string("/proc/self/status")
+            .ok()
+            .and_then(|text| {
+                text.lines()
+                    .find(|line| line.starts_with("VmRSS:"))
+                    .and_then(|line| line.split_whitespace().nth(1)?.parse().ok())
+            })
+            .unwrap_or(0)
+    }
+
+    fn run(&self) -> Result<(), Box<dyn Error>> {
+        let policy = RetentionPolicy {
+            max_records: Some(self.batch),
+            max_age_seconds: None,
+        };
+        let mut store = MemoryStore::new();
+        let mut purge_ns = Vec::new();
+        let mut purged_ids = 0;
+        let started = Instant::now();
+        for round in 0..self.rounds {
+            for n in 0..self.batch {
+                let id = format!("r{round}-{n}");
+                store.remember(
+                    KnowledgeEntry::new(&id, format!("memory record {id}")),
+                    vec![],
+                    vec![],
+                    ExpectedRevision::Absent,
+                    ChangeMetadata::default(),
+                    (round * self.batch + n) as u64,
+                )?;
+            }
+            store.apply_retention(&policy, ((round + 1) * self.batch) as u64, false)?;
+            if self.purge {
+                let through = Revision::new(store.versioned().sequence())?;
+                let start = Instant::now();
+                purged_ids += store.purge_forgotten(through);
+                purge_ns.push(start.elapsed().as_nanos() as u64);
+            }
+        }
+        let elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
+        let rss_kib = Self::rss_kib();
+        let start = Instant::now();
+        let json = store.to_json()?;
+        let export_ms = start.elapsed().as_secs_f64() * 1000.0;
+        let start = Instant::now();
+        let restored = MemoryStore::from_json_with_limit(&json, usize::MAX)?;
+        let import_ms = start.elapsed().as_secs_f64() * 1000.0;
+        purge_ns.sort_unstable();
+        println!(
+            "{{\"purge\":{},\"rounds\":{},\"batch\":{},\"ids_written\":{},\"records\":{},\"tracked_ids\":{},\"purged_ids\":{},\"snapshot_bytes\":{},\"rss_kib\":{},\"elapsed_ms\":{:.1},\"export_ms\":{:.1},\"import_ms\":{:.1},\"restored_tracked_ids\":{},\"purge_calls\":{},\"purge_median_us\":{:.1},\"purge_max_us\":{:.1}}}",
+            self.purge,
+            self.rounds,
+            self.batch,
+            self.rounds * self.batch,
+            store.len(),
+            store.versioned().tracked_ids(),
+            purged_ids,
+            json.len(),
+            rss_kib,
+            elapsed_ms,
+            export_ms,
+            import_ms,
+            restored.versioned().tracked_ids(),
+            purge_ns.len(),
+            purge_ns.get(purge_ns.len() / 2).copied().unwrap_or(0) as f64 / 1000.0,
+            purge_ns.last().copied().unwrap_or(0) as f64 / 1000.0,
+        );
+        Ok(())
+    }
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let purge = std::env::args().nth(1).as_deref() == Some("purge");
+    Scenario {
+        rounds: 200,
+        batch: 1000,
+        purge,
+    }
+    .run()
+}

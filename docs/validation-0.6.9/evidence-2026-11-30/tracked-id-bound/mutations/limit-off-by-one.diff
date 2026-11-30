@@ -1,0 +1,13 @@
+diff --git a/src/versioning.rs b/src/versioning.rs
+index 98906f6..771ff85 100644
+--- a/src/versioning.rs
++++ b/src/versioning.rs
+@@ -426,7 +426,7 @@ impl VersionedIndex {
+         let normalized = validate_entry(&entry)?;
+         let revision = self.prepare(&entry.id, expected)?;
+         if let Some(limit) = self.tracked_id_limit {
+-            if self.versions.len() >= limit && !self.versions.contains_key(&entry.id) {
++            if self.versions.len() > limit && !self.versions.contains_key(&entry.id) {
+                 return Err(VersionError::TrackedIdLimit(limit));
+             }
+         }
