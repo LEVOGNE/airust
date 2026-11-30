@@ -390,7 +390,7 @@
         8
       ],
       "name": "Break down the memory of the lexical index",
-      "status": "stage_1_measured_stage_2_candidate_009f051_passed_its_rule_and_was_not_accepted_next_candidate_in_preparation",
+      "status": "stage_1_measured_stage_2_closed_as_negative_result_larger_layout_change_needs_user_decision",
       "depends_on": [
         "ASSET1"
       ],
@@ -399,10 +399,11 @@
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
       "evidence": [
         "docs/measurements/optimization-2026-11-30/index-memory-breakdown/",
-        "docs/measurements/optimization-2026-11-30/document-term-slice/"
+        "docs/measurements/optimization-2026-11-30/document-term-slice/",
+        "docs/measurements/optimization-2026-11-30/term-lookup-microbenchmark/"
       ],
-      "result": "Stage 2 candidate 009f051 (sorted boxed slice per document) against fbd9ff3 under rule 3521c4ba: live heap -3.7 % to -38.4 % in 8 of 8 shapes, all 24 pooled p95 cost limits held (largest 1.086). Not accepted: the pooled search limit was blind to short queries; the median of a one-term search rose by more than 10 % in 10 of 16 cells and of a 32-term search in 12 of 16 (up to 1.36).",
-      "proposal": "Further candidate with a compact table and a forward search for sorted query terms, under a rule with a limit per corpus, ranker and query case. In preparation by the analysis agent."
+      "result": "Stage 2 candidate 009f051 (sorted boxed slice per document) against fbd9ff3 under rule 3521c4ba: live heap -3.7 % to -38.4 % in 8 of 8 shapes, all 24 pooled p95 cost limits held (largest 1.086). Not accepted: the pooled search limit was blind to short queries; the median of a one-term search rose by more than 10 % in 10 of 16 cells and of a 32-term search in 12 of 16 (up to 1.36). Two lookup micro-benchmarks followed (2026-11-30). Under the go criterion of rule 98cb835b (median at most 1.15 times BTreeMap::get in each of 70 cells) none of six flat lookup routines passed: 12 to 28 cells above the limit, largest ratios 2.78 to 10.45. Stage 2 is closed; the term table stays a BTreeMap.",
+      "proposal": "Further memory savings would need document ordinals in the postings, which changes the core layout. Not started; a decision for the project owner."
     },
     {
       "id": "OPT02",
@@ -498,13 +499,18 @@
       "priority": "P2",
       "category": 8,
       "name": "Parallel preparation while building the index",
-      "status": "hypothesis_open_measure_phases_after_0.6.8",
+      "status": "closed_not_worthwhile_bound_computed_from_published_samples",
       "depends_on": [
         "OPT07"
       ],
       "observed": "Validation, normalization, tokenization and insertion run serially (src/index.rs). The parallelizable share is a hypothesis.",
       "acceptance": "Parsing, document preparation and insertion measured separately first. With 1, 2, 8 and 32 threads the signatures, the first reported error and the order stay the same; accepted only with a measured build-time gain and documented peak resident memory.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "result": "From the published 0.6.8 samples: text::normalize is 20.5 % of Engine::from_entries on the German corpus (9.0 % on ASCII), so eight threads normalizing in parallel bound the build gain at 1.22 (1.09). Below the threshold of 1.5 set beforehand for proposing a new public function with threads in the core. Texts that take the previous normalization path spend about 48 % of the build there (bound 1.73); the lever is the normalization itself.",
+      "evidence": [
+        "docs/measurements/optimization-2026-11-30/README.md",
+        "docs/validation-0.6.8/evidence-2026-11-29/unicode-normalization/"
+      ]
     },
     {
       "id": "OPT12",
@@ -524,10 +530,25 @@
       "priority": "P3",
       "category": 8,
       "name": "Web training after one new example retrains everything",
-      "status": "reported_unmeasured_open",
-      "observed": "A successful insert copies all examples and retrains every agent under the write lock (src/web/routes.rs, src/web/state.rs).",
+      "status": "prepared_by_the_analysis_agent_branch_after_the_last_OPT10_series",
+      "observed": "A successful insert copies all examples and retrains every agent under the write lock (src/web/routes.rs, src/web/state.rs). Reading the code for it on bd44097 found an error path in add_to_kb (src/web/bots/routes.rs): an item is added to the knowledge base before it is marked; when the mark fails the route returns without retraining, and the item would be added twice by the next call.",
       "acceptance": "After a series of single inserts the IDs, predictions, weights and agent states equal a complete training; insert time and the wait of parallel chat requests measured at 1,000 and 100,000 examples.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "proposal": "Two commits: first the correction of the add_to_kb error path with a test that fails on master, then append instead of a complete retraining in the two routes that add exactly one example (add_training_data, add_knowledge), with route-level tests against a fresh training. Cost gate: the first chat request after an insert."
+    },
+    {
+      "id": "WEBKB1",
+      "priority": "P2",
+      "category": 5,
+      "name": "Web terminal: knowledge added through two routes is not persisted",
+      "status": "awaiting_user_decision",
+      "observed": "Read from the code on bd44097, not reproduced in a run: add_knowledge (src/web/routes.rs) and add_to_kb (src/web/bots/routes.rs) change only the knowledge base in memory; add_to_kb also marks the approved rows as added. rebuild_kb_from_db loads the embedded examples and the training_data table only and runs at server start and after delete_training_data. Entries added through these two routes are therefore gone after a restart or the next deletion, and the approved rows stay marked and are not added again. Whether this is intended is not documented.",
+      "options": [
+        "Persist such entries (for example in training_data) so that a rebuild restores them",
+        "Keep the behaviour and document these two routes as session-only"
+      ],
+      "decision_needed": "A correction changes what the knowledge base is rebuilt from, which is a persistence change of the optional web feature and needs the owner's approval.",
+      "source": "Found by the analysis agent on 2026-11-30 while preparing OPT13; confirmed by the lead developer by reading the code."
     },
     {
       "id": "OPT05",
@@ -742,7 +763,7 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 to 0.6.8 are published and closed. Measured on 2026-11-30 without a release (docs/measurements/optimization-2026-11-30/): both OPT10 lab variants failed their p95 rules, the second one only through single disturbed processes; OPT03 stage 2 passed its rule and was not accepted. In preparation by the analysis agent: the OPT10 library branch with the last, control-armed series; a second lookup micro-benchmark that decides whether OPT03 stage 2 gets a further candidate. MIRI1 before adding tests to tests/core.rs; PKG1 before the package grows further; SCHED1. OPT01 and MEMCOST1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.8 are published and closed. Measured or decided on 2026-11-30 without a release (docs/measurements/optimization-2026-11-30/): both OPT10 lab variants failed their p95 rules, the second one only through single disturbed processes; OPT03 stage 2 is closed as a negative result after two lookup micro-benchmarks; OPT08 is closed as not worthwhile. Running: the last OPT10 series as the acceptance measurement of branch opt/OPT-10 (d9ed83f) with a control arm. Next for the analysis agent: OPT13 (web training) with a correction of the add_to_kb error path first. MIRI1: split of the Miri group core in verification. PKG1 before the package grows further; SCHED1. OPT01, MEMCOST1 and WEBKB1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.8/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.8",

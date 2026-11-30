@@ -1,0 +1,308 @@
+use std::collections::BTreeMap;
+use std::hint::black_box;
+use std::sync::Arc;
+use std::time::Instant;
+
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 >> 33
+    }
+    fn below(&mut self, bound: usize) -> usize {
+        (self.next() % bound as u64) as usize
+    }
+    fn within(&mut self, low: usize, high: usize) -> usize {
+        low + self.below((high - low).max(1))
+    }
+    fn third(&mut self, part: usize, n: usize) -> usize {
+        let low = part * n / 3;
+        self.within(low, ((part + 1) * n / 3).max(low + 1)).min(n - 1)
+    }
+}
+
+struct Vocabulary {
+    words: Vec<Arc<str>>,
+}
+
+impl Vocabulary {
+    fn new(size: usize, rng: &mut Rng) -> Self {
+        let mut seen = std::collections::BTreeSet::new();
+        let mut words = Vec::with_capacity(size);
+        while words.len() < size {
+            let length = 3 + rng.below(10);
+            let word: String = (0..length).map(|_| char::from(b'a' + rng.below(26) as u8)).collect();
+            if seen.insert(word.clone()) {
+                words.push(Arc::from(word.as_str()));
+            }
+        }
+        Self { words }
+    }
+}
+
+struct Table {
+    tree: BTreeMap<Arc<str>, usize>,
+    slice: Box<[(Arc<str>, usize)]>,
+    keys: Box<[Arc<str>]>,
+    counts: Box<[usize]>,
+}
+
+#[derive(Clone, Copy)]
+enum Method {
+    Tree,
+    Binary,
+    Gallop,
+    Block8,
+    Block16,
+    Linear,
+    SplitBlock8,
+    SplitBlock16,
+    SplitLinear,
+}
+
+const METHODS: [(Method, &str); 9] = [
+    (Method::Tree, "tree"),
+    (Method::Binary, "binary"),
+    (Method::Gallop, "gallop"),
+    (Method::Block8, "block8"),
+    (Method::Block16, "block16"),
+    (Method::Linear, "linear"),
+    (Method::SplitBlock8, "split_block8"),
+    (Method::SplitBlock16, "split_block16"),
+    (Method::SplitLinear, "split_linear"),
+];
+
+impl Table {
+    fn new(size: usize, vocabulary: &Vocabulary, rng: &mut Rng, scratch: &mut Vec<usize>) -> Self {
+        let n = vocabulary.words.len();
+        for i in 0..size {
+            let j = i + rng.below(n - i);
+            scratch.swap(i, j);
+        }
+        let tree: BTreeMap<Arc<str>, usize> = scratch[..size]
+            .iter()
+            .map(|&i| (Arc::clone(&vocabulary.words[i]), 1 + rng.below(5)))
+            .collect();
+        let slice: Box<[(Arc<str>, usize)]> = tree.iter().map(|(w, c)| (Arc::clone(w), *c)).collect();
+        let keys: Box<[Arc<str>]> = tree.keys().cloned().collect();
+        let counts: Box<[usize]> = tree.values().copied().collect();
+        Self { tree, slice, keys, counts }
+    }
+
+    fn key(&self, index: usize) -> &Arc<str> {
+        &self.slice[index].0
+    }
+
+    fn lookup(&self, method: Method, word: &str, from: &mut usize) -> Option<usize> {
+        match method {
+            Method::Tree => self.tree.get(word).copied(),
+            Method::Binary => self
+                .slice
+                .binary_search_by(|(term, _)| term.as_ref().cmp(word))
+                .ok()
+                .map(|i| self.slice[i].1),
+            Method::Gallop => self.gallop(word, from),
+            Method::Block8 => self.block::<8>(word, from),
+            Method::Block16 => self.block::<16>(word, from),
+            Method::Linear => self.block::<{ usize::MAX }>(word, from),
+            Method::SplitBlock8 => self.split_block::<8>(word, from),
+            Method::SplitBlock16 => self.split_block::<16>(word, from),
+            Method::SplitLinear => self.split_block::<{ usize::MAX }>(word, from),
+        }
+    }
+
+    fn split_block<const B: usize>(&self, word: &str, from: &mut usize) -> Option<usize> {
+        let keys = &self.keys;
+        let mut start = *from;
+        if B != usize::MAX {
+            while start + B <= keys.len() && keys[start + B - 1].as_ref() < word {
+                start += B;
+            }
+        }
+        let end = if B == usize::MAX { keys.len() } else { (start + B).min(keys.len()) };
+        let mut index = start;
+        while index < end {
+            match keys[index].as_ref().cmp(word) {
+                std::cmp::Ordering::Less => index += 1,
+                std::cmp::Ordering::Equal => {
+                    *from = index + 1;
+                    return Some(self.counts[index]);
+                }
+                std::cmp::Ordering::Greater => break,
+            }
+        }
+        *from = index;
+        None
+    }
+
+    fn gallop(&self, word: &str, from: &mut usize) -> Option<usize> {
+        let terms = &self.slice[*from..];
+        let mut bound = 1;
+        while bound <= terms.len() && terms[bound - 1].0.as_ref() < word {
+            bound *= 2;
+        }
+        let low = bound / 2;
+        let high = bound.min(terms.len());
+        match terms[low..high].binary_search_by(|(term, _)| term.as_ref().cmp(word)) {
+            Ok(i) => {
+                *from += low + i + 1;
+                Some(terms[low + i].1)
+            }
+            Err(i) => {
+                *from += low + i;
+                None
+            }
+        }
+    }
+
+    fn block<const B: usize>(&self, word: &str, from: &mut usize) -> Option<usize> {
+        let terms = &self.slice;
+        let mut start = *from;
+        if B != usize::MAX {
+            while start + B <= terms.len() && terms[start + B - 1].0.as_ref() < word {
+                start += B;
+            }
+        }
+        let end = if B == usize::MAX { terms.len() } else { (start + B).min(terms.len()) };
+        let mut index = start;
+        while index < end {
+            match terms[index].0.as_ref().cmp(word) {
+                std::cmp::Ordering::Less => index += 1,
+                std::cmp::Ordering::Equal => {
+                    *from = index + 1;
+                    return Some(terms[index].1);
+                }
+                std::cmp::Ordering::Greater => break,
+            }
+        }
+        *from = index;
+        None
+    }
+}
+
+fn percentile(sorted: &[f64], fraction: f64) -> f64 {
+    sorted[((sorted.len() - 1) as f64 * fraction).ceil() as usize]
+}
+
+fn report(config: &str, size: usize, case: &str, method: &str, lookups: usize, mut samples: Vec<f64>, checksum: usize) {
+    let raw = samples.clone();
+    samples.sort_by(f64::total_cmp);
+    println!(
+        "{{\"config\":\"{config}\",\"size\":{size},\"case\":\"{case}\",\"method\":\"{method}\",\"lookups_per_sample\":{lookups},\"checksum\":{checksum},\"ns_per_lookup\":{raw:?},\"median\":{},\"p95\":{}}}",
+        percentile(&samples, 0.5),
+        percentile(&samples, 0.95)
+    );
+}
+
+const SAMPLES: usize = 30;
+const MIN_LOOKUPS: usize = 16_000;
+
+struct Probes {
+    words: Vec<Vec<Arc<str>>>,
+}
+
+impl Probes {
+    fn absent(word: &Arc<str>) -> Arc<str> {
+        Arc::from(format!("{word}~").as_str())
+    }
+
+    fn build(case: &str, tables: &[Table], order: &[usize], rng: &mut Rng) -> Self {
+        let words = order
+            .iter()
+            .map(|&t| {
+                let table = &tables[t];
+                let n = table.slice.len();
+                match case {
+                    "first" => vec![Arc::clone(table.key(0))],
+                    "front_third" => vec![Arc::clone(table.key(rng.third(0, n)))],
+                    "middle_third" => vec![Arc::clone(table.key(rng.third(1, n)))],
+                    "back_third" => vec![Arc::clone(table.key(rng.third(2, n)))],
+                    "last" => vec![Arc::clone(table.key(n - 1))],
+                    "absent_below" => vec![Arc::from("a")],
+                    "absent_inside" => vec![Self::absent(table.key(rng.below(n)))],
+                    "absent_above" => vec![Arc::from("zzzzzzzzzzzzz")],
+                    "sorted3" | "sorted32" => {
+                        let picks = if case == "sorted3" { 3 } else { 32 };
+                        let mut words: Vec<Arc<str>> = (0..picks)
+                            .map(|i| {
+                                let low = i * n / picks;
+                                let high = ((i + 1) * n / picks).max(low + 1).min(n);
+                                let key = table.key(rng.within(low.min(n - 1), high));
+                                if i % 2 == 0 { Arc::clone(key) } else { Self::absent(key) }
+                            })
+                            .collect();
+                        words.sort();
+                        words.dedup();
+                        words
+                    }
+                    _ => unreachable!(),
+                }
+            })
+            .collect();
+        Self { words }
+    }
+}
+
+fn run_case(config: &str, size: usize, case: &str, tables: &[Table], order: &[usize], rng: &mut Rng) {
+    let probes = Probes::build(case, tables, order, rng);
+    let per_pass: usize = probes.words.iter().map(Vec::len).sum();
+    let repeat = MIN_LOOKUPS.div_ceil(per_pass);
+    let lookups = per_pass * repeat;
+    for (method, label) in METHODS {
+        let mut samples = Vec::with_capacity(SAMPLES);
+        let mut checksum = 0usize;
+        for round in 0..=SAMPLES {
+            let start = Instant::now();
+            let mut sum = 0usize;
+            for _ in 0..repeat {
+                for (&t, words) in order.iter().zip(&probes.words) {
+                    let table = &tables[t];
+                    let mut from = 0;
+                    for word in words {
+                        let found = table.lookup(method, black_box(word.as_ref()), &mut from);
+                        sum = sum.wrapping_add(found.unwrap_or(0));
+                    }
+                }
+            }
+            let elapsed = start.elapsed().as_nanos() as f64 / lookups as f64;
+            if round > 0 {
+                samples.push(elapsed);
+                checksum = black_box(sum);
+            }
+        }
+        report(config, size, case, label, lookups, samples, checksum);
+    }
+}
+
+fn main() {
+    let mut rng = Rng(0x0003_10c2);
+    let vocabulary = Vocabulary::new(2000, &mut rng);
+    let mut scratch: Vec<usize> = (0..vocabulary.words.len()).collect();
+    let configurations: [(&str, usize, usize); 9] = [
+        ("warm", 256, 4),
+        ("warm", 256, 16),
+        ("warm", 256, 40),
+        ("warm", 256, 128),
+        ("warm", 256, 512),
+        ("warm", 256, 1600),
+        ("cold", 20_000, 40),
+        ("cold", 5_000, 160),
+        ("cold", 80_000, 10),
+    ];
+    let cases = [
+        "first", "front_third", "middle_third", "back_third", "last",
+        "absent_below", "absent_inside", "absent_above", "sorted3", "sorted32",
+    ];
+    for (config, count, size) in configurations {
+        let tables: Vec<Table> = (0..count).map(|_| Table::new(size, &vocabulary, &mut rng, &mut scratch)).collect();
+        let mut order: Vec<usize> = (0..count).collect();
+        for i in (1..order.len()).rev() {
+            let j = rng.below(i + 1);
+            order.swap(i, j);
+        }
+        for case in cases {
+            run_case(config, size, case, &tables, &order, &mut rng);
+        }
+    }
+    black_box(vocabulary.words.len());
+}

@@ -1,8 +1,8 @@
 # Optimization measurements of 2026-11-30
 
-Four measurement series on items of the analysis report of 2026-11-29. None of them changed the library: two variants of one idea failed their frozen rules, one candidate passed its rule and was still not accepted, and one is a memory breakdown without a code change. They are recorded here so that the negative results and their numbers are not lost.
+Measurements on items of the analysis report of 2026-11-29: two lab variants of one disk-index idea that failed their frozen rules, a memory breakdown of the lexical index, a candidate for it that passed its rule and was still not accepted, two lookup micro-benchmarks that closed that candidate's line, and one item closed from samples that were already published. None of them changed the library. They are recorded here so that the negative results and their numbers are not lost.
 
-The candidates and measuring programs were written by a second automated agent. The lead developer read the code and the rules before the measurements, recomputed the rule figures of both disk-index series from the raw samples and decided. This is the project's own work, not independent review.
+The candidates and measuring programs were written by a second automated agent. The lead developer read the code and the rules before the measurements, recomputed the deciding figures of the disk-index series and of the second micro-benchmark from the raw samples and decided. This is the project's own work, not independent review.
 
 Host: Linux x86_64 (Ubuntu 26.04, 32 logical CPUs), shared with other agents. During the timed series nothing else was started; the 1-minute load average is recorded with the samples. The series ran once each. Nothing was repeated. All workloads are synthetic.
 
@@ -96,6 +96,44 @@ The candidate stores the per-document term table as a sorted boxed slice instead
   In the base corpus a BM25 search for one frequent term went from 251.6 µs to 281.8 µs and one for 32 terms from 16.59 ms to 21.92 ms. Short queries are the common case, so the candidate was not accepted. The weakness was in the rule, which the lead developer had approved; later rules bound every query case separately.
 - **Cause, derived from the code and not measured:** for up to 32 query terms the search looks up each term in the document's table. The binary search over 24-byte elements replaces a tree lookup that starts at the smallest keys; the 320-term case walks the table itself and gains.
 - **Other cost.** The bytes allocated during a build rose by a factor of 1.01 to 1.17, because each table is collected into the slice once.
-- **Open.** A further candidate with a compact table and a forward search for sorted query terms is being prepared, under a rule with a limit per corpus, ranker and query case.
+- **Follow-up.** Two lookup micro-benchmarks looked for a flat lookup that keeps up with the tree and found none; see the next section. The candidate line is closed.
 - **Platform note.** The frozen reference file of these 3,792 cases has the SHA-256 `bf280075…` on this Linux host for the historical source, the baseline and the candidate alike, while the hash published for macOS arm64 was `22e4991a…`. The cause was not investigated; a different rounding of `f64::ln` in the two system libraries is a guess.
 - **Conditions.** The 1-minute load average was between 0.13 and 1.18.
+
+## Lexical index: lookup micro-benchmarks (no go; the slice line is closed)
+
+Directory: [term-lookup-microbenchmark](term-lookup-microbenchmark/). Two programs that use the standard library only and measure a single lookup of a term in a per-document table, in nanoseconds per lookup, against `BTreeMap::get`. They were written to explain the loss of the slice candidate and to decide whether a further candidate is worth building. A micro-benchmark does not decide an acceptance; that stays with a search measurement that bounds every query case.
+
+Design of both runs: tables drawn from a shared vocabulary of 2,000 interned words; a warm configuration (256 tables per size) and a cold one whose tables together exceed the cache of a core (20,000 tables of 40 terms, 5,000 of 160, 80,000 of 10) visited in a fixed shuffled order; ten cases per size (first and last key, a random key in each third, missing below, inside and above, sorted sequences of 3 and 32 words); at least 16,000 lookups per sample, 30 samples per row, one process per run. The checksums of every case were identical across all methods.
+
+- **Run 1** (rule `ae824743…`, frozen at 2026-11-30T01:25:07Z; 90 cells): the binary search of the candidate was above 1.15 times the tree in 62 cells and a galloping forward search in 47, with ratios from 0.34 to 7.45. Neither replaces the tree.
+- **Run 2** (rule `98cb835b…`, frozen at 2026-11-30T01:49:19Z, with a go criterion fixed before the run): a candidate is one routine for all cases and passes only if its median is at most 1.15 times the tree's in every one of 70 deciding cells. Six candidates: block-wise forward search with blocks of 8 and 16 and a linear forward search, each on the 24-byte pairs and on separate key and count arrays.
+
+| Candidate | Cells above 1.15 of 70 | Largest ratio |
+| --- | --- | --- |
+| Blocks of 8 | 15 | 3.74 |
+| Blocks of 16 | 16 | 2.81 |
+| Linear | 28 | 10.45 |
+| Blocks of 8, separate keys | 12 | 3.63 |
+| Blocks of 16, separate keys | 12 | 2.78 |
+| Linear, separate keys | 28 | 9.56 |
+
+- **Result: no go.** No candidate meets the criterion. The two best ones miss 12 cells each, and in 7 cells none of the six stays within the limit.
+- **Where a flat table wins and where it loses.** On cold tables of 40 terms, the shape of the base corpus, the two block searches on separate keys were faster than the tree in all ten cases (ratio at most 0.93). They lose mostly for keys in the last third and at the end, on cold tables of 160 terms (up to 3.63) and on warm tables of 16 to 128 terms (up to 2.78), where the cost of a flat search grows with the position and the tree absorbs it with its levels.
+- **Decision.** The per-document term table stays a `BTreeMap`. The slice candidate `009f051` remains a data set: 4 % to 12 % less live heap on seven corpus shapes and 38 % on single-word documents, paid for with slower lookups. Saving this memory would need a layout with document ordinals in the postings, which changes the core and is a decision for the project owner.
+- **Conditions.** The 1-minute load average was 0.32 before the first run and 0.72 after it, 0.00 before the second and 0.96 after it.
+
+## Parallel normalization while building the index (closed without a new measurement)
+
+The analysis report proposed to prepare documents in parallel during an index build. Before building a phase measurement, the share of `text::normalize` in `Engine::from_entries` was computed from the published samples of the [0.6.8 validation record](../../validation-0.6.8/README.md) (candidate arm, 105 normalization and 49 build samples per corpus; the library source is unchanged since then). With share p, a build cannot gain more than 1/(1 − p + p/8) from eight threads that normalize in parallel.
+
+| Corpus | Normalization median | Build median | Share | Upper bound with 8 threads |
+| --- | --- | --- | --- | --- |
+| German words with umlauts | 127.3 ms | 621.5 ms | 0.205 | 1.22 |
+| Pure ASCII | 33.2 ms | 368.9 ms | 0.090 | 1.09 |
+| Ligature word first | 470.8 ms | 977.7 ms | 0.482 | 1.73 |
+| No ASCII space | 458.6 ms | 954.4 ms | 0.480 | 1.73 |
+
+- **Decision.** Closed as not worthwhile: for clean German text the bound is 1.22, below the threshold of 1.5 that was to justify a proposal for a new public function with threads in the core. The threshold was set before these figures were looked at.
+- **What the figures show besides.** Where a text falls back to the previous normalization path, normalization is about half of the build. The lever there is the normalization itself, not threads. How common such texts are can only be seen on a real corpus.
+- **Limit.** The share is an estimate from two separately timed metrics of the same process, not a phase measurement inside the build. Over the seven processes it was between 0.197 and 0.215 for the German corpus.
