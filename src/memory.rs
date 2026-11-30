@@ -288,6 +288,15 @@ impl MemoryStore {
         self
     }
 
+    pub fn with_tracked_id_limit(mut self, limit: usize) -> Self {
+        self.index = self.index.with_tracked_id_limit(limit);
+        self
+    }
+
+    pub fn purge_forgotten(&mut self, through: Revision) -> usize {
+        self.index.purge_deleted(through)
+    }
+
     pub fn with_limits(mut self, limits: MemoryLimits) -> Result<Self, MemoryError> {
         if limits.max_records == 0 || limits.max_single_valued < self.single_valued.len() {
             return Err(MemoryError::Invalid("memory limits"));
@@ -408,7 +417,13 @@ impl MemoryStore {
             return Err(MemoryError::Rejected(conflicts));
         }
         let id = entry.id.clone();
-        let revision = self.index.upsert(entry, expected, change)?;
+        let revision = self
+            .index
+            .upsert(entry, expected, change)
+            .map_err(|error| match error {
+                VersionError::TrackedIdLimit(_) => MemoryError::Limit("tracked IDs"),
+                other => MemoryError::Version(other),
+            })?;
         let marked = self.release(&id);
         for claim in &claims {
             self.claims.insert(claim, &id);

@@ -82,6 +82,25 @@ Versions 0.6.4 and 0.6.5 kept a marker when its superseding record was removed o
 - **Pinned records** are never removed.
 - **Every removal** is listed in the `RetentionReport` with reason `Age` or `Capacity`, and is recorded as a versioned deletion with change reason `retention`.
 - **`dry_run`** reports the same list and changes nothing.
+- **Removed IDs stay tracked.** A removed or forgotten record keeps a deletion head in the versioned index, so a store that keeps receiving new IDs grows in tracked IDs and in snapshot size even when retention holds the number of records constant. `purge_forgotten(through)` releases the IDs deleted up to revision `through`; `with_tracked_id_limit(n)` makes `remember` fail with `MemoryError::Limit("tracked IDs")` for a new ID beyond `n`, without changing the store. Both follow the rules in [versioning](VERSIONING.md#bounding-tracked-ids): a purged ID can be created again with `ExpectedRevision::Absent`, a stale `Exact` revision still conflicts, the most recent change is always kept, and the limit is not part of a snapshot. Neither runs by itself.
+
+```rust
+use airust::{KnowledgeEntry, memory::{MemoryStore, RetentionPolicy},
+    versioning::{ChangeMetadata, ExpectedRevision, Revision}};
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
+let mut memory = MemoryStore::new().with_tracked_id_limit(10_000);
+for (now, id) in ["a", "b", "c"].into_iter().enumerate() {
+    memory.remember(KnowledgeEntry::new(id, "A note."), vec![], vec![],
+        ExpectedRevision::Absent, ChangeMetadata::default(), now as u64)?;
+}
+memory.apply_retention(&RetentionPolicy { max_records: Some(1), max_age_seconds: None }, 10, false)?;
+assert_eq!((memory.len(), memory.versioned().tracked_ids()), (1, 3));
+let through = Revision::new(memory.versioned().sequence())?;
+assert_eq!(memory.purge_forgotten(through), 1);
+// The removal of "b" was the latest change, so its head stays until the next write.
+assert_eq!(memory.versioned().tracked_ids(), 2);
+# Ok(()) }
+```
 
 ## Freshness
 

@@ -39,6 +39,8 @@ pub enum VersionError {
     UnsupportedVersion(u32),
     #[error("versioned snapshot exceeds its input byte limit")]
     InputLimit,
+    #[error("the limit of {0} tracked IDs is reached")]
+    TrackedIdLimit(usize),
     #[error(transparent)]
     Index(#[from] IndexError),
     #[error(transparent)]
@@ -286,6 +288,7 @@ pub struct VersionedIndex {
     sequence: u64,
     history_limit: usize,
     journal: VecDeque<RevisionRecord>,
+    tracked_id_limit: Option<usize>,
 }
 impl Default for VersionedIndex {
     fn default() -> Self {
@@ -300,6 +303,7 @@ impl VersionedIndex {
             sequence: 0,
             history_limit: 0,
             journal: VecDeque::new(),
+            tracked_id_limit: None,
         }
     }
     pub fn from_index(index: Engine, change: ChangeMetadata) -> Result<Self, VersionError> {
@@ -356,6 +360,27 @@ impl VersionedIndex {
     pub fn tracked_ids(&self) -> usize {
         self.versions.len()
     }
+    pub fn with_tracked_id_limit(mut self, limit: usize) -> Self {
+        self.tracked_id_limit = Some(limit);
+        self
+    }
+    pub fn tracked_id_limit(&self) -> Option<usize> {
+        self.tracked_id_limit
+    }
+    pub fn purge_deleted(&mut self, through: Revision) -> usize {
+        let latest = self.sequence;
+        let before = self.versions.len();
+        self.versions.retain(|_, version| {
+            !version.deleted || version.revision > through || version.revision.0 == latest
+        });
+        let purged = before - self.versions.len();
+        if purged > 0 {
+            let versions = &self.versions;
+            self.journal
+                .retain(|record| versions.contains_key(&record.id));
+        }
+        purged
+    }
     pub fn version(&self, id: &str) -> Option<&EntryVersion> {
         self.versions.get(id)
     }
@@ -400,6 +425,11 @@ impl VersionedIndex {
     ) -> Result<Revision, VersionError> {
         let normalized = validate_entry(&entry)?;
         let revision = self.prepare(&entry.id, expected)?;
+        if let Some(limit) = self.tracked_id_limit {
+            if self.versions.len() >= limit && !self.versions.contains_key(&entry.id) {
+                return Err(VersionError::TrackedIdLimit(limit));
+            }
+        }
         let action = if self.index.get(&entry.id).is_some() {
             RevisionAction::Replace
         } else {
@@ -668,6 +698,7 @@ impl TryFrom<SnapshotWire> for VersionedIndex {
             sequence: w.sequence,
             history_limit: w.history_limit,
             journal: w.journal,
+            tracked_id_limit: None,
         })
     }
 }

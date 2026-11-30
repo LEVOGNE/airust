@@ -41,4 +41,12 @@ Run `cargo run --locked --features versioning --example versioning`. Reproducibl
 
 `from_index` assigns current heads without retaining imported snapshots. Enabling history afterwards records future commits; it does not retroactively checkpoint the imports. Cloning a versioned index creates independent mutable state, not a shared concurrency coordinator.
 
-History pruning does not remove revision heads or tombstones. Their memory cost follows all tracked IDs, including deleted ones. Reclaiming those identities requires an application-controlled new coordination epoch so old expected revisions cannot be reused.
+History pruning does not remove revision heads or tombstones. Their memory cost follows all tracked IDs, including deleted ones (`tracked_ids()`), and so does the size of a snapshot.
+
+## Bounding tracked IDs
+
+Two controls keep an index that receives new IDs and deletes old ones from growing without bound. Neither runs by itself.
+
+- **`purge_deleted(through)`** removes the head of every deleted ID whose deletion has a revision of at most `through`, together with that ID's retained history, and returns the number of removed IDs. A purged ID is unknown again: `revision(id)` is `None`, `ExpectedRevision::Absent` creates it with a new, higher revision, and a stale `Exact` revision still fails with a conflict, because the sequence never rewinds. What is given up is the tombstone's protection against a writer that never saw the ID and creates it again. Keep a margin, for example by passing a revision noted some time ago, when such writers can be in flight.
+- **The latest change is always kept.** If the most recent revision of the index is a deletion, its head stays until another change follows. A snapshot therefore remains a valid format 1 snapshot that earlier releases read.
+- **`with_tracked_id_limit(n)`** makes `upsert` fail with `VersionError::TrackedIdLimit` when it would track a new ID beyond `n` live and deleted IDs. Nothing changes on that error; existing IDs, deleted ones included, can still be written. The limit is a runtime policy of this value: it is not stored in a snapshot, and `from_json` returns an index without one. Without a limit, and without purging, the number of tracked IDs is unbounded as before.

@@ -6,7 +6,7 @@ use airust::memory::{
     RetentionPolicy, RetentionReason, SourceCatalog,
 };
 use airust::reasoning::Statement;
-use airust::versioning::{ChangeMetadata, ExpectedRevision};
+use airust::versioning::{ChangeMetadata, ExpectedRevision, Revision, VersionError};
 use airust::KnowledgeEntry;
 use std::collections::BTreeSet;
 
@@ -858,4 +858,113 @@ fn fuzz_campaign_inputs_preserve_invariants() {
         1,
     );
     fuzz_memory::MemoryCampaign::exercise(store.to_json().unwrap().as_bytes());
+}
+
+#[test]
+fn a_rolling_store_stays_bounded_when_forgotten_ids_are_purged() {
+    let (rounds, batch) = if cfg!(miri) { (5, 12) } else { (200, 1000) };
+    let policy = RetentionPolicy {
+        max_records: Some(batch),
+        max_age_seconds: None,
+    };
+    let write = |store: &mut MemoryStore, id: &str, expected, now| {
+        store.remember(
+            KnowledgeEntry::new(id, format!("memory record {id}")),
+            vec![],
+            vec![],
+            expected,
+            ChangeMetadata::default(),
+            now,
+        )
+    };
+    let mut store = MemoryStore::new().with_tracked_id_limit(3 * batch);
+    let mut first = None;
+    let mut steady = 0;
+    for round in 0..rounds {
+        for n in 0..batch {
+            let now = (round * batch + n) as u64;
+            let outcome = write(
+                &mut store,
+                &format!("r{round}-{n}"),
+                ExpectedRevision::Absent,
+                now,
+            )
+            .unwrap();
+            first.get_or_insert(outcome.revision);
+        }
+        let now = ((round + 1) * batch) as u64;
+        let report = store.apply_retention(&policy, now, false).unwrap();
+        assert_eq!(report.removed.len(), if round == 0 { 0 } else { batch });
+        let through = Revision::new(store.versioned().sequence()).unwrap();
+        let purged = store.purge_forgotten(through);
+        assert!(purged + 1 >= report.removed.len());
+        assert_eq!(store.len(), batch);
+        assert!(store.versioned().tracked_ids() <= batch + 1);
+        if round == 1 {
+            steady = store.to_json().unwrap().len();
+        }
+    }
+    let json = store.to_json().unwrap();
+    assert!(json.len() <= steady * 12 / 10);
+    let mut restored = MemoryStore::from_json(&json).unwrap();
+    assert_eq!(restored.to_json().unwrap(), json);
+    let stale = first.unwrap();
+    for store in [&mut store, &mut restored] {
+        assert_eq!(store.versioned().revision("r0-0"), None);
+        let before = store.to_json().unwrap();
+        assert!(matches!(
+            write(&mut *store, "r0-0", ExpectedRevision::Exact(stale), 0),
+            Err(MemoryError::Version(VersionError::Conflict {
+                current: None,
+                ..
+            }))
+        ));
+        assert_eq!(store.to_json().unwrap(), before);
+        let sequence = store.versioned().sequence();
+        let outcome = write(&mut *store, "r0-0", ExpectedRevision::Absent, 0).unwrap();
+        assert!(outcome.revision.get() > sequence);
+    }
+}
+
+#[test]
+fn the_tracked_id_limit_rejects_a_new_record_until_forgotten_ids_are_purged() {
+    let write = |store: &mut MemoryStore, id: &str, expected| {
+        store.remember(
+            KnowledgeEntry::new(id, format!("memory record {id}")),
+            vec![Fixture::source("doc", "v1")],
+            vec![Fixture::claim(id, "is", "kept")],
+            expected,
+            ChangeMetadata::default(),
+            1,
+        )
+    };
+    let mut store = MemoryStore::new().with_tracked_id_limit(3);
+    for id in ["a", "b", "c"] {
+        write(&mut store, id, ExpectedRevision::Absent).unwrap();
+    }
+    Fixture::forget(&mut store, "a");
+    Fixture::forget(&mut store, "b");
+    assert_eq!(store.len(), 1);
+    assert_eq!(store.versioned().tracked_ids(), 3);
+    let before = store.to_json().unwrap();
+    assert!(matches!(
+        write(&mut store, "d", ExpectedRevision::Absent),
+        Err(MemoryError::Limit("tracked IDs"))
+    ));
+    assert_eq!(store.to_json().unwrap(), before);
+    let head = store.versioned().revision("c").unwrap();
+    write(&mut store, "c", ExpectedRevision::Exact(head)).unwrap();
+    let through = Revision::new(store.versioned().sequence()).unwrap();
+    assert_eq!(store.purge_forgotten(through), 2);
+    assert_eq!(store.versioned().tracked_ids(), 1);
+    write(&mut store, "d", ExpectedRevision::Absent).unwrap();
+    write(&mut store, "a", ExpectedRevision::Absent).unwrap();
+    assert_eq!(store.len(), 3);
+    let mut restored = MemoryStore::from_json(&store.to_json().unwrap())
+        .unwrap()
+        .with_tracked_id_limit(3);
+    assert!(matches!(
+        write(&mut restored, "e", ExpectedRevision::Absent),
+        Err(MemoryError::Limit("tracked IDs"))
+    ));
 }

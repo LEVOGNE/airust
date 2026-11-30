@@ -450,3 +450,124 @@ fn change_labels_validate_unicode_controls_limits_and_optional_metadata() {
         metadata
     );
 }
+
+#[test]
+fn a_tracked_id_limit_rejects_new_ids_and_changes_nothing() {
+    let put = |index: &mut VersionedIndex, id: &str, expected| {
+        index.upsert(
+            KnowledgeEntry::new(id, format!("text {id}")),
+            expected,
+            change("write"),
+        )
+    };
+    let mut index = VersionedIndex::new()
+        .with_history_limit(8)
+        .with_tracked_id_limit(3);
+    assert_eq!(index.tracked_id_limit(), Some(3));
+    let a = put(&mut index, "a", Expected::Absent).unwrap();
+    put(&mut index, "b", Expected::Absent).unwrap();
+    put(&mut index, "c", Expected::Absent).unwrap();
+    let deleted = index
+        .delete("a", Expected::Exact(a), change("delete"))
+        .unwrap();
+    assert_eq!(index.tracked_ids(), 3);
+    let before = index.to_json().unwrap();
+    assert!(matches!(
+        put(&mut index, "d", Expected::Absent),
+        Err(VersionError::TrackedIdLimit(3))
+    ));
+    assert!(matches!(
+        put(&mut index, "d", Expected::Exact(a)),
+        Err(VersionError::Conflict { current: None, .. })
+    ));
+    assert_eq!(index.to_json().unwrap(), before);
+    assert_eq!(index.sequence(), deleted.get());
+    let b = index.revision("b").unwrap();
+    put(&mut index, "b", Expected::Exact(b)).unwrap();
+    put(&mut index, "a", Expected::Exact(deleted)).unwrap();
+    assert_eq!(index.tracked_ids(), 3);
+    let restored = VersionedIndex::from_json(&index.to_json().unwrap()).unwrap();
+    assert_eq!(restored.tracked_id_limit(), None);
+    let mut index = index.with_tracked_id_limit(4);
+    put(&mut index, "d", Expected::Absent).unwrap();
+    assert_eq!(index.tracked_ids(), 4);
+    assert!(matches!(
+        put(&mut index, "e", Expected::Absent),
+        Err(VersionError::TrackedIdLimit(4))
+    ));
+}
+
+#[test]
+fn purging_deleted_heads_frees_their_ids_and_keeps_the_latest_change() {
+    let put = |index: &mut VersionedIndex, id: &str, expected| {
+        index.upsert(
+            KnowledgeEntry::new(id, format!("text {id}")),
+            expected,
+            change("write"),
+        )
+    };
+    let mut index = VersionedIndex::new().with_history_limit(16);
+    let a1 = put(&mut index, "a", Expected::Absent).unwrap();
+    let b1 = put(&mut index, "b", Expected::Absent).unwrap();
+    let c1 = put(&mut index, "c", Expected::Absent).unwrap();
+    let a2 = index
+        .delete("a", Expected::Exact(a1), change("delete"))
+        .unwrap();
+    let b2 = index
+        .delete("b", Expected::Exact(b1), change("delete"))
+        .unwrap();
+    let c2 = put(&mut index, "c", Expected::Exact(c1)).unwrap();
+    assert_eq!(index.history_len(), 6);
+    assert_eq!(index.purge_deleted(a2), 1);
+    assert_eq!(index.revision("a"), None);
+    assert_eq!(index.revision("b"), Some(b2));
+    assert_eq!(index.history_for("a").count(), 0);
+    assert_eq!(index.history_for("b").count(), 2);
+    assert_eq!(index.history_len(), 4);
+    let c3 = index
+        .delete("c", Expected::Exact(c2), change("delete"))
+        .unwrap();
+    assert_eq!(index.purge_deleted(c3), 1);
+    assert_eq!(index.revision("b"), None);
+    assert_eq!(index.revision("c"), Some(c3));
+    assert_eq!(index.tracked_ids(), 1);
+    let json = index.to_json().unwrap();
+    let value: Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(value["format_version"], json!(1));
+    let latest_head = value["versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|head| head["version"]["revision"].as_u64().unwrap())
+        .max();
+    assert_eq!(latest_head, value["sequence"].as_u64());
+    let mut restored = VersionedIndex::from_json(&json).unwrap();
+    assert_eq!(restored.to_json().unwrap(), json);
+    for index in [&mut index, &mut restored] {
+        let before = index.to_json().unwrap();
+        assert!(matches!(
+            put(&mut *index, "a", Expected::Exact(a2)),
+            Err(VersionError::Conflict { current: None, .. })
+        ));
+        assert!(matches!(
+            index.restore("a", a1, Expected::Absent, change("restore")),
+            Err(VersionError::Unavailable { .. })
+        ));
+        assert!(matches!(
+            index.delete("a", Expected::Absent, change("delete")),
+            Err(VersionError::UnknownEntry(_))
+        ));
+        assert_eq!(index.to_json().unwrap(), before);
+        let again = put(&mut *index, "a", Expected::Absent).unwrap();
+        assert!(again > c3);
+        assert_eq!(index.version("a").unwrap().action(), RevisionAction::Insert);
+        assert_eq!(index.purge_deleted(again), 1);
+        assert_eq!(index.revision("c"), None);
+        assert_eq!(index.tracked_ids(), 1);
+        let json = index.to_json().unwrap();
+        assert_eq!(
+            VersionedIndex::from_json(&json).unwrap().to_json().unwrap(),
+            json
+        );
+    }
+}

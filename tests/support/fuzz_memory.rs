@@ -1,7 +1,7 @@
 use airust::evidence_freshness::SourceVersion;
 use airust::memory::{ConflictPolicy, MemoryStore, RetentionPolicy, SourceCatalog};
 use airust::reasoning::Statement;
-use airust::versioning::{ChangeMetadata, ExpectedRevision};
+use airust::versioning::{ChangeMetadata, ExpectedRevision, Revision};
 use airust::KnowledgeEntry;
 use std::collections::BTreeMap;
 
@@ -82,6 +82,10 @@ impl MemoryCampaign {
             .with_single_valued(["p0"])
             .expect("valid predicate")
             .with_history_limit(32);
+        let limit = data.first().copied().unwrap_or(0);
+        if limit >= 192 {
+            store = store.with_tracked_id_limit(6 + usize::from(limit % 8));
+        }
         let mut model = MarkerModel {
             policy,
             claims: BTreeMap::new(),
@@ -111,6 +115,7 @@ impl MemoryCampaign {
                     let source = SourceVersion::new(format!("src{}", c % 4), format!("v{}", b % 2))
                         .expect("valid source");
                     let before = store.len();
+                    let tracked = store.versioned().tracked_ids();
                     let known = store.versioned().index().get(&id).is_some();
                     match store.remember(
                         KnowledgeEntry::new(&id, format!("text {b} {c}")),
@@ -124,7 +129,10 @@ impl MemoryCampaign {
                             assert_eq!(store.len(), before + usize::from(!known));
                             model.claims.insert(id, claim);
                         }
-                        Err(_) => assert_eq!(store.len(), before),
+                        Err(_) => {
+                            assert_eq!(store.len(), before);
+                            assert_eq!(store.versioned().tracked_ids(), tracked);
+                        }
                     }
                 }
                 2 => {
@@ -164,6 +172,14 @@ impl MemoryCampaign {
                         before - report.removed.len()
                     };
                     assert_eq!(store.len(), expected);
+                }
+            }
+            if a >= 224 {
+                if let Ok(through) = Revision::new(store.versioned().sequence()) {
+                    let tracked = store.versioned().tracked_ids();
+                    let purged = store.purge_forgotten(through);
+                    assert_eq!(store.versioned().tracked_ids(), tracked - purged);
+                    assert!(store.versioned().tracked_ids() <= store.len() + 1);
                 }
             }
             assert_eq!(store.len(), store.versioned().index().len());
