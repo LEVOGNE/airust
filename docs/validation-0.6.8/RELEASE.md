@@ -22,6 +22,19 @@
   - a registry consumer
 - **Measurements.** The change was measured as the single commit `29d0490` against `a54eaf7` ([validation record](README.md)). The release commit adds the version number and documentation to that commit; the measurement is reused, not repeated.
 
+## Result (2026-11-30)
+
+All gates passed on the release commit, and 0.6.8 is published.
+
+- **Source.** Release commit `fbd9ff3`; annotated tag `v0.6.8` (tag object `6e8a6ed`). It contains the measured change `29d0490` and the version and documentation commit.
+- **Package.** `airust-0.6.8.crate`, 7,997,035 bytes, 4,327 files, SHA-256 `b8e6966f040b2d00c8f3d9d9383715a4ec866082ae9a51e993b519a4df5abd26`. The anonymous registry download and the GitHub release asset are byte-identical to the local package.
+- **Quick candidate run** `20261129T211502Z-4b196b95`: format, both Clippy sets, 270 default tests, 984 all-feature tests (1 ignored), contracts and five short ASAN fuzz runs without an artifact.
+- **Full profile**, run `20261129T213505Z-906914ec`, isolated worktree, deep budget 85 minutes, completed with result passed. Fresh suite: the checks above, the controller tests, the PDF backend, the complete `test.sh` with 1,551 test passes, Rust 1.89 and 1.92, the backend ABI and provenance. Deep checks: worker-protocol fuzzing (901 s, 24,784,644 executions, no artifact), all 13 Miri groups (141 tests; the group `core` passed 28 tests in 1,513 s of its limit of 1,800 s), 25 repetitions of the concurrency suite (2,450 passes) and the stress examples.
+- **Fuzz run** `20261129T231304Z-e62fd863` (`nightly --focus fuzz`): knowledge 1,201 s with 17,733 executions, lexical 1,201 s with 16,751, memory 1,201 s with 179,277 and PDF 1,515 s with 16,769. No run produced an artifact. Other workloads ran on the host during these runs.
+- **Consumers.** Eighteen runs against the extracted package with Rust 1.89.0 and 1.92.0. A normalization example with non-ASCII text, ligatures, fullwidth letters and a decomposed umlaut passed unchanged against 0.6.7 from crates.io first and then against 0.6.8. The native worker with Rust 1.92.0 completed 8 load, score and drop cycles with bit-identical scores and an empty snapshot directory after every drop. Two registry consumers with Rust 1.89.0 built the normalization and the relation example from crates.io.
+- **Audit.** `cargo-audit` 0.23.0, advisory database `05e4504` of 2026-11-29: no vulnerability in the three lock files; maintenance notices for `chrono`, `paste`, `ttf-parser`, and `anymap2` in the backend lock.
+- **Hosted CI.** Branch run 46311091669, master run 46312939169 and tag run 46330271590: 6 of 6 jobs each, on Linux and macOS arm64.
+
 ## Limits
 
 - **Synthetic corpora.** The stated gains were measured on generated text with the estimator named in the validation record. They are not application measurements.

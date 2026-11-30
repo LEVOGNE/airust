@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "milestone": "after-0.6.7-to-1.0",
+  "milestone": "after-0.6.8-to-1.0",
   "direction": "Evidence-led evolution; conditional version targets, no blanket future publication authorization.",
   "priorities": [
     "memory safety",
@@ -78,13 +78,13 @@
       "priority": "P0",
       "category": 9,
       "name": "Release 0.6.8",
-      "status": "prepared_release_gates_running",
+      "status": "published_verified",
       "authorization": "Standing authorization of 2026-11-29 for versions that pass the complete release gates.",
-      "acceptance": "The gates in docs/validation-0.6.8/RELEASE.md pass on the release commit; source, tag, package and registry identities agree. Never republish or move an existing tag.",
       "evidence": [
         "docs/validation-0.6.8/RELEASE.md",
         "docs/validation-0.6.8/README.md"
-      ]
+      ],
+      "result": "Tag v0.6.8 on fbd9ff3; crates.io checksum b8e6966f040b2d00c8f3d9d9383715a4ec866082ae9a51e993b519a4df5abd26, anonymous download byte-identical; GitHub release with crate, SHA256SUMS and manifest; branch CI 46311091669, master CI 46312939169 and tag CI 46330271590 passed 6 of 6 jobs."
     },
     {
       "id": "HOST1",
@@ -286,6 +286,15 @@
       ]
     },
     {
+      "id": "MIRI1",
+      "priority": "P2",
+      "category": 9,
+      "name": "The Miri group core is close to its job limit",
+      "status": "open",
+      "observed": "Group core (tests/core.rs under Miri) needed 1,392 s for 0.6.7 and 1,513 s for 0.6.8 of the 1,800 s limit in scripts/run_miri.py; an oversized new test made it time out on the first 0.6.7 candidate.",
+      "acceptance": "Split the group or reduce interpreter workloads so that it needs at most about 1,200 s, without removing a test or reducing native coverage; record the change in the test plan."
+    },
+    {
       "id": "SIZE1",
       "priority": "P3",
       "category": 8,
@@ -368,13 +377,17 @@
         8
       ],
       "name": "Break down the memory of the lexical index",
-      "status": "open_measurement_first",
+      "status": "stage_1_measured_stage_2_branch_009f051_reviewed_measurement_pending",
       "depends_on": [
         "ASSET1"
       ],
-      "observed": "Term frequencies are held per document and in the postings. 1,368.677 MiB live heap after loading the canonical corpus of 167,942 entries is a historical figure of the whole server state on the earlier host (docs/CHANGES-0.5.0.md). The share of the two tables and today's value on Linux are unknown; the canonical corpus is not on this host.",
+      "observed": "Stage 1 (DHAT on eight synthetic corpus shapes, a54eaf7): postings and per-document term tables together take 40.3 % to 81.2 % of the live heap; base corpus of 20,000 documents: postings 36.59 MiB, term tables 28.53 MiB of 87.32 MiB live heap, resident memory 94.07 MiB measured separately. Stage 2 candidate 009f051 stores the per-document term table as a sorted boxed slice; 3,792 frozen BM25 and TF-IDF cases byte-identical on base and candidate. Rule 3521c4ba frozen; measurement pending.",
       "acceptance": "First delivery is a heap breakdown by postings, document term tables, text and metadata. A layout change is accepted only if live heap and resident memory fall, the frozen BM25 and TF-IDF signatures stay identical and p95 keeps an agreed budget.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "evidence": [
+        "analysis agent report: airust-opt/local-lab/opt-OPT-03/ERGEBNIS.md (local)",
+        "airust-opt/local-lab/opt-OPT-03-s2/ (local)"
+      ]
     },
     {
       "id": "OPT02",
@@ -438,10 +451,13 @@
         4
       ],
       "name": "Load full texts of the disk index after ranking",
-      "status": "reported_unmeasured_open",
-      "observed": "The search query of src/disk_index.rs selects the body, orders by BM25 and ID and has no SQL LIMIT; Rust stops iterating early. Whether SQLite carries all bodies through its sorter is unknown.",
+      "status": "plan_confirmed_on_sqlite_3_54_1_timing_pending",
+      "observed": "Without timing: on four databases the present query carries the full JSON body of every FTS hit into the sorter before the first row; a narrow projection that sorts BM25 and ID only returns identical IDs, order and score bits in all 20 comparisons; the ScanLimit boundary behaves as before (99 error, 100 and 101 hits). Comparison rule fed5d64e frozen; latency and I/O pending.",
       "acceptance": "Query plan and SQLite compile options recorded first. Revision, hits, scores, matched terms and errors identical for frequent, rare and missing words, ties, selective filters and the limits around ScanLimit; I/O and latency documented at 100,000 and one million entries.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "evidence": [
+        "airust-opt/local-lab/opt-OPT-10/ (local)"
+      ]
     },
     {
       "id": "OPT04",
@@ -708,10 +724,10 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5, 0.6.6 and 0.6.7 are published and closed. 0.6.8 (third OPT07 candidate, measured) is prepared on work-0.6.8 and is released under the standing authorization once every gate of docs/validation-0.6.8/RELEASE.md has passed on the release commit; verify tag, registry version, release page and local-lab/release-0.6.8-2026-11-29/ before repeating a step. Keep every background command under two hours. Next engineering work: the unmeasured OPT items (OPT03, OPT04, OPT08, OPT10, OPT12, OPT13, OPT05), SCHED1. OPT01 and MEMCOST1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.8 are published and closed. Next: measure OPT03 stage 2 (009f051) and OPT10 timing under their frozen rules in a quiet window; MIRI1 before adding tests to tests/core.rs; the remaining unmeasured OPT items; SCHED1. OPT01 and MEMCOST1 need user decisions. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.8/RELEASE.md",
-  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.7",
+  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.8",
   "categories": {
     "1": "critical defects and security",
     "2": "memory and resource management",
