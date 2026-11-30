@@ -24,6 +24,7 @@ This plan decides which checks run after a change, which deep checks are due, an
 - Toolchains named `1.89.0`, `1.92.0` and `nightly` (with the `miri` and `rust-src` components) beside the default stable toolchain. They may live in a separate `RUSTUP_HOME`; export it before calling the controller. A missing toolchain is reported as **unavailable** and fails the run.
 - A C and C++ compiler for bundled SQLite, the PDF backend and libFuzzer.
 - Linux only: the `web`, `bots` and `pilot` features link the system OpenSSL through `reqwest`. Install the OpenSSL development package (`libssl-dev` on Debian/Ubuntu) and `pkg-config`, or export `OPENSSL_INCLUDE_DIR` and `OPENSSL_LIB_DIR` pointing to headers and libraries of the installed OpenSSL version. Without them every all-feature build fails in `openssl-sys`; the default library and the `mcp` feature are not affected.
+- Linux only: one process-worker test starts the test binary again through `env --ignore-signal=CHLD` (GNU coreutils 8.31 or newer, or uutils coreutils). BusyBox `env` lacks the option; the test then fails instead of being skipped.
 - No model, ONNX Runtime or service is needed for any profile. Native-model runs are separate explicit operations.
 
 ## Profiles

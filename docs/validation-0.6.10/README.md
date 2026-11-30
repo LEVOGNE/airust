@@ -85,4 +85,6 @@ Found by the lead developer's second review thread while reading the pool correc
 
 ## Checks
 
+- Quick candidate run `20261130T170428Z-d2143415` on `77b0746`, before the release commit: format, both Clippy sets, 270 default tests, 1,004 all-feature tests (3 ignored: the inner half of the collected-elsewhere test, the large memory test and one earlier test), contracts, controller, the concurrency suite and short fuzz runs of the lexical, knowledge and memory targets, all passed.
+
 The release runs its gates on the release commit; they are listed in [RELEASE.md](RELEASE.md).
