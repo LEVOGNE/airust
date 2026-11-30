@@ -91,13 +91,14 @@
       "priority": "P0",
       "category": 9,
       "name": "Release 0.6.9",
-      "status": "in_release_checks",
+      "status": "published_verified",
       "authorization": "Standing authorization of 2026-11-29 for versions that pass the complete release gates; content decided under the owner's delegation of 2026-11-30.",
       "evidence": [
         "docs/validation-0.6.9/RELEASE.md",
         "docs/validation-0.6.9/README.md"
       ],
-      "scope": "OPT01 (tracked-ID bound), the add_to_kb correction (92dabcd as 2f0b0f6), WEBKB1 (eba8ef7 as 8b7f665), PKG1 (crate without measurement data), MIRI1 (split Miri group), SCHED1 documentation. Documentation of the snapshot-size limits (MEMLOAD1)."
+      "scope": "OPT01 (tracked-ID bound), the add_to_kb correction (92dabcd as 2f0b0f6), WEBKB1 (eba8ef7 as 8b7f665), PKG1 (crate without measurement data), MIRI1 (split Miri group), SCHED1 documentation. Documentation of the snapshot-size limits (MEMLOAD1).",
+      "result": "Tag v0.6.9 on 9a2e2f9; crates.io checksum 2ccc94003bac9a7f440f7e17b847bd3c7b800bc439e25f23d2772f97b08f0cb0, anonymous download byte-identical; GitHub release with crate, SHA256SUMS and manifest; branch CI 46378533776, master CI 46378534024 and tag CI 46395008791 passed 6 of 6 jobs; docs.rs built."
     },
     {
       "id": "HOST1",
@@ -810,10 +811,10 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.9 is in its release checks on branch work-0.6.9 (docs/validation-0.6.9/RELEASE.md). Measured or decided on 2026-11-30 without a release (docs/measurements/optimization-2026-11-30/): OPT10 closed as a negative result; OPT03 stage 2 closed; OPT08 closed as not worthwhile; OPT-13 commit 2 missed its cost rule and gets one last series after WEBKB1. Owner's delegation of 2026-11-30: OPT01 done in 0.6.9, PKG1 done, SCHED1 installed (first scheduled run due 2026-12-01), WEBKB1 done in 0.6.9, MEMCOST1 analysis on 778bce2. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.9 are published and closed. Next: MEMCOST1 (four-claim remember path, analysis on 778bce2, candidate on the released source) and MEMLOAD1 option (b) after phase 2; OPT-13 commit 2 rebased on WEBKB1 (opt/OPT-13-v2 bb79174) gets one last series with a pause before the chat request; each with a rule frozen before its measurement window. SCHED1: first scheduled nightly run due 2026-12-01 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.9/RELEASE.md",
-  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.8",
+  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.9",
   "categories": {
     "1": "critical defects and security",
     "2": "memory and resource management",
