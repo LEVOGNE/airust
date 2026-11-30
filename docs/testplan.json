@@ -95,11 +95,11 @@
     },
     {
       "id": "stress",
-      "purpose": "Load and duration: existing stress examples at ten times the CI scale.",
+      "purpose": "Load and duration: existing stress examples at ten times the CI scale, and the ignored large memory snapshot-limit test in a release build.",
       "kind": "stress",
       "profiles": ["nightly", "full"],
       "inputs": ["@toolchain", "@crate"],
-      "configs": {"deep": {"deterministic": false, "max_age_days": 14, "commands": [["cargo", "run", "--release", "--locked", "--example", "stress_index", "--", "scale", "10000"], ["cargo", "run", "--release", "--locked", "--example", "stress_index", "--", "clone", "10000"], ["cargo", "run", "--release", "--locked", "--features", "snapshots,execution", "--example", "stress_snapshots", "--", "10000"]], "timeout_seconds": 3600, "estimate_seconds": 900}}
+      "configs": {"deep": {"deterministic": false, "max_age_days": 14, "commands": [["cargo", "run", "--release", "--locked", "--example", "stress_index", "--", "scale", "10000"], ["cargo", "run", "--release", "--locked", "--example", "stress_index", "--", "clone", "10000"], ["cargo", "run", "--release", "--locked", "--features", "snapshots,execution", "--example", "stress_snapshots", "--", "10000"], ["cargo", "test", "--release", "--locked", "--no-default-features", "--features", "memory", "--test", "memory", "--", "--ignored"]], "timeout_seconds": 3600, "estimate_seconds": 960}}
     },
     {"id": "miri-input", "purpose": "Miri: bounded input reader.", "kind": "miri", "toolchain": "nightly", "profiles": ["nightly", "full"], "inputs": ["@toolchain", "@crate", "scripts/run_miri.py"], "triggers": ["src/input.rs"], "configs": {"deep": {"deterministic": true, "max_age_days": 7, "commands": [["{python}", "-B", "scripts/run_miri.py", "{log_dir}/receipt", "--groups", "input"]], "timeout_seconds": 2400, "estimate_seconds": 300}}},
     {"id": "miri-model-assets", "purpose": "Miri: model asset size/checksum verification.", "kind": "miri", "toolchain": "nightly", "profiles": ["nightly", "full"], "inputs": ["@toolchain", "@crate", "scripts/run_miri.py"], "triggers": ["src/model_assets.rs"], "configs": {"deep": {"deterministic": true, "max_age_days": 7, "commands": [["{python}", "-B", "scripts/run_miri.py", "{log_dir}/receipt", "--groups", "model-assets"]], "timeout_seconds": 2400, "estimate_seconds": 300}}},
