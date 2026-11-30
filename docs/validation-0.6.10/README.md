@@ -6,6 +6,25 @@ The changes are the project's own work: the lead developer and a second automate
 
 Host: Linux x86_64 (Ubuntu 26.04, 32 logical CPUs), shared with other agents.
 
+## Snapshot output limits and the safe purge horizon (new, additive)
+
+Commits `d4df6a4` and `4377b73`, taken over from `c1f151f` and `43bd0cd` of the second agent's branch. Decided under the owner's decision authority after the 0.6.9 finding that a memory store can save a snapshot it cannot load after a restart ([0.6.9 record](../validation-0.6.9/README.md#snapshot-size-against-the-default-import-limits)).
+
+### Change
+
+- `VersionedIndex::to_json_with_limit(max_bytes)` and `MemoryStore::to_json_with_limit(max_bytes)` write a snapshot of at most `max_bytes` bytes, or fail without any output: `VersionError::OutputLimit` (new variant; the enum is non-exhaustive) and `MemoryError::Limit("snapshot bytes")`, also when the embedded versioned snapshot is already too large. Exactly `max_bytes` is allowed, because loading refuses only longer input.
+- `DEFAULT_SNAPSHOT_BYTES` on both types names the existing load limits of `from_json` (16 MiB and 64 MiB); the values are unchanged.
+- `VersionedIndex::safe_purge_horizon()` returns the revision before the oldest journal record, or the current revision for an empty journal, and `None` when nothing lies before the journal. Because the journal is one ring over all IDs, purging through it removes no history the journal still shows.
+- `to_json`, `purge_deleted`, `purge_forgotten`, snapshot format 1, `MemoryLimits` and the `MemoryError` variants are unchanged. The bounded writer that `retrieval` already used moved, crate-private, to the input module; the retrieval error texts are unchanged.
+
+### Tests and checks
+
+- New tests: the limit at the exact length, one byte less and one byte more; a round trip under the same limit with `from_json_with_limits`; an oversized embedded snapshot; the horizon with `history_limit` 0, 1, 3 and 8, including a deletion at the start of the journal and the cases that return `None`; and a large test that admits 100,000 records of the benchmark shape under the 64 MiB default and refuses 150,000. The large test is marked `#[ignore]` because it takes about 30 s in a debug build.
+- Quick candidate run `20261130T153216Z-84804d57` on `43bd0cd` by the second agent: format, both Clippy sets, 270 default tests, 1,001 all-feature tests (2 ignored), contracts, controller, the concurrency suite and five short fuzz runs, all passed. Clippy with `-D warnings` passed for six feature combinations, among them `versioning` and `memory` alone.
+- Deliberately wrong variants, each in its own checkout and build directory: `>=` instead of `>` in the bounded writer, partial output instead of none, the horizon one revision too far, and the inner limit error leaking as a `Version` error were each detected by named tests.
+- **Not detected, by design of the test:** writing the embedded snapshot without the limit. The result is the same, because the outer snapshot contains the inner one and fails the same limit; only the peak memory while writing differs. That property rests on reading the code, not on a test.
+- In the Miri interpreter the two new memory tests took 30.9 s and 8.7 s. `tests/versioning.rs` belongs to no Miri group.
+
 ## Process pool: an idle worker that exited is replaced (corrected)
 
 Commit `7b99683`.
