@@ -210,7 +210,7 @@ impl Meta {
     }
 }
 
-type IndexedRecords = BTreeMap<String, Option<Arc<[Statement]>>>;
+type IndexedRecords = BTreeMap<Arc<str>, Option<Arc<[Statement]>>>;
 
 #[derive(Default)]
 struct ClaimIndex {
@@ -222,7 +222,12 @@ impl ClaimIndex {
         self.by_subject.get(subject)?.get(predicate)
     }
 
-    fn insert_all(&mut self, id: &str, claims: &[Statement], visible: Option<&Arc<[Statement]>>) {
+    fn insert_all(
+        &mut self,
+        id: &Arc<str>,
+        claims: &[Statement],
+        visible: Option<&Arc<[Statement]>>,
+    ) {
         for claim in claims {
             self.insert(claim, id, visible);
         }
@@ -241,7 +246,7 @@ impl ClaimIndex {
         }
     }
 
-    fn insert(&mut self, statement: &Statement, id: &str, visible: Option<&Arc<[Statement]>>) {
+    fn insert(&mut self, statement: &Statement, id: &Arc<str>, visible: Option<&Arc<[Statement]>>) {
         let predicates = match self.by_subject.get_mut(statement.subject()) {
             Some(predicates) => predicates,
             None => self
@@ -255,8 +260,8 @@ impl ClaimIndex {
                 .entry(statement.predicate().to_owned())
                 .or_default(),
         };
-        if !records.contains_key(id) {
-            records.insert(id.to_owned(), visible.cloned());
+        if !records.contains_key(&**id) {
+            records.insert(Arc::clone(id), visible.cloned());
         }
     }
 
@@ -402,10 +407,7 @@ impl MemoryStore {
             else {
                 continue;
             };
-            for (record, visible) in records
-                .iter()
-                .filter(|(record, _)| record.as_str() != excluding)
-            {
+            for (record, visible) in records.iter().filter(|(record, _)| &***record != excluding) {
                 let Some(existing_claims) = visible else {
                     continue;
                 };
@@ -413,7 +415,7 @@ impl MemoryStore {
                     if let Some(kind) = self.conflict(existing, incoming) {
                         found.push(MemoryConflict {
                             kind,
-                            existing_record: record.clone(),
+                            existing_record: record.to_string(),
                             existing: existing.clone(),
                             incoming: incoming.clone(),
                         });
@@ -465,8 +467,10 @@ impl MemoryStore {
             })?;
         let marked = self.release(&id);
         let claims = Meta::shared(claims);
-        self.claims
-            .insert_all(&id, claims.as_deref().unwrap_or_default(), claims.as_ref());
+        if let Some(shared) = &claims {
+            self.claims
+                .insert_all(&Arc::from(id.as_str()), shared, Some(shared));
+        }
         let meta = Meta {
             provenance: provenance
                 .iter()
@@ -722,10 +726,12 @@ impl MemoryStore {
                     .map(Claim::statement)
                     .collect::<Result<Vec<_>, _>>()?,
             );
-            let visible = claims.as_ref().filter(|_| meta.superseded_by.is_none());
-            store
-                .claims
-                .insert_all(&id, claims.as_deref().unwrap_or_default(), visible);
+            if let Some(shared) = &claims {
+                let visible = meta.superseded_by.is_none().then_some(shared);
+                store
+                    .claims
+                    .insert_all(&Arc::from(id.as_str()), shared, visible);
+            }
             if let Some(other) = &meta.superseded_by {
                 store
                     .superseding
@@ -779,19 +785,19 @@ impl MemoryStore {
     fn successor(&self, id: &str) -> Option<String> {
         let meta = self.meta.get(id)?;
         let written = self.index.revision(id)?;
-        let mut latest: Option<(Revision, &String)> = None;
+        let mut latest: Option<(Revision, &Arc<str>)> = None;
         for claim in meta.claims() {
             let Some(records) = self.claims.records(claim.subject(), claim.predicate()) else {
                 continue;
             };
-            for record in records.keys().filter(|record| record.as_str() != id) {
+            for record in records.keys().filter(|record| &***record != id) {
                 let Some(revision) = self.index.revision(record) else {
                     continue;
                 };
                 if revision <= written || latest.is_some_and(|(found, _)| revision <= found) {
                     continue;
                 }
-                let Some(other) = self.meta.get(record) else {
+                let Some(other) = self.meta.get(&**record) else {
                     continue;
                 };
                 if other
@@ -803,7 +809,7 @@ impl MemoryStore {
                 }
             }
         }
-        latest.map(|(_, record)| record.clone())
+        latest.map(|(_, record)| record.to_string())
     }
 
     fn supersede(&mut self, id: &str, by: Option<&str>) {
