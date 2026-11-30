@@ -77,6 +77,26 @@ Rule frozen at 2026-11-30T04:44:53Z, first sample at 04:48:00Z. Baseline `9fede7
 
 - **Cost of the tests.** The rolling-store test takes 5.4 s natively in the test profile; the other three new tests take less than 10 ms together. In the Miri interpreter the rolling-store test runs a reduced size and took 48.6 s, the limit test 5.5 s; the group `memory` needed 662 s of its limit of 1,800 s before.
 
+## Snapshot size against the default import limits (documented)
+
+Evidence: [evidence-2026-11-30/snapshot-size](evidence-2026-11-30/snapshot-size/). Prompted by the owner's request of 2026-11-30 to examine the memory store under growing data and frequent changes. A program outside the repository, built against the 0.6.9 source `f985075` by the second automated agent, measured snapshot sizes and load results only; no timing. The lead developer recomputed the figures from the raw lines.
+
+Records were built like those of `examples/memory_benchmark.rs` (about 50 characters of text, one source, four claims, two of them on single-valued predicates). Three workloads: only new records; rounds of 1,000 new IDs with retention to 1,000 records and no purge; the same with a purge after each round.
+
+| Workload | IDs written | Records | Tracked IDs | Memory snapshot | Versioned snapshot | `MemoryStore::from_json` (64 MiB) | `VersionedIndex::from_json` (16 MiB) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| New records | 75,000 | 75,000 | 75,000 | 49.5 MB | 15.4 MB | accepted | accepted |
+| New records | 100,000 | 100,000 | 100,000 | 66.1 MB | 20.6 MB | accepted | rejected |
+| New records | 150,000 | 150,000 | 150,000 | 99.3 MB | 31.0 MB | rejected | rejected |
+| Retention, no purge | 400,000 | 1,000 | 400,000 | 66.4 MB | 56.4 MB | accepted (just) | rejected |
+| Retention with purge | 400,000 | 1,000 | 2,000 | 0.83 MB | 0.35 MB | accepted | accepted |
+
+- **Finding.** The default import limits are reached long before the default record limit of 1,000,000: the memory snapshot at about 101,000 records of this shape, the versioned snapshot alone at about 81,000. `to_json` writes such snapshots without a check, so an application that only uses the default functions can save a store that it cannot load after a restart.
+- **No data loss.** With `from_json_with_limit` and a sufficient limit every snapshot loaded, and serializing it again gave the same bytes, record and ID counts.
+- **Per unit:** about 660 bytes per record and 165 bytes per removed, unpurged ID in the memory snapshot; about 206 and 140 bytes in the versioned snapshot.
+- **Not changed in 0.6.9.** The behaviour existed before and is documented now in [memory](../MEMORY.md#persistence-and-bounds) and [versioning](../VERSIONING.md#bounding-tracked-ids). A size check on writing or a byte limit in `MemoryLimits` would be API additions and are open (`MEMLOAD1` in the work program); raising the default limits would weaken the bounded-input rule.
+- **Difference to the scenario above.** This program purged up to the revision before each retention pass and kept 2,000 tracked IDs; the scenario above purged up to the revision after it and kept 1,001.
+
 ## Web terminal: approved bot data and trained agents after a failed mark (corrected)
 
 Commit `2f0b0f6`, taken over from `92dabcd`. The route that adds approved bot data to the knowledge base added an item before it marked the item as added. When the mark failed, the route returned an error without retraining: the item stayed in the knowledge base without a mark, the agents answered from the old state, and the next call added the item a second time.

@@ -1,0 +1,118 @@
+#![forbid(unsafe_code)]
+use airust::{
+    evidence_freshness::SourceVersion,
+    memory::{MemoryStore, RetentionPolicy},
+    reasoning::Statement,
+    versioning::{ChangeMetadata, ExpectedRevision, Revision, VersionedIndex},
+    KnowledgeEntry,
+};
+use serde_json::{json, Value};
+
+struct Workload;
+
+impl Workload {
+    fn store() -> MemoryStore {
+        MemoryStore::new().with_single_valued(["p0", "p1"]).unwrap()
+    }
+
+    fn remember(store: &mut MemoryStore, i: usize, now: u64) -> Revision {
+        let entry = KnowledgeEntry::new(
+            format!("r{i:06}"),
+            format!("memory record {i} about topic {} and area {}", i % 97, i % 13),
+        );
+        let provenance = vec![SourceVersion::new(format!("s{}", i % 1000), "v1").unwrap()];
+        let claims = (0..4)
+            .map(|k| {
+                Statement::new(
+                    format!("subject{}", (i * 4 + k) % 50_000),
+                    format!("p{k}"),
+                    format!("o{}", i % 7),
+                )
+                .unwrap()
+            })
+            .collect();
+        store
+            .remember(entry, provenance, claims, ExpectedRevision::Absent, ChangeMetadata::default(), now)
+            .unwrap()
+            .revision
+    }
+}
+
+struct Checkpoint;
+
+impl Checkpoint {
+    fn report(kind: &str, ids_written: usize, store: &MemoryStore) -> Value {
+        let memory_json = store.to_json().unwrap();
+        let versioned_json = store.versioned().to_json().unwrap();
+        let default_load = MemoryStore::from_json(&memory_json).map(|_| ()).map_err(|error| format!("{error:?}"));
+        let versioned_default_load = VersionedIndex::from_json(&versioned_json).map(|_| ()).map_err(|error| format!("{error:?}"));
+        let restored = MemoryStore::from_json_with_limit(&memory_json, usize::MAX).unwrap();
+        let restored_json = restored.to_json().unwrap();
+        json!({
+            "workload": kind,
+            "ids_written": ids_written,
+            "records": store.len(),
+            "tracked_ids": store.versioned().tracked_ids(),
+            "memory_json_bytes": memory_json.len(),
+            "versioned_json_bytes": versioned_json.len(),
+            "memory_default_load": default_load.map(|_| "ok".to_owned()).unwrap_or_else(|error| error),
+            "versioned_default_load": versioned_default_load.map(|_| "ok".to_owned()).unwrap_or_else(|error| error),
+            "explicit_load_roundtrip_identical": restored_json == memory_json,
+            "restored_records": restored.len(),
+            "restored_tracked_ids": restored.versioned().tracked_ids(),
+        })
+    }
+}
+
+struct Growth;
+
+impl Growth {
+    fn run(checkpoints: &[usize]) {
+        let mut store = Workload::store();
+        let mut written = 0;
+        for &target in checkpoints {
+            while written < target {
+                Workload::remember(&mut store, written, written as u64);
+                written += 1;
+            }
+            println!("{}", Checkpoint::report("growth", written, &store));
+        }
+    }
+}
+
+struct Churn;
+
+impl Churn {
+    fn run(checkpoints: &[usize], purge: bool) {
+        let mut store = Workload::store();
+        let policy = RetentionPolicy {
+            max_records: Some(1_000),
+            max_age_seconds: None,
+        };
+        let mut written = 0;
+        let mut latest = None;
+        for &target in checkpoints {
+            while written < target {
+                for _ in 0..1_000 {
+                    latest = Some(Workload::remember(&mut store, written, written as u64));
+                    written += 1;
+                }
+                store.apply_retention(&policy, written as u64, false).unwrap();
+                if purge {
+                    store.purge_forgotten(latest.unwrap());
+                }
+            }
+            let kind = if purge { "churn_with_purge" } else { "churn_without_purge" };
+            println!("{}", Checkpoint::report(kind, written, &store));
+        }
+    }
+}
+
+fn main() {
+    match std::env::args().nth(1).as_deref() {
+        Some("growth") => Growth::run(&[10_000, 25_000, 50_000, 75_000, 100_000, 150_000, 200_000]),
+        Some("churn") => Churn::run(&[50_000, 100_000, 200_000, 300_000, 400_000], false),
+        Some("churn-purge") => Churn::run(&[50_000, 100_000, 200_000, 400_000], true),
+        _ => panic!("expected growth | churn | churn-purge"),
+    }
+}
