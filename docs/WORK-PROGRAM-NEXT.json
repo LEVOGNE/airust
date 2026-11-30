@@ -300,7 +300,7 @@
       ],
       "decision": "Owner's delegation of 2026-11-30 (04:59): optimize the four-claim remember path; the 20 us limit stays.",
       "step_1": "2026-11-30, phase measurement of a lab copy of 9a2e2f9 under rule 80310ed3 (three arms with control and an instrumented copy, M5 design, 15 processes, all snapshots equal to the oracle; control x1.014/x1.023, instrumentation x1.047/x1.050 within the frozen bands). In the operations at and above the pooled p95 the four selected phases took 9.57 us in the median after subtracting the timer cost (go threshold 2.00 us); the conflict search alone 8.56 us. Building the returned conflict objects took 3.39 us and is bound by the public MemoryConflict type. The two baseline p95 values were 19.92 and 20.38 us, on both sides of the limit. Evidence with the analysis agent (airust-opt/local-lab/opt-MEMCOST1/phasen/).",
-      "next": "A candidate that reduces the conflict search without changing results, format or API, measured in the M5 design with a control arm under a rule frozen before the run; it must stay below 20 us with a margin."
+      "next": "Candidate opt/MEMCOST1-H1b: the conflict search reads the claims through the claim index instead of looking up every earlier record; no change of results, format or API; a differential test against the present conflicts_for and deliberately wrong variants. Measured in the M5 design with a control arm against the master that already contains MEMLOAD1, under a rule frozen before the run; it must stay below 20 us with a margin."
     },
     {
       "id": "MIRI1",
@@ -407,7 +407,7 @@
       "source": "Owner's request of 2026-11-30 08:39 to examine the memory store under realistic workloads; probe by the analysis agent, recomputed by the lead developer.",
       "phase_2": "2026-11-30, analysis agent, no timing: 12 restart runs under Report, Reject and SupersedeOlder with retention churn matched an uninterrupted run in every operation result (diverged = false); frequent updates of the same IDs keep the journal at exactly history_limit entries. Evidence kept with the analysis agent (airust-opt/local-lab/memload1/BEFUND-PHASE2.md, 16 checksums).",
       "decision": "Owner's delegation of 2026-11-30 (12:16, 'mach das beste für das Projekt'): additive snapshot output limits VersionedIndex::to_json_with_limit and MemoryStore::to_json_with_limit with DEFAULT_SNAPSHOT_BYTES (16 MiB and 64 MiB), VersionError::OutputLimit, MemoryError::Limit(\"snapshot bytes\") in the memory store; and VersionedIndex::safe_purge_horizon() -> Option<Revision> (oldest journal revision minus one, the sequence for an empty journal), so that purging up to it loses no retained history. to_json, purge_deleted and the format stay unchanged.",
-      "next": "Implementation on the analysis agent's branch opt/MEMLOAD1-B from 9a2e2f9, reviewed before it is taken over, after the MEMCOST1 candidate where both touch src/memory.rs."
+      "next": "Implementation on the analysis agent's branch opt/MEMLOAD1-B from 9a2e2f9, reviewed and then taken over to master first."
     },
     {
       "id": "OPT06",
@@ -417,7 +417,7 @@
         2
       ],
       "name": "Web vector search builds a dense vector over the whole vocabulary per entry",
-      "status": "step_1_complete_accepted_for_0.6.7_storage_format_and_locking_open",
+      "status": "step_1_complete_accepted_for_0.6.7_storage_format_and_locking_rest",
       "observed": "src/web/vectordb.rs similarity_search tokenizes every entry three times, builds one dense TF-IDF vector of vocabulary length per entry and sorts all results before truncating; the stored embedding_json is not used for scoring. compute_embedding_for_storage stores a dense vector of the vocabulary size at insertion time.",
       "acceptance": "A sparse computation in the same term order returns identical entry IDs, score bits and order as the dense reference for empty texts, unknown words, Unicode, ties and several collection sizes; search time and database bytes are measured before and after. The stored format is a separate decision.",
       "boundary": "The functions of web::vectordb are public; signatures and stored bytes stay unchanged in the first step.",
@@ -437,7 +437,7 @@
         8
       ],
       "name": "Break down the memory of the lexical index",
-      "status": "stage_1_measured_stage_2_closed_as_negative_result_larger_layout_change_needs_user_decision",
+      "status": "stage_1_measured_stage_2_closed_as_negative_result_stage_3_as_a_micro_study_first",
       "depends_on": [
         "ASSET1"
       ],
@@ -450,7 +450,7 @@
         "docs/measurements/optimization-2026-11-30/term-lookup-microbenchmark/"
       ],
       "result": "Stage 2 candidate 009f051 (sorted boxed slice per document) against fbd9ff3 under rule 3521c4ba: live heap -3.7 % to -38.4 % in 8 of 8 shapes, all 24 pooled p95 cost limits held (largest 1.086). Not accepted: the pooled search limit was blind to short queries; the median of a one-term search rose by more than 10 % in 10 of 16 cells and of a 32-term search in 12 of 16 (up to 1.36). Two lookup micro-benchmarks followed (2026-11-30). Under the go criterion of rule 98cb835b (median at most 1.15 times BTreeMap::get in each of 70 cells) none of six flat lookup routines passed: 12 to 28 cells above the limit, largest ratios 2.78 to 10.45. Stage 2 is closed; the term table stays a BTreeMap.",
-      "proposal": "Further memory savings would need document ordinals in the postings, which changes the core layout. Not started; a decision for the project owner."
+      "proposal": "Stage 3 starts with a micro study with a go criterion fixed before the first sample, which bounds the cost of short queries per case and not only pooled. A change of the core layout follows only on a go."
     },
     {
       "id": "OPT02",
@@ -534,13 +534,14 @@
         8
       ],
       "name": "Start cost and idle behaviour of the process pool",
-      "status": "reported_unmeasured_open",
+      "status": "step_a_planned_liveness_check_when_an_idle_worker_is_handed_out_design_first",
       "depends_on": [
         "LAT1"
       ],
       "observed": "Every new native worker gets a newly copied and hashed model snapshot of 470,883,696 bytes; an idle worker is handed out without a liveness check; there is no timed idle reduction.",
       "acceptance": "Snapshot, session setup and first inference measured separately. A worker that ended while idle is detected at the next acquire and replaced within the existing budget; release, process cleanup, asset identity and snapshot lifetime are checked.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "next": "Step a, design without code first: how acquire detects an idle worker that has exited without blocking longer, how it is replaced within the existing budget, and what happens to cleanup, model identity and the snapshot lifetime; a test with a worker ended on purpose while idle. The start cost (snapshot copy per worker) stays a separate, unmeasured part."
     },
     {
       "id": "OPT08",
@@ -568,10 +569,11 @@
         8
       ],
       "name": "MCP response construction and candidate budget",
-      "status": "reported_unmeasured_open",
+      "status": "planned_phase_profile_first",
       "observed": "For five requested hits MCP sets the candidate budget to 100; the retrieval response is parsed from JSON back into a value before the output budget is checked (src/mcp.rs, src/retrieval.rs).",
       "acceptance": "Retrieval and response construction profiled separately first. Without an explicit contract change every field and budget decision stays the same per RPC ID, including text block, structured data, sources, byte limits and errors.",
-      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran."
+      "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
+      "next": "A phase profile under a rule fixed before the first sample: whether the time of an MCP answer lies in the search or in building the response. No change before that."
     },
     {
       "id": "OPT13",
@@ -615,7 +617,7 @@
         8
       ],
       "name": "INT8 reranker and shorter sequence length as separate experiments",
-      "status": "awaiting_frozen_questions_and_quality_threshold",
+      "status": "rests_awaiting_frozen_questions_and_quality_threshold",
       "depends_on": [
         "Q1"
       ],
@@ -820,7 +822,7 @@
       "category": 9
     }
   ],
-  "next_action": "0.6.5 to 0.6.9 are published and closed. Toward 0.6.10: MEMCOST1 (step 1 measured, go for a candidate on the conflict search) and MEMLOAD1 (API decided, implementation on opt/MEMLOAD1-B). OPT13 is closed. SCHED1: first scheduled nightly run due 2026-12-01 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.9 are published and closed. Toward 0.6.10, in this order: MEMLOAD1 (API decided, implementation on opt/MEMLOAD1-B), MEMCOST1 (step 1 measured, candidate on the conflict search), then OPT04 step a, OPT12 and OPT03 stage 3, each with a design or rule before code or measurement. OPT13 is closed. SCHED1: first scheduled nightly run due 2026-12-01 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/validation-0.6.9/RELEASE.md",
   "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.9",
@@ -835,5 +837,6 @@
     "8": "performance and scaling",
     "9": "tests, releases and platform compatibility",
     "10": "documentation and developer experience"
-  }
+  },
+  "priority_order": "Order decided on 2026-11-30 under the owner's decision authority (optimize what exists first, every gain measured against a control): 1 MEMLOAD1, 2 MEMCOST1, 3 OPT04 step a, 4 OPT12, 5 OPT03 stage 3. OPT06 storage format and OPT05 rest."
 }
