@@ -208,6 +208,10 @@ impl ProcessReranker {
     pub fn worker_id(&self) -> u32 {
         self.transport.id()
     }
+
+    fn exited(&mut self) -> bool {
+        self.transport.exited()
+    }
 }
 
 impl Reranker for ProcessReranker {

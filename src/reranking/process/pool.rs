@@ -60,7 +60,8 @@ impl Shared {
 /// Bounded admission for native-model workers. At most `max_workers` processes
 /// exist at once and at most `queue_limit` callers wait; further callers get
 /// [`RerankError::Busy`] immediately. A worker that fails is retired and
-/// replaced on demand. Dropping the pool and every lease reaps all workers.
+/// replaced on demand; so is an idle worker whose process has exited, before it
+/// would be handed out. Dropping the pool and every lease reaps all workers.
 pub struct ProcessPool {
     shared: Arc<Shared>,
 }
@@ -131,13 +132,24 @@ impl ProcessPool {
         checkpoint: impl Fn() -> Result<(), RerankError>,
     ) -> Result<PooledReranker, RerankError> {
         let shared = &self.shared;
+        let mut retired = Vec::new();
         let mut slots = shared.slots();
         let mut queued = false;
         let outcome = loop {
             if let Err(error) = checkpoint() {
                 break Err(error);
             }
-            if let Some(worker) = slots.idle.pop() {
+            let mut healthy = None;
+            while let Some(mut worker) = slots.idle.pop() {
+                if worker.exited() {
+                    slots.live -= 1;
+                    retired.push(worker);
+                } else {
+                    healthy = Some(worker);
+                    break;
+                }
+            }
+            if let Some(worker) = healthy {
                 break Ok(Some(worker));
             }
             if slots.live < shared.max_workers {
@@ -166,6 +178,10 @@ impl ProcessPool {
             slots.waiting -= 1;
         }
         drop(slots);
+        if !retired.is_empty() {
+            drop(retired);
+            shared.released.notify_all();
+        }
         let worker = match outcome? {
             Some(worker) => worker,
             None => match shared.factory.open() {

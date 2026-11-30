@@ -534,14 +534,15 @@
         8
       ],
       "name": "Start cost and idle behaviour of the process pool",
-      "status": "step_a_planned_liveness_check_when_an_idle_worker_is_handed_out_design_first",
+      "status": "step_a_implemented_on_work_0.6.10_start_cost_open",
       "depends_on": [
         "LAT1"
       ],
       "observed": "Every new native worker gets a newly copied and hashed model snapshot of 470,883,696 bytes; an idle worker is handed out without a liveness check; there is no timed idle reduction.",
       "acceptance": "Snapshot, session setup and first inference measured separately. A worker that ended while idle is detected at the next acquire and replaced within the existing budget; release, process cleanup, asset identity and snapshot lifetime are checked.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
-      "next": "Step a, design without code first: how acquire detects an idle worker that has exited without blocking longer, how it is replaced within the existing budget, and what happens to cleanup, model identity and the snapshot lifetime; a test with a worker ended on purpose while idle. The start cost (snapshot copy per worker) stays a separate, unmeasured part."
+      "next": "Start cost (snapshot copy of 470,883,696 bytes per new worker) and timed idle reduction stay open; they need a measurement plan first.",
+      "result": "Step a (2026-11-30, lead developer): ProcessPool checks an idle worker with a non-blocking try_wait before handing it out; an exited one is reaped outside the pool lock, its slot is freed and waiting callers are woken. Two tests fail on 0.6.9 and pass on the change; four deliberately wrong variants detected (no check, slot kept, only the first exited worker retired, retired workers not reaped). No timing measurement: the added cost is one waitpid call per handed-out idle worker."
     },
     {
       "id": "OPT08",

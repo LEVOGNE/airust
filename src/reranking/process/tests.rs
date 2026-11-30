@@ -473,3 +473,112 @@ fn the_private_snapshot_directory_is_accessible_to_its_owner_only() {
     assert_eq!(mode & 0o077, 0, "mode {mode:o}");
     drop(reranker);
 }
+
+fn exited(pid: u32) -> bool {
+    let output = Command::new("/bin/ps")
+        .args(["-o", "stat=", "-p", &pid.to_string()])
+        .output()
+        .unwrap();
+    let state = String::from_utf8_lossy(&output.stdout);
+    state.trim().is_empty() || state.trim().starts_with('Z')
+}
+
+fn end_while_idle(pid: u32) {
+    assert!(Command::new("/bin/kill")
+        .args(["-9", &pid.to_string()])
+        .status()
+        .unwrap()
+        .success());
+    let until = Instant::now() + Duration::from_secs(5);
+    while !exited(pid) {
+        assert!(Instant::now() < until, "worker {pid} did not exit");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn an_idle_worker_that_exited_is_replaced_before_it_is_handed_out() {
+    let (root, worker, runtime) = fixture("good");
+    let copies = root.path().join("copies");
+    fs::create_dir(&copies).unwrap();
+    let pool = ProcessPool::multilingual_minilm_v2_from_snapshot(
+        ProcessOptions::new(&worker),
+        root.path(),
+        &runtime,
+        2,
+        &copies,
+        1,
+        1,
+    )
+    .unwrap();
+    let mut lease = pool.acquire(Duration::from_secs(5)).unwrap();
+    assert_eq!(lease.score("q", &["a"]).unwrap().len(), 1);
+    let pid = lease.worker_id().unwrap();
+    drop(lease);
+    assert_eq!(pool.live_workers(), 1);
+    end_while_idle(pid);
+
+    let mut replacement = pool.acquire(Duration::from_secs(5)).unwrap();
+    assert_ne!(replacement.worker_id(), Some(pid));
+    assert_eq!(replacement.score("q", &["a", "b"]).unwrap().len(), 2);
+    assert!(gone(pid));
+    assert_eq!(pool.live_workers(), 1);
+    assert_eq!(fs::read_dir(&copies).unwrap().count(), 1);
+    assert!(matches!(
+        pool.acquire(Duration::from_millis(30)),
+        Err(RerankError::Busy(_))
+    ));
+    drop(replacement);
+    drop(pool);
+    assert_eq!(fs::read_dir(&copies).unwrap().count(), 0);
+}
+
+#[test]
+fn a_healthy_idle_worker_is_preferred_and_exited_ones_free_their_slots() {
+    let (root, worker, runtime) = fixture("good");
+    let copies = root.path().join("copies");
+    fs::create_dir(&copies).unwrap();
+    let pool = ProcessPool::multilingual_minilm_v2_from_snapshot(
+        ProcessOptions::new(&worker),
+        root.path(),
+        &runtime,
+        2,
+        &copies,
+        3,
+        1,
+    )
+    .unwrap();
+    let mut leases: Vec<_> = (0..3)
+        .map(|_| pool.acquire(Duration::from_secs(5)).unwrap())
+        .collect();
+    for lease in &mut leases {
+        assert_eq!(lease.score("q", &["a"]).unwrap().len(), 1);
+    }
+    let pids: Vec<u32> = leases
+        .iter()
+        .map(|lease| lease.worker_id().unwrap())
+        .collect();
+    for lease in leases {
+        drop(lease);
+    }
+    assert_eq!(pool.live_workers(), 3);
+    end_while_idle(pids[2]);
+    end_while_idle(pids[1]);
+
+    let mut healthy = pool.acquire(Duration::from_secs(5)).unwrap();
+    assert_eq!(healthy.worker_id(), Some(pids[0]));
+    assert_eq!(healthy.score("q", &["a"]).unwrap().len(), 1);
+    assert!(gone(pids[1]) && gone(pids[2]));
+    assert_eq!(pool.live_workers(), 1);
+    assert_eq!(fs::read_dir(&copies).unwrap().count(), 1);
+
+    let second = pool.acquire(Duration::from_secs(5)).unwrap();
+    let third = pool.acquire(Duration::from_secs(5)).unwrap();
+    assert!(!pids.contains(&second.worker_id().unwrap()));
+    assert!(!pids.contains(&third.worker_id().unwrap()));
+    assert_eq!(pool.live_workers(), 3);
+    assert_eq!(fs::read_dir(&copies).unwrap().count(), 3);
+    drop((healthy, second, third));
+    drop(pool);
+    assert_eq!(fs::read_dir(&copies).unwrap().count(), 0);
+}

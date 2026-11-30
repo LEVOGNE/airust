@@ -110,6 +110,10 @@ impl Transport {
         self.child.id()
     }
 
+    pub fn exited(&mut self) -> bool {
+        !matches!(self.child.try_wait(), Ok(None))
+    }
+
     pub fn receive(&mut self, timeout: Duration) -> Result<Vec<u8>, RerankError> {
         match self.replies.recv_timeout(timeout) {
             Ok(Ok(frame)) => Ok(frame),
