@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.11 — unreleased
+
+- **Process pool: a locally rejected request keeps its worker.** A lease decided whether to retire its worker by the kind of error, and a whitespace-only document passed directly to `score` returns an output error, so the pool retired a healthy worker for input it had never sent; the next caller then paid a new worker start (2.1 s in the median on the development host, measured for 0.6.10) and a new model snapshot. A lease now retires its worker only when the request reached the worker and failed, which stops the worker's transport. Error kinds and messages are unchanged. Not reachable through `rerank`, which rejects empty candidates before scoring.
+- **Web terminal: the database browser lists every user table.** The table listing excluded names `LIKE 'sqlite_%'`, where `_` matches any character, so tables such as `sqlite1` or `sqlitex` were hidden. It now excludes only SQLite's internal tables, whose names start with `sqlite_`.
+- **Start guides.** README, STARTUP and the quickstart now say which commands run in a clone of the repository, where the dependency entry goes, that each program replaces `src/main.rs`, how a snapshot and a passage are saved and loaded, and that the MCP server needs a saved knowledge file. An executable check of every code block against the published 0.6.10 crate found these four gaps; the corrected guides passed it with Rust 1.89 and 1.100.
+
 ## 0.6.10 — 2026-12-01: faster conflict search, bounded snapshot writes and replacement of exited pool workers
 
 Optimizations and hardening of what exists, decided under the owner's decision authority of 2026-11-30. Checks and measurements are in the [validation record](docs/validation-0.6.10/README.md).
