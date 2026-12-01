@@ -209,7 +209,7 @@
       "priority": "P2",
       "category": 10,
       "name": "Product position and tested quickstart",
-      "status": "run_four_findings_fixed_on_master_release_pending",
+      "status": "done_fixes_on_master_release_pending",
       "acceptance": "README, crate metadata, library description, architecture and roadmap use one description and separate implemented knowledge/memory functions from unimplemented intelligent-memory functions; quickstart examples run in the all-feature doctests.",
       "evidence": [
         "README.md",
@@ -218,7 +218,7 @@
         "commit 5a529f7"
       ],
       "not_established": "No independent developer has timed the quickstart (DX1).",
-      "result": "2026-12-01, analysis agent, against airust 0.6.10 from crates.io (SHA-256 1173d4ec…): 43 logged steps on Rust 1.100.1 and steps 1 to 4 again on Rust 1.89.0; the Rust code ran unchanged and the MCP test client found and read a passage byte for byte over stdio. Four places failed as written: source-checkout example commands given without saying so, no hint where the dependency entry goes and that each program replaces src/main.rs, 'to_json saves both' for snapshot and passage, and the MCP start without a saved knowledge file. Fixed in the guides on master; the README on crates.io changes with the next release. Not independent onboarding (DX1)."
+      "result": "2026-12-01, analysis agent, against airust 0.6.10 from crates.io (SHA-256 1173d4ec…): 43 logged steps on Rust 1.100.1 and steps 1 to 4 again on Rust 1.89.0; the Rust code ran unchanged and the MCP test client found and read a passage byte for byte over stdio. Four places failed as written: source-checkout example commands given without saying so, no hint where the dependency entry goes and that each program replaces src/main.rs, 'to_json saves both' for snapshot and passage, and the MCP start without a saved knowledge file. Fixed in the guides on master; the README on crates.io changes with the next release. Not independent onboarding (DX1). A second run on the corrected guides (9576878) against the same crate passed 48 of 48 steps with Rust 1.89.0 and 1.100.1, including saving and reloading a snapshot and a passage."
     },
     {
       "id": "VAL1",
