@@ -4,6 +4,8 @@ Choose the task you need below. AIRust 0.6.10 makes the conflict search of `reme
 
 ## Search records
 
+The commands on this page run in a clone of the AIRust repository. In your own Cargo project, follow the [quickstart](docs/QUICKSTART.md).
+
 ```bash
 cargo run --locked --example core
 ```
@@ -43,7 +45,7 @@ For your own collection, replace the input directory and collection label. The o
 
 An MCP client launches the compiled example executable with `serve` and the absolute workspace path. Standard output carries protocol messages. Closing client input shuts down the session. Every loaded document is readable by the connected client.
 
-For the published executable:
+For the published executable, save records as a JSON array of objects with `id`, `text` and optional `metadata` in a file ([example](docs/QUICKSTART.md#5-optional-connect-an-mcp-client-or-a-local-model)) and pass its absolute path:
 
 ```bash
 cargo install airust --version 0.6.10 --locked --no-default-features --features mcp --bin airust-mcp

@@ -14,6 +14,8 @@ cargo add airust@0.6.10 --no-default-features
 
 Default features are empty. If that version is not on [crates.io](https://crates.io/crates/airust) yet, use the newest one listed there.
 
+Each Rust program below replaces the whole content of `src/main.rs`; run it with `cargo run` in the `airust-demo` directory.
+
 ## 2. Create knowledge records
 
 A record has an ID that your application owns, its text and optional JSON metadata. `upsert` validates the record, then adds it or replaces the record with the same ID.
@@ -54,7 +56,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Search is lexical (BM25 by default). A score ranks results; it is not a probability. A query without a matching word returns an empty list. The same steps run as `cargo run --locked --example core` in a source checkout.
+Search is lexical (BM25 by default). A score ranks results; it is not a probability. A query without a matching word returns an empty list. In a clone of the AIRust repository the same steps run as `cargo run --locked --example core`.
 
 ## 4. Return the source
 
@@ -103,7 +105,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The passage carries the document ID, the revision of the extracted text, the page and a UTF-8 byte range. `resolve` returns the exact text for that range, and `verify_source` fails when the original bytes have changed. Keep the snapshot together with its passages; `to_json` saves both. The same flow runs as `cargo run --locked --features documents --example documents`. The [document contract](DOCUMENTS.md) and the [citation checks](CITATIONS.md) explain the details.
+The passage carries the document ID, the revision of the extracted text, the page and a UTF-8 byte range. `resolve` returns the exact text for that range, and `verify_source` fails when the original bytes have changed. Keep the snapshot together with its passages: save the snapshot with `DocumentSnapshot::to_json` and each passage you want to keep with `Passage::to_json`; after restoring the snapshot with `DocumentSnapshot::from_json`, load each passage with `snapshot.passage_from_json`. In a clone of the AIRust repository the same flow runs as `cargo run --locked --features documents --example documents`. The [document contract](DOCUMENTS.md) and the [citation checks](CITATIONS.md) explain the details.
 
 To keep records with their source versions over time, and to see which records are out of date when a source changes, continue with the [memory lifecycle](MEMORY.md).
 
@@ -111,7 +113,7 @@ To keep records with their source versions over time, and to see which records a
 
 AIRust does not generate text. An agent or a local model asks it for evidence and writes the answer itself.
 
-**MCP client.** Save records as a JSON array, install the read-only server and name it in your client's configuration:
+**MCP client.** Save records as a JSON array in a file such as `knowledge.json`, install the read-only server, start it with the absolute path of that file and name it in your client's configuration:
 
 ```json
 [{"id": "ownership", "text": "Rust ownership protects memory."}]

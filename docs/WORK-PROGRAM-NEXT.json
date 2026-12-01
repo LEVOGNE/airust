@@ -209,7 +209,7 @@
       "priority": "P2",
       "category": 10,
       "name": "Product position and tested quickstart",
-      "status": "complete",
+      "status": "run_four_findings_fixed_on_master_release_pending",
       "acceptance": "README, crate metadata, library description, architecture and roadmap use one description and separate implemented knowledge/memory functions from unimplemented intelligent-memory functions; quickstart examples run in the all-feature doctests.",
       "evidence": [
         "README.md",
@@ -217,7 +217,8 @@
         "ROADMAP.md#product-position",
         "commit 5a529f7"
       ],
-      "not_established": "No independent developer has timed the quickstart (DX1)."
+      "not_established": "No independent developer has timed the quickstart (DX1).",
+      "result": "2026-12-01, analysis agent, against airust 0.6.10 from crates.io (SHA-256 1173d4ec…): 43 logged steps on Rust 1.100.1 and steps 1 to 4 again on Rust 1.89.0; the Rust code ran unchanged and the MCP test client found and read a passage byte for byte over stdio. Four places failed as written: source-checkout example commands given without saying so, no hint where the dependency entry goes and that each program replaces src/main.rs, 'to_json saves both' for snapshot and passage, and the MCP start without a saved knowledge file. Fixed in the guides on master; the README on crates.io changes with the next release. Not independent onboarding (DX1)."
     },
     {
       "id": "VAL1",
@@ -862,7 +863,7 @@
       "next": "None planned. A later design would have to speed up ascending appends only, without making reads, replacements or middle inserts dearer."
     }
   ],
-  "next_action": "0.6.5 to 0.6.10 are published and closed. OPT12 and the UPSERT1 block form are closed with recorded results. Next: DOC1 (an executable check of the quick-start guides against the published crate, by the analysis agent; not independent validation), then fixes of what it finds. SCHED1: the first scheduled nightly run on 2026-12-01 skipped because of an orphaned controller lock; the next is due 2026-12-02 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.10 are published and closed. OPT12 and the UPSERT1 block form are closed with recorded results. DOC1 ran and its four findings are fixed on master; the README on crates.io changes with the next release. SCHED1: the first scheduled nightly run on 2026-12-01 skipped because of an orphaned controller lock; the next is due 2026-12-02 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/measurements/optimization-2026-12-01/README.md",
   "current_release_receipt": "docs/validation-0.6.10/RELEASE.md",

@@ -24,12 +24,14 @@ The [quickstart](docs/QUICKSTART.md) goes from an empty directory to a searched 
 
 ## Search application records
 
-Use Rust 1.89 or newer. Add the published library:
+Use Rust 1.89 or newer. In a new project (`cargo new airust-demo`), add the published library to the `[dependencies]` table of `Cargo.toml`:
 
 ```toml
 [dependencies]
 airust = { version = "=0.6.10", default-features = false }
 ```
+
+Replace `src/main.rs` with this program and run `cargo run` in the project directory:
 
 ```rust
 use airust::{Engine, KnowledgeEntry};
@@ -52,11 +54,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-From a source checkout, run `cargo run --locked --example core`. Applications own IDs, storage, permissions and presentation. Search returns borrowed original entries, scores and matching terms. Equal scores use ascending IDs; a query without a match returns an empty list. BM25 is the default, with TF-IDF available explicitly. Scores are relevance values, not probabilities.
+The same program ships as an example: in a clone of the AIRust repository, run `cargo run --locked --example core`. Applications own IDs, storage, permissions and presentation. Search returns borrowed original entries, scores and matching terms. Equal scores use ascending IDs; a query without a match returns an empty list. BM25 is the default, with TF-IDF available explicitly. Scores are relevance values, not probabilities.
 
 ## Return source passages
 
-Use `documents` to bind passages to an exact text revision and UTF-8 range. Add `retrieval` for owned, bounded excerpts and JSON suitable for an application transport.
+Use `documents` to bind passages to an exact text revision and UTF-8 range. Add `retrieval` for owned, bounded excerpts and JSON suitable for an application transport. These two examples run in a clone of the AIRust repository; in your own project, follow [quickstart step 4](docs/QUICKSTART.md#4-return-the-source).
 
 ```bash
 cargo run --locked --features documents --example documents
@@ -67,7 +69,7 @@ Keep the snapshot together with its passages. Resolve citations against that rev
 
 ## Connect a local agent
 
-Install the published read-only MCP executable:
+Save your records as a JSON array of objects with `id`, `text` and optional `metadata` in a file such as `knowledge.json` ([example](docs/QUICKSTART.md#5-optional-connect-an-mcp-client-or-a-local-model)); the program above keeps its records in memory only. Install the published read-only MCP executable and pass the absolute path of that file:
 
 ```bash
 cargo install airust --version 0.6.10 --locked --no-default-features --features mcp --bin airust-mcp
