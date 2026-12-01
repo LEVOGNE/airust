@@ -1,0 +1,721 @@
+{
+  "failures": 0,
+  "completeness": {
+    "control base": {
+      "records": 7,
+      "usable": 7,
+      "complete": true
+    },
+    "control long_documents": {
+      "records": 7,
+      "usable": 7,
+      "complete": true
+    },
+    "control2 base": {
+      "records": 7,
+      "usable": 7,
+      "complete": true
+    },
+    "control2 long_documents": {
+      "records": 7,
+      "usable": 7,
+      "complete": true
+    },
+    "instr base": {
+      "records": 7,
+      "usable": 7,
+      "complete": true
+    },
+    "instr long_documents": {
+      "records": 7,
+      "usable": 7,
+      "complete": true
+    }
+  },
+  "cells": {
+    "base w1-l5-e512": {
+      "end_to_end_median_ns": {
+        "control": 742091,
+        "control2": 739182,
+        "instr": 736911
+      },
+      "end_to_end_p95_ns": {
+        "control": 821992,
+        "control2": 821992,
+        "instr": 809072
+      },
+      "control2_over_control_median": 0.9961,
+      "instr_over_control_median": 0.993,
+      "phase_medians_ns": {
+        "retrieve": 410021,
+        "sources": 2100,
+        "reparse": 27700,
+        "assemble": 28810,
+        "budget_check": 5160,
+        "envelope_check": 24800
+      },
+      "attainable_median_ns": 57760,
+      "attainable_share_of_instr_median": 0.0784,
+      "attainable_share_of_server_phases": 0.1155,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w1-l5-e4096": {
+      "end_to_end_median_ns": {
+        "control": 660711,
+        "control2": 653381,
+        "instr": 668822
+      },
+      "end_to_end_p95_ns": {
+        "control": 749672,
+        "control2": 744632,
+        "instr": 757131
+      },
+      "control2_over_control_median": 0.9889,
+      "instr_over_control_median": 1.0123,
+      "phase_medians_ns": {
+        "retrieve": 406801,
+        "sources": 2150,
+        "reparse": 27630,
+        "assemble": 29310,
+        "budget_check": 5170,
+        "envelope_check": 24810
+      },
+      "attainable_median_ns": 57881,
+      "attainable_share_of_instr_median": 0.0865,
+      "attainable_share_of_server_phases": 0.1166,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w1-l20-e512": {
+      "end_to_end_median_ns": {
+        "control": 1198243,
+        "control2": 1192402,
+        "instr": 1204783
+      },
+      "end_to_end_p95_ns": {
+        "control": 1250683,
+        "control2": 1251652,
+        "instr": 1300143
+      },
+      "control2_over_control_median": 0.9951,
+      "instr_over_control_median": 1.0055,
+      "phase_medians_ns": {
+        "retrieve": 668322,
+        "sources": 5780,
+        "reparse": 71781,
+        "assemble": 77580,
+        "budget_check": 14720,
+        "envelope_check": 68130
+      },
+      "attainable_median_ns": 155190,
+      "attainable_share_of_instr_median": 0.1288,
+      "attainable_share_of_server_phases": 0.1709,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w1-l20-e4096": {
+      "end_to_end_median_ns": {
+        "control": 1184063,
+        "control2": 1187002,
+        "instr": 1197733
+      },
+      "end_to_end_p95_ns": {
+        "control": 1234503,
+        "control2": 1230643,
+        "instr": 1253723
+      },
+      "control2_over_control_median": 1.0025,
+      "instr_over_control_median": 1.0115,
+      "phase_medians_ns": {
+        "retrieve": 666371,
+        "sources": 5720,
+        "reparse": 71270,
+        "assemble": 76540,
+        "budget_check": 14680,
+        "envelope_check": 67520
+      },
+      "attainable_median_ns": 153951,
+      "attainable_share_of_instr_median": 0.1285,
+      "attainable_share_of_server_phases": 0.171,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w3-l5-e512": {
+      "end_to_end_median_ns": {
+        "control": 1026022,
+        "control2": 1014792,
+        "instr": 1037873
+      },
+      "end_to_end_p95_ns": {
+        "control": 1147892,
+        "control2": 1122612,
+        "instr": 1153342
+      },
+      "control2_over_control_median": 0.9891,
+      "instr_over_control_median": 1.0116,
+      "phase_medians_ns": {
+        "retrieve": 775041,
+        "sources": 2320,
+        "reparse": 29631,
+        "assemble": 32071,
+        "budget_check": 5730,
+        "envelope_check": 25960
+      },
+      "attainable_median_ns": 60920,
+      "attainable_share_of_instr_median": 0.0587,
+      "attainable_share_of_server_phases": 0.07,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w3-l5-e4096": {
+      "end_to_end_median_ns": {
+        "control": 1022762,
+        "control2": 1007552,
+        "instr": 1027682
+      },
+      "end_to_end_p95_ns": {
+        "control": 1138662,
+        "control2": 1047132,
+        "instr": 1054482
+      },
+      "control2_over_control_median": 0.9851,
+      "instr_over_control_median": 1.0048,
+      "phase_medians_ns": {
+        "retrieve": 771431,
+        "sources": 2340,
+        "reparse": 29330,
+        "assemble": 32250,
+        "budget_check": 5690,
+        "envelope_check": 26010
+      },
+      "attainable_median_ns": 61131,
+      "attainable_share_of_instr_median": 0.0595,
+      "attainable_share_of_server_phases": 0.0706,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w3-l20-e512": {
+      "end_to_end_median_ns": {
+        "control": 1630153,
+        "control2": 1602142,
+        "instr": 1640803
+      },
+      "end_to_end_p95_ns": {
+        "control": 1737184,
+        "control2": 1658994,
+        "instr": 1692623
+      },
+      "control2_over_control_median": 0.9828,
+      "instr_over_control_median": 1.0065,
+      "phase_medians_ns": {
+        "retrieve": 1084732,
+        "sources": 6360,
+        "reparse": 78551,
+        "assemble": 77510,
+        "budget_check": 14620,
+        "envelope_check": 65240
+      },
+      "attainable_median_ns": 158780,
+      "attainable_share_of_instr_median": 0.0968,
+      "attainable_share_of_server_phases": 0.1195,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w3-l20-e4096": {
+      "end_to_end_median_ns": {
+        "control": 1638794,
+        "control2": 1616053,
+        "instr": 1637714
+      },
+      "end_to_end_p95_ns": {
+        "control": 1772103,
+        "control2": 1674193,
+        "instr": 1712233
+      },
+      "control2_over_control_median": 0.9861,
+      "instr_over_control_median": 0.9993,
+      "phase_medians_ns": {
+        "retrieve": 1087162,
+        "sources": 6350,
+        "reparse": 80220,
+        "assemble": 76980,
+        "budget_check": 14510,
+        "envelope_check": 64540
+      },
+      "attainable_median_ns": 158820,
+      "attainable_share_of_instr_median": 0.097,
+      "attainable_share_of_server_phases": 0.1193,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w32-l5-e512": {
+      "end_to_end_median_ns": {
+        "control": 22045299,
+        "control2": 21570364,
+        "instr": 21866285
+      },
+      "end_to_end_p95_ns": {
+        "control": 23588472,
+        "control2": 22746984,
+        "instr": 23234660
+      },
+      "control2_over_control_median": 0.9785,
+      "instr_over_control_median": 0.9919,
+      "phase_medians_ns": {
+        "retrieve": 21418483,
+        "sources": 6700,
+        "reparse": 46340,
+        "assemble": 41690,
+        "budget_check": 7650,
+        "envelope_check": 36130
+      },
+      "attainable_median_ns": 90430,
+      "attainable_share_of_instr_median": 0.0041,
+      "attainable_share_of_server_phases": 0.0042,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w32-l5-e4096": {
+      "end_to_end_median_ns": {
+        "control": 22071353,
+        "control2": 21717268,
+        "instr": 21756621
+      },
+      "end_to_end_p95_ns": {
+        "control": 23377951,
+        "control2": 22902000,
+        "instr": 23174014
+      },
+      "control2_over_control_median": 0.984,
+      "instr_over_control_median": 0.9857,
+      "phase_medians_ns": {
+        "retrieve": 21263284,
+        "sources": 7000,
+        "reparse": 44510,
+        "assemble": 39790,
+        "budget_check": 7630,
+        "envelope_check": 35700
+      },
+      "attainable_median_ns": 88110,
+      "attainable_share_of_instr_median": 0.004,
+      "attainable_share_of_server_phases": 0.0041,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w32-l20-e512": {
+      "end_to_end_median_ns": {
+        "control": 22715003,
+        "control2": 22503796,
+        "instr": 22591240
+      },
+      "end_to_end_p95_ns": {
+        "control": 23902832,
+        "control2": 23820523,
+        "instr": 23844833
+      },
+      "control2_over_control_median": 0.9907,
+      "instr_over_control_median": 0.9946,
+      "phase_medians_ns": {
+        "retrieve": 21911856,
+        "sources": 13470,
+        "reparse": 96310,
+        "assemble": 77140,
+        "budget_check": 16290,
+        "envelope_check": 75450
+      },
+      "attainable_median_ns": 188270,
+      "attainable_share_of_instr_median": 0.0083,
+      "attainable_share_of_server_phases": 0.0085,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "base w32-l20-e4096": {
+      "end_to_end_median_ns": {
+        "control": 22949637,
+        "control2": 22561512,
+        "instr": 22840937
+      },
+      "end_to_end_p95_ns": {
+        "control": 23764536,
+        "control2": 23714626,
+        "instr": 24133025
+      },
+      "control2_over_control_median": 0.9831,
+      "instr_over_control_median": 0.9953,
+      "phase_medians_ns": {
+        "retrieve": 22125296,
+        "sources": 13640,
+        "reparse": 100360,
+        "assemble": 76440,
+        "budget_check": 16400,
+        "envelope_check": 75480
+      },
+      "attainable_median_ns": 191880,
+      "attainable_share_of_instr_median": 0.0084,
+      "attainable_share_of_server_phases": 0.0086,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w1-l5-e512": {
+      "end_to_end_median_ns": {
+        "control": 832741,
+        "control2": 840602,
+        "instr": 841952
+      },
+      "end_to_end_p95_ns": {
+        "control": 915391,
+        "control2": 935592,
+        "instr": 914742
+      },
+      "control2_over_control_median": 1.0094,
+      "instr_over_control_median": 1.0111,
+      "phase_medians_ns": {
+        "retrieve": 515871,
+        "sources": 1930,
+        "reparse": 27780,
+        "assemble": 28040,
+        "budget_check": 5880,
+        "envelope_check": 26460
+      },
+      "attainable_median_ns": 59930,
+      "attainable_share_of_instr_median": 0.0712,
+      "attainable_share_of_server_phases": 0.0991,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w1-l5-e4096": {
+      "end_to_end_median_ns": {
+        "control": 867792,
+        "control2": 824162,
+        "instr": 843472
+      },
+      "end_to_end_p95_ns": {
+        "control": 920762,
+        "control2": 926382,
+        "instr": 914502
+      },
+      "control2_over_control_median": 0.9497,
+      "instr_over_control_median": 0.972,
+      "phase_medians_ns": {
+        "retrieve": 553011,
+        "sources": 1950,
+        "reparse": 28900,
+        "assemble": 27410,
+        "budget_check": 7270,
+        "envelope_check": 31610
+      },
+      "attainable_median_ns": 68090,
+      "attainable_share_of_instr_median": 0.0807,
+      "attainable_share_of_server_phases": 0.1047,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w1-l20-e512": {
+      "end_to_end_median_ns": {
+        "control": 1532914,
+        "control2": 1514914,
+        "instr": 1532743
+      },
+      "end_to_end_p95_ns": {
+        "control": 1581773,
+        "control2": 1643363,
+        "instr": 1603303
+      },
+      "control2_over_control_median": 0.9883,
+      "instr_over_control_median": 0.9999,
+      "phase_medians_ns": {
+        "retrieve": 1060772,
+        "sources": 4790,
+        "reparse": 65120,
+        "assemble": 61840,
+        "budget_check": 13540,
+        "envelope_check": 59980
+      },
+      "attainable_median_ns": 138250,
+      "attainable_share_of_instr_median": 0.0902,
+      "attainable_share_of_server_phases": 0.109,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w1-l20-e4096": {
+      "end_to_end_median_ns": {
+        "control": 1259992,
+        "control2": 1244153,
+        "instr": 1248582
+      },
+      "end_to_end_p95_ns": {
+        "control": 1289153,
+        "control2": 1312752,
+        "instr": 1375533
+      },
+      "control2_over_control_median": 0.9874,
+      "instr_over_control_median": 0.9909,
+      "phase_medians_ns": {
+        "retrieve": 835781,
+        "sources": 4040,
+        "reparse": 56060,
+        "assemble": 48660,
+        "budget_check": 12800,
+        "envelope_check": 54590
+      },
+      "attainable_median_ns": 123550,
+      "attainable_share_of_instr_median": 0.099,
+      "attainable_share_of_server_phases": 0.122,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w3-l5-e512": {
+      "end_to_end_median_ns": {
+        "control": 1019682,
+        "control2": 1011751,
+        "instr": 1009161
+      },
+      "end_to_end_p95_ns": {
+        "control": 1468343,
+        "control2": 1467332,
+        "instr": 1447672
+      },
+      "control2_over_control_median": 0.9922,
+      "instr_over_control_median": 0.9897,
+      "phase_medians_ns": {
+        "retrieve": 743762,
+        "sources": 2040,
+        "reparse": 30570,
+        "assemble": 33940,
+        "budget_check": 6440,
+        "envelope_check": 28120
+      },
+      "attainable_median_ns": 65151,
+      "attainable_share_of_instr_median": 0.0646,
+      "attainable_share_of_server_phases": 0.0772,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w3-l5-e4096": {
+      "end_to_end_median_ns": {
+        "control": 1097912,
+        "control2": 1093082,
+        "instr": 1078922
+      },
+      "end_to_end_p95_ns": {
+        "control": 1588353,
+        "control2": 1607343,
+        "instr": 1539233
+      },
+      "control2_over_control_median": 0.9956,
+      "instr_over_control_median": 0.9827,
+      "phase_medians_ns": {
+        "retrieve": 792732,
+        "sources": 2080,
+        "reparse": 32361,
+        "assemble": 31530,
+        "budget_check": 7990,
+        "envelope_check": 34300
+      },
+      "attainable_median_ns": 74770,
+      "attainable_share_of_instr_median": 0.0693,
+      "attainable_share_of_server_phases": 0.0828,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w3-l20-e512": {
+      "end_to_end_median_ns": {
+        "control": 1834144,
+        "control2": 1829334,
+        "instr": 1805424
+      },
+      "end_to_end_p95_ns": {
+        "control": 1897494,
+        "control2": 1974934,
+        "instr": 1918093
+      },
+      "control2_over_control_median": 0.9974,
+      "instr_over_control_median": 0.9843,
+      "phase_medians_ns": {
+        "retrieve": 1308623,
+        "sources": 4580,
+        "reparse": 67110,
+        "assemble": 63460,
+        "budget_check": 13470,
+        "envelope_check": 57650
+      },
+      "attainable_median_ns": 139210,
+      "attainable_share_of_instr_median": 0.0771,
+      "attainable_share_of_server_phases": 0.0917,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w3-l20-e4096": {
+      "end_to_end_median_ns": {
+        "control": 1533383,
+        "control2": 1535343,
+        "instr": 1504603
+      },
+      "end_to_end_p95_ns": {
+        "control": 1610653,
+        "control2": 1652163,
+        "instr": 1635443
+      },
+      "control2_over_control_median": 1.0013,
+      "instr_over_control_median": 0.9812,
+      "phase_medians_ns": {
+        "retrieve": 1068073,
+        "sources": 3990,
+        "reparse": 58571,
+        "assemble": 53350,
+        "budget_check": 12800,
+        "envelope_check": 55240
+      },
+      "attainable_median_ns": 127250,
+      "attainable_share_of_instr_median": 0.0846,
+      "attainable_share_of_server_phases": 0.1018,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w32-l5-e512": {
+      "end_to_end_median_ns": {
+        "control": 16294585,
+        "control2": 16152439,
+        "instr": 16224184
+      },
+      "end_to_end_p95_ns": {
+        "control": 16853951,
+        "control2": 17213846,
+        "instr": 17357631
+      },
+      "control2_over_control_median": 0.9913,
+      "instr_over_control_median": 0.9957,
+      "phase_medians_ns": {
+        "retrieve": 15805283,
+        "sources": 6570,
+        "reparse": 48790,
+        "assemble": 33520,
+        "budget_check": 8550,
+        "envelope_check": 39170
+      },
+      "attainable_median_ns": 96510,
+      "attainable_share_of_instr_median": 0.0059,
+      "attainable_share_of_server_phases": 0.0061,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w32-l5-e4096": {
+      "end_to_end_median_ns": {
+        "control": 16542765,
+        "control2": 16336555,
+        "instr": 16334802
+      },
+      "end_to_end_p95_ns": {
+        "control": 17252657,
+        "control2": 17125406,
+        "instr": 17256869
+      },
+      "control2_over_control_median": 0.9875,
+      "instr_over_control_median": 0.9874,
+      "phase_medians_ns": {
+        "retrieve": 15772362,
+        "sources": 6730,
+        "reparse": 59620,
+        "assemble": 48480,
+        "budget_check": 10940,
+        "envelope_check": 47800
+      },
+      "attainable_median_ns": 118280,
+      "attainable_share_of_instr_median": 0.0072,
+      "attainable_share_of_server_phases": 0.0074,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w32-l20-e512": {
+      "end_to_end_median_ns": {
+        "control": 17506552,
+        "control2": 17200094,
+        "instr": 16979464
+      },
+      "end_to_end_p95_ns": {
+        "control": 18168301,
+        "control2": 17973833,
+        "instr": 18062558
+      },
+      "control2_over_control_median": 0.9825,
+      "instr_over_control_median": 0.9699,
+      "phase_medians_ns": {
+        "retrieve": 16293175,
+        "sources": 11100,
+        "reparse": 83070,
+        "assemble": 76660,
+        "budget_check": 14860,
+        "envelope_check": 67180
+      },
+      "attainable_median_ns": 166010,
+      "attainable_share_of_instr_median": 0.0098,
+      "attainable_share_of_server_phases": 0.01,
+      "bands_ok": true,
+      "cell_go": false
+    },
+    "long_documents w32-l20-e4096": {
+      "end_to_end_median_ns": {
+        "control": 17062391,
+        "control2": 16805123,
+        "instr": 16773904
+      },
+      "end_to_end_p95_ns": {
+        "control": 17727700,
+        "control2": 17527037,
+        "instr": 17654577
+      },
+      "control2_over_control_median": 0.9849,
+      "instr_over_control_median": 0.9831,
+      "phase_medians_ns": {
+        "retrieve": 16148652,
+        "sources": 7670,
+        "reparse": 70520,
+        "assemble": 56040,
+        "budget_check": 12740,
+        "envelope_check": 55750
+      },
+      "attainable_median_ns": 138970,
+      "attainable_share_of_instr_median": 0.0083,
+      "attainable_share_of_server_phases": 0.0085,
+      "bands_ok": true,
+      "cell_go": false
+    }
+  },
+  "complete": true,
+  "standard_cells": [
+    {
+      "cell": "base w1-l5-e512",
+      "bands_ok": true,
+      "go": false
+    },
+    {
+      "cell": "base w3-l5-e512",
+      "bands_ok": true,
+      "go": false
+    },
+    {
+      "cell": "base w32-l5-e512",
+      "bands_ok": true,
+      "go": false
+    },
+    {
+      "cell": "long_documents w1-l5-e512",
+      "bands_ok": true,
+      "go": false
+    },
+    {
+      "cell": "long_documents w3-l5-e512",
+      "bands_ok": true,
+      "go": false
+    },
+    {
+      "cell": "long_documents w32-l5-e512",
+      "bands_ok": true,
+      "go": false
+    }
+  ],
+  "go": false,
+  "no_go": true,
+  "decidable": true
+}

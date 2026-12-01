@@ -1,0 +1,64 @@
+import json
+import math
+import statistics
+import sys
+from pathlib import Path
+
+
+class Check:
+    MODES = ["versioned", "memory0", "memory4"]
+    ARMS = ["control", "instr", "control2"]
+    PHASES = ["validate", "checks_id", "tokenize", "index_setup", "remove", "postings", "normalized_ids", "documents", "metadata", "versions", "journal"]
+    INTERVALS = {"index_setup": 3, "journal": 0}
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.rows = [json.loads(line) for line in (self.root / "runs.jsonl").read_text().splitlines()]
+        self.data = {row["raw"]: json.loads((self.root / "runs" / row["raw"]).read_text()) for row in self.rows}
+
+    @staticmethod
+    def rank(values, f):
+        ordered = sorted(values)
+        return ordered[math.ceil((len(ordered) - 1) * f)]
+
+    def runs(self, arm, mode):
+        rows = sorted((r for r in self.rows if r["arm"] == arm and r["mode"] == mode), key=lambda r: r["round"])
+        return [self.data[r["raw"]] for r in rows]
+
+    def mode(self, mode):
+        ops = {arm: [v for run in self.runs(arm, mode) for v in run["op_ns"]] for arm in self.ARMS}
+        out = {"n": {arm: len(v) for arm, v in ops.items()}}
+        for f in (0.5, 0.95):
+            base = self.rank(ops["control"], f)
+            out[f"p{int(f * 100)}"] = {arm: self.rank(ops[arm], f) for arm in self.ARMS}
+            out[f"ratio_p{int(f * 100)}"] = {arm: self.rank(ops[arm], f) / base for arm in ("control2", "instr")}
+        instr = self.runs("instr", mode)
+        c = statistics.median(run["timer_call_ns"] for run in instr)
+        p95 = self.rank(ops["instr"], 0.95)
+        tail = [(op, ph) for run in instr for op, ph in zip(run["op_ns"], run["phases"]) if op >= p95]
+        outer = [op for op, _ in tail]
+        out["c"] = c
+        out["tail"] = len(tail)
+        out["outer_median_rank"] = self.rank(outer, 0.5)
+        out["outer_median_stat"] = statistics.median(outer)
+        out["flags"] = {"replaced": sum(ph[11] for run in instr for ph in run["phases"]), "journal": sum(ph[12] for run in instr for ph in run["phases"])}
+        shares = {}
+        for i, name in enumerate(self.PHASES):
+            k = self.INTERVALS.get(name, 1)
+            corrected = [ph[i] - k * c for _, ph in tail]
+            shares[name] = (round(self.rank(corrected, 0.5), 1), round(self.rank(corrected, 0.5) / out["outer_median_rank"], 4), round(statistics.median(corrected) / out["outer_median_stat"], 4))
+        out["shares"] = shares
+        quarters = []
+        for q in range(4):
+            values = [run["phases"][j][5] - c for run in instr for j in range(q * 25000, (q + 1) * 25000)]
+            quarters.append(self.rank(values, 0.5))
+        out["postings_quarters"] = [round(v, 1) for v in quarters]
+        out["digests"] = sorted({run["snapshot_digest"] for arm in self.ARMS for run in self.runs(arm, mode)})
+        return out
+
+    def report(self):
+        return {mode: self.mode(mode) for mode in self.MODES}
+
+
+if __name__ == "__main__":
+    print(json.dumps(Check(sys.argv[1]).report(), indent=1))

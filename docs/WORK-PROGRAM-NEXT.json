@@ -288,7 +288,7 @@
         5
       ],
       "name": "Memory cost criterion M5.2 is not met on the Linux host",
-      "status": "closed_m5_2_met_on_work_0.6.10",
+      "status": "closed_m5_2_met_released_in_0.6.10",
       "observed": "remember with four claims, pooled p95. Under foreign load: 20.85 us for 0.6.5 and 20.57 us for the 0.6.6 change. Quiet host (load 0.40 to 0.76): 19.82 us for 0.6.5 and 20.75 us for the 0.6.6 change, above 20 us in four of five rounds. The limit of 20 us was set and passed on macOS arm64 with 7.67 us. The sign of the difference between the versions changed between the runs.",
       "evidence": [
         "docs/validation-0.6.6/evidence-2026-11-29/memory-cost/summary.json",
@@ -395,7 +395,7 @@
         5
       ],
       "name": "Memory snapshots outgrow the default import limits long before the record limit",
-      "status": "implemented_on_work_0.6.10_in_release_checks",
+      "status": "released_in_0.6.10",
       "observed": "Measured on f985075 (snapshot sizes and load results, no timing): about 660 bytes per record of the memory_benchmark shape and 165 bytes per removed, unpurged ID in the memory snapshot. MemoryStore::from_json (64 MiB) rejects from about 101,000 such records, VersionedIndex::from_json (16 MiB) from about 81,000; MemoryLimits allows 1,000,000 records. to_json writes without a check. No data loss: from_json_with_limit round-trips byte for byte.",
       "options": [
         "(b) size check on writing, so that saving fails instead of the restart",
@@ -537,7 +537,7 @@
         8
       ],
       "name": "Start cost and idle behaviour of the process pool",
-      "status": "step_a_implemented_on_work_0.6.10_start_cost_measured_no_candidate",
+      "status": "step_a_released_in_0.6.10_start_cost_measured_no_candidate",
       "depends_on": [
         "LAT1"
       ],
@@ -553,7 +553,7 @@
       "priority": "P2",
       "category": 2,
       "name": "Pilot profile: an isolated reranker stays broken after its worker died",
-      "status": "implemented_on_work_0.6.10",
+      "status": "released_in_0.6.10",
       "observed": "Read from the code on 9c4c0df, not reproduced: examples/reference_profiles keeps one ProcessReranker for the lifetime of the profile. After its worker process dies, the transport is stopped and every later query fails with a rerank error, or falls back to lexical search under failure_policy lexical_fallback, until the server is restarted.",
       "proposal": "Hold the isolated worker in a ProcessPool of one worker and take a lease per query; a failed lease retires its worker and the next query starts a new one, and since 0.6.10 an idle worker that exited is replaced before use. Start the first worker at profile load, as today, so asset errors still appear at startup. Reuses the validated pool instead of a second recovery path.",
       "acceptance": "A pilot query after the worker was killed succeeds with the same scores; the profile still reports asset errors at load; no extra worker exists. Testing needs the pilot's embedding provider or a local stand-in.",
@@ -586,11 +586,14 @@
         8
       ],
       "name": "MCP response construction and candidate budget",
-      "status": "planned_phase_profile_first",
+      "status": "closed_phase_profile_no_go",
       "observed": "For five requested hits MCP sets the candidate budget to 100; the retrieval response is parsed from JSON back into a value before the output budget is checked (src/mcp.rs, src/retrieval.rs).",
       "acceptance": "Retrieval and response construction profiled separately first. Without an explicit contract change every field and budget decision stays the same per RPC ID, including text block, structured data, sources, byte limits and errors.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
-      "next": "A phase profile under a rule fixed before the first sample: whether the time of an MCP answer lies in the search or in building the response. No change before that."
+      "result": "2026-12-01, phase profile of a lab copy of 4377b73 under rule 4ce8f28f (control, instrumented copy, byte-identical second control; 42 processes, two corpora, twelve cases each, answers equal to the oracle). In the six default cells (limit 5, excerpt 512 bytes; 1, 3 and 32 words) reparsing the response and the two budget checks took 0.41 % to 7.84 % of the end-to-end time, below the frozen go threshold of 15 %; noise band 0.978 to 1.009 and instrumentation overhead 0.990 to 1.012. Recomputed from the raw samples by the lead developer. The frozen script ran the arms as control, control2, instr while the rule text named control, instr, control2; the deciding share comes from the instrumented processes alone, so the order does not change the decision. Closed without a change.",
+      "evidence": [
+        "docs/measurements/optimization-2026-12-01/mcp-phase-profile/"
+      ]
     },
     {
       "id": "OPT13",
@@ -837,12 +840,32 @@
       ],
       "acceptance": "G1-G5 observed, reviewed API/data compatibility guarantees, supported-platform operational experience outside the authored reference corpus.",
       "category": 9
+    },
+    {
+      "id": "UPSERT1",
+      "priority": "P2",
+      "category": 8,
+      "also_categories": [
+        3
+      ],
+      "name": "Inserting into the postings is the largest part of a slow upsert",
+      "status": "step_1_go_for_postings_step_2_block_form_closed",
+      "observed": "After MEMCOST1 the upsert inside remember is the largest block (3.7 to 4.75 us median in the MEMCOST1 phase data) and it grows with the store; it also affects memory0 and versioned (criterion M5.1).",
+      "source": "Analysis agent, 2026-11-30, read from the MEMCOST1 step 1 data; nothing measured for the note itself.",
+      "step_1": "2026-12-01, phase measurement of upsert on a lab copy of 66b1dea under rule cd35edfa (control, instrumented copy, byte-identical second control; 45 processes, 100,000 new IDs per process, snapshots equal to the oracle, no replacement, no journal). Go for one phase only: the loop that inserts into the postings took 40.0 % (versioned), 34.5 % (memory0) and 13.7 % (memory4) of the operations at and above the pooled p95, against a frozen threshold of 10 %; its median over all operations rose by about 380 ns from the first to the fourth quarter of the store. Recomputed from the raw samples by the lead developer.",
+      "step_2": "2026-12-01, lab study under rule 60b3a5e1 (A present tree, A2 byte-identical copy, B sorted blocks of at most 64 pairs above 64 IDs; signatures, score bits, snapshots and cache bytes equal before the run; 159 processes). Formally not decidable: five control cells below 1 us missed the band. Build B/A 0.38 synthetic and 0.87 on 1,143 natural sections, live heap 0.76 and 0.99, but 101 cost figures above 1.10 (frequency replacement x4.42, middle insert x3.20, reverse insert x3.00, positioning and walking short lists x1.27 and x1.37). Closed without a product branch: the gain comes from ascending appends, and the read path serves every search. A counting replay before it tied 68 % of the slow synthetic upserts to B-tree growth of six lists that grow in step only in the synthetic corpus.",
+      "acceptance": "A product branch only if build time or memory improve on natural text as well, the frozen BM25 and TF-IDF signatures and all persisted bytes stay identical, and the least favourable read and delete paths stay within limits frozen before the run.",
+      "evidence": [
+        "docs/measurements/optimization-2026-12-01/upsert-phases/",
+        "docs/measurements/optimization-2026-12-01/postings-block-study/"
+      ],
+      "next": "None planned. A later design would have to speed up ascending appends only, without making reads, replacements or middle inserts dearer."
     }
   ],
-  "next_action": "0.6.5 to 0.6.9 are published and closed. 0.6.10 is in release checks on work-0.6.10: MEMLOAD1 (snapshot output limits, safe purge horizon), MEMCOST1 (closed, M5.2 met), OPT04 step a and the transport correction, OPT04B (pilot). Then OPT12 (phase profile) and OPT03 stage 3, each with a rule before measurement. OPT13 is closed. SCHED1: first scheduled nightly run due 2026-12-01 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.10 are published and closed. OPT12 and the UPSERT1 block form are closed with recorded results. Next: DOC1 (an executable check of the quick-start guides against the published crate, by the analysis agent; not independent validation), then fixes of what it finds. SCHED1: the first scheduled nightly run on 2026-12-01 skipped because of an orphaned controller lock; the next is due 2026-12-02 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
-  "active_work_receipt": "docs/validation-0.6.9/RELEASE.md",
-  "current_release_receipt": "https://github.com/LEVOGNE/airust/releases/tag/v0.6.9",
+  "active_work_receipt": "docs/measurements/optimization-2026-12-01/README.md",
+  "current_release_receipt": "docs/validation-0.6.10/RELEASE.md",
   "categories": {
     "1": "critical defects and security",
     "2": "memory and resource management",
@@ -855,5 +878,5 @@
     "9": "tests, releases and platform compatibility",
     "10": "documentation and developer experience"
   },
-  "priority_order": "Order decided on 2026-11-30 under the owner's decision authority (optimize what exists first, every gain measured against a control): 1 MEMLOAD1 (done), 2 MEMCOST1 (done), 3 OPT04 step a (done; start cost measured, no candidate), 4 OPT12, 5 OPT03 stage 3. OPT06 storage format and OPT05 rest."
+  "priority_order": "Order decided on 2026-11-30 and 2026-12-01 under the owner's decision authority (optimize what exists first, every gain measured against a control): 1 MEMLOAD1 (done), 2 MEMCOST1 (done), 3 OPT04 step a (done; start cost measured, no candidate), 4 OPT12 (closed, no go), 5 UPSERT1 (step 1 go for the postings; the block form of step 2 closed after its lab study), which took the place of OPT03 stage 3 because it measured the same postings on the insert path. Next: DOC1, an executable check of the quick-start guides against the published crate, while DX1 waits for an independent participant. OPT06 storage format and OPT05 rest."
 }

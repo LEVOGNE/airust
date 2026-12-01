@@ -1,0 +1,83 @@
+--- /srv/az5-runner/projekte/airust-opt/local-lab/opt-OPT-12/src-control/src/mcp.rs	2026-11-30 16:54:05.000000000 +0100
++++ /srv/az5-runner/projekte/airust-opt/local-lab/opt-OPT-12/src-instr/src/mcp.rs	2026-11-30 18:32:51.700065266 +0100
+@@ -549,6 +549,7 @@
+         control.checkpoint().map_err(Failure::execution)?;
+         match command{
+             Command::Search(args)=>{
++                let lab_t0=std::time::Instant::now();
+                 let count=args.limit.unwrap_or(5);let per=args.excerpt_bytes.unwrap_or(512);
+                 let options=RetrievalOptions::new(count).with_candidates(count.max(100)).map_err(Failure::other)?
+                     .with_byte_budgets(self.limits().max_query_bytes,self.limits().max_result_bytes/8,per,self.limits().max_result_bytes/4).map_err(Failure::other)?
+@@ -560,11 +561,18 @@
+                     let source=LexicalSource::new(&self.data.index).with_options(crate::SearchOptions{algorithm,..Default::default()});
+                     Retriever::new(source).query(&args.query,&options)
+                 }.map_err(|e|{if let Err(e)=control.checkpoint(){Failure::execution(e)}else{Failure::other(e)}})?;
++                let lab_t1=std::time::Instant::now();
+                 control.checkpoint().map_err(Failure::execution)?;
+                 let mut sources=Vec::new();
+                 if self.search_backend.is_some(){validate_search_response(&self.data.index,&response,&options).map_err(Failure::data)?;}
+                 for hit in response.hits(){control.checkpoint().map_err(Failure::execution)?;sources.push(self.source_for(&hit.id,hit.span.start,hit.span.end).map_err(Failure::data)?);}
+-                Ok(json!({"retrieval":serde_json::from_str::<Value>(response.to_json()).map_err(Failure::other)?,"sources":sources,"untrusted_source_content":true}))
++                let lab_t2=std::time::Instant::now();
++                let lab_retrieval=serde_json::from_str::<Value>(response.to_json()).map_err(Failure::other)?;
++                let lab_t3=std::time::Instant::now();
++                let lab_value=json!({"retrieval":lab_retrieval,"sources":sources,"untrusted_source_content":true});
++                let lab_t4=std::time::Instant::now();
++                crate::lab_phases::record(&[("retrieve",lab_t0,lab_t1),("sources",lab_t1,lab_t2),("reparse",lab_t2,lab_t3),("assemble",lab_t3,lab_t4)]);
++                Ok(lab_value)
+             },
+             Command::Read(args)=>{
+                 let snapshot=self.data.documents.get(&(args.document_id,args.revision)).ok_or(Failure::data("document revision is not loaded"))?;
+@@ -586,7 +594,9 @@
+             },
+         }.and_then(|value|{
+             control.checkpoint().map_err(Failure::execution)?;
++            let lab_c0=std::time::Instant::now();
+             let checked=CheckedData::new(value,self.limits().max_result_bytes-1024)?;
++            crate::lab_phases::record(&[("budget_check",lab_c0,std::time::Instant::now())]);
+             control.checkpoint().map_err(Failure::execution)?;
+             Ok(checked)
+         })
+@@ -608,6 +618,7 @@
+         operation: &str,
+         value: CheckedData,
+     ) -> Result<CallToolResult, Failure> {
++        let lab_e0 = std::time::Instant::now();
+         let budget = self.limits().max_result_bytes - 1024;
+         if value.budget != budget && json_fits(&value.value, budget).ok() != Some(true) {
+             return Err(Failure::output_budget());
+@@ -617,7 +628,9 @@
+         envelope.insert("operation".into(), Value::from(operation));
+         envelope.insert("data".into(), value.value);
+         let result = CallToolResult::structured(Value::Object(envelope));
+-        if json_fits(&result, budget).ok() == Some(true) {
++        let lab_fits = json_fits(&result, budget).ok() == Some(true);
++        crate::lab_phases::record(&[("envelope_check", lab_e0, std::time::Instant::now())]);
++        if lab_fits {
+             Ok(result)
+         } else {
+             Err(Failure::output_budget())
+--- /srv/az5-runner/projekte/airust-opt/local-lab/opt-OPT-12/src-control/src/lib.rs	2026-11-30 16:54:05.000000000 +0100
++++ /srv/az5-runner/projekte/airust-opt/local-lab/opt-OPT-12/src-instr/src/lib.rs	2026-11-30 18:32:51.700393985 +0100
+@@ -14,6 +14,21 @@
+ 
+ #[cfg(feature = "mcp")]
+ pub mod mcp;
++#[cfg(feature = "mcp")]
++pub mod lab_phases {
++    use std::sync::Mutex;
++    use std::time::Instant;
++    static EVENTS: Mutex<Vec<(&'static str, u64)>> = Mutex::new(Vec::new());
++    pub fn record(spans: &[(&'static str, Instant, Instant)]) {
++        let mut events = EVENTS.lock().unwrap();
++        for (name, start, end) in spans {
++            events.push((name, (*end - *start).as_nanos() as u64));
++        }
++    }
++    pub fn take() -> Vec<(&'static str, u64)> {
++        std::mem::take(&mut *EVENTS.lock().unwrap())
++    }
++}
+ 
+ mod input;
+ #[cfg(any(feature = "local-reranking", test))]

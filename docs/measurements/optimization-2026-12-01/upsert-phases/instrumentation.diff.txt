@@ -1,0 +1,174 @@
+--- a/src/versioning.rs
++++ b/src/versioning.rs
+@@ -296,6 +296,54 @@
+         Self::new()
+     }
+ }
++pub struct LabPhases;
++
++thread_local! {
++    static UPSERT_ROW: std::cell::Cell<[u64; 13]> = const { std::cell::Cell::new([0; 13]) };
++}
++
++static UPSERT_CLOCK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
++impl LabPhases {
++    pub fn enable() {
++        UPSERT_CLOCK.store(true, std::sync::atomic::Ordering::Relaxed);
++    }
++
++    pub(crate) fn stamp() -> Option<std::time::Instant> {
++        UPSERT_CLOCK.load(std::sync::atomic::Ordering::Relaxed).then(std::time::Instant::now)
++    }
++
++    pub(crate) fn times<const N: usize>(first: usize, ends: [Option<std::time::Instant>; N], start: Option<std::time::Instant>) {
++        UPSERT_ROW.with(|cell| {
++            let mut row = cell.get();
++            let mut previous = start;
++            for (offset, end) in ends.into_iter().enumerate() {
++                if let (Some(a), Some(b)) = (previous, end) {
++                    row[first + offset] = (b-a).as_nanos() as u64;
++                }
++                previous = end;
++            }
++            cell.set(row);
++        });
++    }
++
++    pub(crate) fn flag(index: usize, value: bool) {
++        UPSERT_ROW.with(|cell| {
++            let mut row = cell.get();
++            row[index] = u64::from(value);
++            cell.set(row);
++        });
++    }
++
++    pub(crate) fn setup(ns: u64) {
++        UPSERT_ROW.with(|cell| { let mut row = cell.get(); row[3] = ns; cell.set(row); });
++    }
++
++    pub fn take() -> [u64; 13] {
++        UPSERT_ROW.with(|cell| cell.replace([0; 13]))
++    }
++}
++
+ impl VersionedIndex {
+     pub const DEFAULT_SNAPSHOT_BYTES: usize = 16 * 1024 * 1024;
+ 
+@@ -416,6 +464,7 @@
+     fn record(&mut self, id: String, version: EntryVersion) {
+         self.sequence = version.revision.0;
+         if self.history_limit > 0 {
++            let j = LabPhases::stamp();
+             if self.journal.len() == self.history_limit {
+                 self.journal.pop_front();
+             }
+@@ -424,8 +473,14 @@
+                 id: id.clone(),
+                 version: version.clone(),
+             });
++            let end = LabPhases::stamp();
++            LabPhases::times(10, [end], j);
++            LabPhases::flag(12, true);
+         }
++        let v = LabPhases::stamp();
+         self.versions.insert(id, version);
++        let end = LabPhases::stamp();
++        LabPhases::times(9, [end], v);
+     }
+     pub fn upsert(
+         &mut self,
+@@ -433,7 +488,9 @@
+         expected: ExpectedRevision,
+         change: ChangeMetadata,
+     ) -> Result<Revision, VersionError> {
++        let v0 = LabPhases::stamp();
+         let normalized = validate_entry(&entry)?;
++        let v1 = LabPhases::stamp();
+         let revision = self.prepare(&entry.id, expected)?;
+         if let Some(limit) = self.tracked_id_limit {
+             if self.versions.len() >= limit && !self.versions.contains_key(&entry.id) {
+@@ -446,16 +503,14 @@
+             RevisionAction::Insert
+         };
+         let id = entry.id.clone();
++        let v2 = LabPhases::stamp();
++        LabPhases::times(0, [v1, v2], v0);
+         self.index.insert_validated(entry, normalized);
+-        self.record(
+-            id,
+-            EntryVersion {
+-                revision,
+-                action,
+-                change: Arc::new(change),
+-                deleted: false,
+-            },
+-        );
++        let m0 = LabPhases::stamp();
++        let version = EntryVersion { revision, action, change: Arc::new(change), deleted: false };
++        let m1 = LabPhases::stamp();
++        LabPhases::times(8, [m1], m0);
++        self.record(id, version);
+         Ok(revision)
+     }
+     pub fn delete(
+--- a/src/index.rs
++++ b/src/index.rs
+@@ -497,6 +497,7 @@
+         entry: KnowledgeEntry,
+         normalized: String,
+     ) -> Option<KnowledgeEntry> {
++        let t0 = crate::versioning::LabPhases::stamp();
+         let mut tokens = text::tokens_normalized(&normalized);
+         let batch = TokenBatch::take(&mut tokens, normalized.len());
+         let mut length = batch.length;
+@@ -510,6 +511,8 @@
+             }
+         }
+         let char_length = normalized.chars().count();
++        let t1 = crate::versioning::LabPhases::stamp();
++        crate::versioning::LabPhases::times(2, [t1], t0);
+         self.insert_prepared(entry, normalized, terms, length, char_length)
+     }
+     fn intern_term(&self, term: &str) -> Arc<str> {
+@@ -548,17 +551,24 @@
+         length: usize,
+         char_length: usize,
+     ) -> Option<KnowledgeEntry> {
++        let s0 = crate::versioning::LabPhases::stamp();
+         let normalized: Arc<str> = Arc::from(normalized);
+         self.tfidf_norms.take();
++        let s1 = crate::versioning::LabPhases::stamp();
+         let previous = self.remove(&entry.id);
++        let s2 = crate::versioning::LabPhases::stamp();
+         let id: Arc<str> = Arc::from(entry.id.as_str());
++        let s3 = crate::versioning::LabPhases::stamp();
+         for (term, count) in &terms {
+             shared_mut(self.postings.entry(term.clone()).or_default()).insert(id.clone(), *count);
+         }
++        let s4 = crate::versioning::LabPhases::stamp();
+         self.vocabulary_capacity = self.vocabulary_capacity.max(self.postings.capacity());
++        let s5 = crate::versioning::LabPhases::stamp();
+         let group = self.normalized_ids.entry(normalized);
+         let normalized = group.key().clone();
+         shared_mut(group.or_default()).insert(id.clone());
++        let s6 = crate::versioning::LabPhases::stamp();
+         self.total_tokens += length;
+         self.documents.insert(
+             id,
+@@ -570,6 +580,15 @@
+                 char_length,
+             }),
+         );
++        let s7 = crate::versioning::LabPhases::stamp();
++        crate::versioning::LabPhases::times(4, [s2], s1);
++        crate::versioning::LabPhases::times(5, [s4], s3);
++        crate::versioning::LabPhases::times(6, [s6, s7], s5);
++        let ns = |a: Option<std::time::Instant>, b: Option<std::time::Instant>| match (a,b) {
++            (Some(a), Some(b)) => (b-a).as_nanos() as u64, _ => 0
++        };
++        crate::versioning::LabPhases::setup(ns(s0,s1) + ns(s2,s3) + ns(s4,s5));
++        crate::versioning::LabPhases::flag(11, previous.is_some());
+         previous
+     }
+ 

@@ -1,0 +1,838 @@
+{
+  "complete": true,
+  "decidable": true,
+  "go": true,
+  "no_go": false,
+  "qualifying_phases": [
+    [
+      "versioned",
+      "postings"
+    ],
+    [
+      "memory4",
+      "postings"
+    ],
+    [
+      "memory0",
+      "postings"
+    ]
+  ],
+  "cells": {
+    "versioned": {
+      "arms": {
+        "control": {
+          "p50_ns": 4150,
+          "p95_ns": 7560,
+          "timer_call_ns": [
+            21.0431,
+            20.1131,
+            21.043,
+            20.922,
+            21.165
+          ]
+        },
+        "instr": {
+          "p50_ns": 4470,
+          "p95_ns": 7810,
+          "timer_call_ns": [
+            20.174,
+            19.8931,
+            21.1641,
+            20.9221,
+            20.9221
+          ]
+        },
+        "control2": {
+          "p50_ns": 4080,
+          "p95_ns": 7420,
+          "timer_call_ns": [
+            20.2521,
+            20.0021,
+            20.1131,
+            20.4581,
+            21.0431
+          ]
+        }
+      },
+      "ratios": {
+        "control2": {
+          "p50_ns": 0.983132530120482,
+          "p95_ns": 0.9814814814814815
+        },
+        "instr": {
+          "p50_ns": 1.0771084337349397,
+          "p95_ns": 1.033068783068783
+        }
+      },
+      "bands": true,
+      "timer_c_ns": 20.9221,
+      "tail_count": 25205,
+      "tail_outer_median_ns": 9240,
+      "inserts": 500000,
+      "replacements": 0,
+      "journal_entries": 0,
+      "phases": {
+        "validate_normalize": {
+          "tail_raw_ns": 120,
+          "tail_corrected_ns": 99.0779,
+          "tail_share": 0.01072271645021645,
+          "quarter_raw_ns": [
+            120,
+            120,
+            120,
+            120
+          ],
+          "quarter_corrected_ns": [
+            99.0779,
+            99.0779,
+            99.0779,
+            99.0779
+          ],
+          "q4_minus_q1_ns": 0.0
+        },
+        "revision_checks_id": {
+          "tail_raw_ns": 470,
+          "tail_corrected_ns": 449.0779,
+          "tail_share": 0.04860150432900433,
+          "quarter_raw_ns": [
+            380,
+            420,
+            430,
+            450
+          ],
+          "quarter_corrected_ns": [
+            359.0779,
+            399.0779,
+            409.0779,
+            429.0779
+          ],
+          "q4_minus_q1_ns": 70.0
+        },
+        "tokenize_terms": {
+          "tail_raw_ns": 650,
+          "tail_corrected_ns": 629.0779,
+          "tail_share": 0.06808202380952381,
+          "quarter_raw_ns": [
+            620,
+            640,
+            640,
+            640
+          ],
+          "quarter_corrected_ns": [
+            599.0779,
+            619.0779,
+            619.0779,
+            619.0779
+          ],
+          "q4_minus_q1_ns": 20.0
+        },
+        "index_setup": {
+          "tail_raw_ns": 90,
+          "tail_corrected_ns": 27.2337,
+          "tail_share": 0.0029473701298701298,
+          "quarter_raw_ns": [
+            90,
+            80,
+            80,
+            80
+          ],
+          "quarter_corrected_ns": [
+            27.2337,
+            17.2337,
+            17.2337,
+            17.2337
+          ],
+          "q4_minus_q1_ns": -10.0
+        },
+        "remove": {
+          "tail_raw_ns": 240,
+          "tail_corrected_ns": 219.0779,
+          "tail_share": 0.023709729437229436,
+          "quarter_raw_ns": [
+            190,
+            210,
+            220,
+            220
+          ],
+          "quarter_corrected_ns": [
+            169.0779,
+            189.0779,
+            199.0779,
+            199.0779
+          ],
+          "q4_minus_q1_ns": 30.0
+        },
+        "postings": {
+          "tail_raw_ns": 3720,
+          "tail_corrected_ns": 3699.0779,
+          "tail_share": 0.40033310606060607,
+          "quarter_raw_ns": [
+            1540,
+            1790,
+            1840,
+            1920
+          ],
+          "quarter_corrected_ns": [
+            1519.0779,
+            1769.0779,
+            1819.0779,
+            1899.0779
+          ],
+          "q4_minus_q1_ns": 380.0
+        },
+        "normalized_ids": {
+          "tail_raw_ns": 230,
+          "tail_corrected_ns": 209.0779,
+          "tail_share": 0.022627478354978355,
+          "quarter_raw_ns": [
+            190,
+            220,
+            230,
+            230
+          ],
+          "quarter_corrected_ns": [
+            169.0779,
+            199.0779,
+            209.0779,
+            209.0779
+          ],
+          "q4_minus_q1_ns": 40.0
+        },
+        "documents": {
+          "tail_raw_ns": 420,
+          "tail_corrected_ns": 399.0779,
+          "tail_share": 0.04319024891774892,
+          "quarter_raw_ns": [
+            230,
+            260,
+            260,
+            270
+          ],
+          "quarter_corrected_ns": [
+            209.0779,
+            239.0779,
+            239.0779,
+            249.0779
+          ],
+          "q4_minus_q1_ns": 40.0
+        },
+        "metadata": {
+          "tail_raw_ns": 30,
+          "tail_corrected_ns": 9.0779,
+          "tail_share": 0.00098245670995671,
+          "quarter_raw_ns": [
+            30,
+            30,
+            30,
+            30
+          ],
+          "quarter_corrected_ns": [
+            9.0779,
+            9.0779,
+            9.0779,
+            9.0779
+          ],
+          "q4_minus_q1_ns": 0.0
+        },
+        "versions": {
+          "tail_raw_ns": 340,
+          "tail_corrected_ns": 319.0779,
+          "tail_share": 0.03453224025974026,
+          "quarter_raw_ns": [
+            210,
+            230,
+            240,
+            250
+          ],
+          "quarter_corrected_ns": [
+            189.0779,
+            209.0779,
+            219.0779,
+            229.0779
+          ],
+          "q4_minus_q1_ns": 40.0
+        },
+        "journal": {
+          "tail_raw_ns": 0,
+          "tail_corrected_ns": 0.0,
+          "tail_share": 0.0,
+          "quarter_raw_ns": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "quarter_corrected_ns": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "q4_minus_q1_ns": 0.0
+        },
+        "outer_rest": {
+          "tail_raw_ns": 220,
+          "tail_corrected_ns": 220.0,
+          "tail_share": 0.023809523809523808,
+          "quarter_raw_ns": [
+            210,
+            210,
+            210,
+            210
+          ],
+          "quarter_corrected_ns": [
+            210.0,
+            210.0,
+            210.0,
+            210.0
+          ],
+          "q4_minus_q1_ns": 0.0
+        }
+      }
+    },
+    "memory4": {
+      "arms": {
+        "control": {
+          "p50_ns": 11240,
+          "p95_ns": 16130,
+          "timer_call_ns": [
+            20.113,
+            20.9221,
+            20.1131,
+            20.1131,
+            21.042
+          ]
+        },
+        "instr": {
+          "p50_ns": 11750,
+          "p95_ns": 16530,
+          "timer_call_ns": [
+            20.9221,
+            21.043,
+            20.922,
+            20.922,
+            20.921
+          ]
+        },
+        "control2": {
+          "p50_ns": 11300,
+          "p95_ns": 16071,
+          "timer_call_ns": [
+            20.922,
+            20.113,
+            20.207,
+            20.9221,
+            20.9221
+          ]
+        }
+      },
+      "ratios": {
+        "control2": {
+          "p50_ns": 1.0053380782918149,
+          "p95_ns": 0.996342219466832
+        },
+        "instr": {
+          "p50_ns": 1.045373665480427,
+          "p95_ns": 1.0247985120892746
+        }
+      },
+      "bands": true,
+      "timer_c_ns": 20.922,
+      "tail_count": 25067,
+      "tail_outer_median_ns": 17870,
+      "inserts": 500000,
+      "replacements": 0,
+      "journal_entries": 0,
+      "phases": {
+        "validate_normalize": {
+          "tail_raw_ns": 140,
+          "tail_corrected_ns": 119.078,
+          "tail_share": 0.006663570229434807,
+          "quarter_raw_ns": [
+            140,
+            140,
+            140,
+            140
+          ],
+          "quarter_corrected_ns": [
+            119.078,
+            119.078,
+            119.078,
+            119.078
+          ],
+          "q4_minus_q1_ns": 0.0
+        },
+        "revision_checks_id": {
+          "tail_raw_ns": 560,
+          "tail_corrected_ns": 539.078,
+          "tail_share": 0.030166648013430327,
+          "quarter_raw_ns": [
+            430,
+            490,
+            500,
+            520
+          ],
+          "quarter_corrected_ns": [
+            409.078,
+            469.078,
+            479.078,
+            499.078
+          ],
+          "q4_minus_q1_ns": 90.0
+        },
+        "tokenize_terms": {
+          "tail_raw_ns": 770,
+          "tail_corrected_ns": 749.078,
+          "tail_share": 0.04191818690542809,
+          "quarter_raw_ns": [
+            670,
+            710,
+            750,
+            760
+          ],
+          "quarter_corrected_ns": [
+            649.078,
+            689.078,
+            729.078,
+            739.078
+          ],
+          "q4_minus_q1_ns": 90.0
+        },
+        "index_setup": {
+          "tail_raw_ns": 90,
+          "tail_corrected_ns": 27.233999999999995,
+          "tail_share": 0.0015240067151650809,
+          "quarter_raw_ns": [
+            80,
+            90,
+            90,
+            100
+          ],
+          "quarter_corrected_ns": [
+            17.233999999999995,
+            27.233999999999995,
+            27.233999999999995,
+            37.233999999999995
+          ],
+          "q4_minus_q1_ns": 20.0
+        },
+        "remove": {
+          "tail_raw_ns": 250,
+          "tail_corrected_ns": 229.078,
+          "tail_share": 0.012819138220481254,
+          "quarter_raw_ns": [
+            200,
+            220,
+            230,
+            230
+          ],
+          "quarter_corrected_ns": [
+            179.078,
+            199.078,
+            209.078,
+            209.078
+          ],
+          "q4_minus_q1_ns": 30.0
+        },
+        "postings": {
+          "tail_raw_ns": 2460,
+          "tail_corrected_ns": 2439.078,
+          "tail_share": 0.1364900951315053,
+          "quarter_raw_ns": [
+            1670,
+            1930,
+            1990,
+            2061
+          ],
+          "quarter_corrected_ns": [
+            1649.078,
+            1909.078,
+            1969.078,
+            2040.078
+          ],
+          "q4_minus_q1_ns": 391.0
+        },
+        "normalized_ids": {
+          "tail_raw_ns": 270,
+          "tail_corrected_ns": 249.078,
+          "tail_share": 0.013938332400671516,
+          "quarter_raw_ns": [
+            200,
+            240,
+            260,
+            260
+          ],
+          "quarter_corrected_ns": [
+            179.078,
+            219.078,
+            239.078,
+            239.078
+          ],
+          "q4_minus_q1_ns": 60.0
+        },
+        "documents": {
+          "tail_raw_ns": 390,
+          "tail_corrected_ns": 369.078,
+          "tail_share": 0.020653497481813093,
+          "quarter_raw_ns": [
+            240,
+            260,
+            270,
+            280
+          ],
+          "quarter_corrected_ns": [
+            219.078,
+            239.078,
+            249.078,
+            259.078
+          ],
+          "q4_minus_q1_ns": 39.99999999999997
+        },
+        "metadata": {
+          "tail_raw_ns": 40,
+          "tail_corrected_ns": 19.078,
+          "tail_share": 0.001067599328483492,
+          "quarter_raw_ns": [
+            30,
+            30,
+            40,
+            40
+          ],
+          "quarter_corrected_ns": [
+            9.078,
+            9.078,
+            19.078,
+            19.078
+          ],
+          "q4_minus_q1_ns": 10.0
+        },
+        "versions": {
+          "tail_raw_ns": 340,
+          "tail_corrected_ns": 319.078,
+          "tail_share": 0.017855512031337437,
+          "quarter_raw_ns": [
+            220,
+            250,
+            260,
+            270
+          ],
+          "quarter_corrected_ns": [
+            199.078,
+            229.078,
+            239.078,
+            249.078
+          ],
+          "q4_minus_q1_ns": 50.0
+        },
+        "journal": {
+          "tail_raw_ns": 0,
+          "tail_corrected_ns": 0.0,
+          "tail_share": 0.0,
+          "quarter_raw_ns": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "quarter_corrected_ns": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "q4_minus_q1_ns": 0.0
+        },
+        "outer_rest": {
+          "tail_raw_ns": 10730,
+          "tail_corrected_ns": 10730.0,
+          "tail_share": 0.6004476776720761,
+          "quarter_raw_ns": [
+            4700,
+            5450,
+            7530,
+            9000
+          ],
+          "quarter_corrected_ns": [
+            4700.0,
+            5450.0,
+            7530.0,
+            9000.0
+          ],
+          "q4_minus_q1_ns": 4300.0
+        }
+      }
+    },
+    "memory0": {
+      "arms": {
+        "control": {
+          "p50_ns": 5220,
+          "p95_ns": 9000,
+          "timer_call_ns": [
+            20.9221,
+            20.113,
+            21.043,
+            20.9221,
+            20.9221
+          ]
+        },
+        "instr": {
+          "p50_ns": 5570,
+          "p95_ns": 9410,
+          "timer_call_ns": [
+            20.924,
+            20.922,
+            20.9221,
+            20.9221,
+            21.0431
+          ]
+        },
+        "control2": {
+          "p50_ns": 5200,
+          "p95_ns": 9030,
+          "timer_call_ns": [
+            20.1121,
+            20.922,
+            20.9221,
+            21.043,
+            21.165
+          ]
+        }
+      },
+      "ratios": {
+        "control2": {
+          "p50_ns": 0.9961685823754789,
+          "p95_ns": 1.0033333333333334
+        },
+        "instr": {
+          "p50_ns": 1.0670498084291187,
+          "p95_ns": 1.0455555555555556
+        }
+      },
+      "bands": true,
+      "timer_c_ns": 20.9221,
+      "tail_count": 25046,
+      "tail_outer_median_ns": 10870,
+      "inserts": 500000,
+      "replacements": 0,
+      "journal_entries": 0,
+      "phases": {
+        "validate_normalize": {
+          "tail_raw_ns": 140,
+          "tail_corrected_ns": 119.0779,
+          "tail_share": 0.010954728610855566,
+          "quarter_raw_ns": [
+            140,
+            140,
+            130,
+            130
+          ],
+          "quarter_corrected_ns": [
+            119.0779,
+            119.0779,
+            109.0779,
+            109.0779
+          ],
+          "q4_minus_q1_ns": -10.0
+        },
+        "revision_checks_id": {
+          "tail_raw_ns": 480,
+          "tail_corrected_ns": 459.0779,
+          "tail_share": 0.042233477460901565,
+          "quarter_raw_ns": [
+            390,
+            450,
+            450,
+            470
+          ],
+          "quarter_corrected_ns": [
+            369.0779,
+            429.0779,
+            429.0779,
+            449.0779
+          ],
+          "q4_minus_q1_ns": 80.0
+        },
+        "tokenize_terms": {
+          "tail_raw_ns": 680,
+          "tail_corrected_ns": 659.0779,
+          "tail_share": 0.06063274149034038,
+          "quarter_raw_ns": [
+            650,
+            670,
+            670,
+            670
+          ],
+          "quarter_corrected_ns": [
+            629.0779,
+            649.0779,
+            649.0779,
+            649.0779
+          ],
+          "q4_minus_q1_ns": 20.0
+        },
+        "index_setup": {
+          "tail_raw_ns": 90,
+          "tail_corrected_ns": 27.2337,
+          "tail_share": 0.00250540018399264,
+          "quarter_raw_ns": [
+            90,
+            90,
+            80,
+            80
+          ],
+          "quarter_corrected_ns": [
+            27.2337,
+            27.2337,
+            17.2337,
+            17.2337
+          ],
+          "q4_minus_q1_ns": -10.0
+        },
+        "remove": {
+          "tail_raw_ns": 240,
+          "tail_corrected_ns": 219.0779,
+          "tail_share": 0.020154360625574977,
+          "quarter_raw_ns": [
+            190,
+            220,
+            220,
+            230
+          ],
+          "quarter_corrected_ns": [
+            169.0779,
+            199.0779,
+            199.0779,
+            209.0779
+          ],
+          "q4_minus_q1_ns": 40.0
+        },
+        "postings": {
+          "tail_raw_ns": 3770,
+          "tail_corrected_ns": 3749.0779,
+          "tail_share": 0.3449013707451702,
+          "quarter_raw_ns": [
+            1570,
+            1840,
+            1890,
+            1960
+          ],
+          "quarter_corrected_ns": [
+            1549.0779,
+            1819.0779,
+            1869.0779,
+            1939.0779
+          ],
+          "q4_minus_q1_ns": 390.0
+        },
+        "normalized_ids": {
+          "tail_raw_ns": 230,
+          "tail_corrected_ns": 209.0779,
+          "tail_share": 0.019234397424103034,
+          "quarter_raw_ns": [
+            200,
+            220,
+            230,
+            230
+          ],
+          "quarter_corrected_ns": [
+            179.0779,
+            199.0779,
+            209.0779,
+            209.0779
+          ],
+          "q4_minus_q1_ns": 30.0
+        },
+        "documents": {
+          "tail_raw_ns": 430,
+          "tail_corrected_ns": 409.0779,
+          "tail_share": 0.037633661453541856,
+          "quarter_raw_ns": [
+            230,
+            260,
+            260,
+            270
+          ],
+          "quarter_corrected_ns": [
+            209.0779,
+            239.0779,
+            239.0779,
+            249.0779
+          ],
+          "q4_minus_q1_ns": 40.0
+        },
+        "metadata": {
+          "tail_raw_ns": 30,
+          "tail_corrected_ns": 9.0779,
+          "tail_share": 0.0008351333946642134,
+          "quarter_raw_ns": [
+            30,
+            30,
+            30,
+            30
+          ],
+          "quarter_corrected_ns": [
+            9.0779,
+            9.0779,
+            9.0779,
+            9.0779
+          ],
+          "q4_minus_q1_ns": 0.0
+        },
+        "versions": {
+          "tail_raw_ns": 330,
+          "tail_corrected_ns": 309.0779,
+          "tail_share": 0.028434029438822447,
+          "quarter_raw_ns": [
+            210,
+            240,
+            240,
+            250
+          ],
+          "quarter_corrected_ns": [
+            189.0779,
+            219.0779,
+            219.0779,
+            229.0779
+          ],
+          "q4_minus_q1_ns": 40.0
+        },
+        "journal": {
+          "tail_raw_ns": 0,
+          "tail_corrected_ns": 0.0,
+          "tail_share": 0.0,
+          "quarter_raw_ns": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "quarter_corrected_ns": [
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "q4_minus_q1_ns": 0.0
+        },
+        "outer_rest": {
+          "tail_raw_ns": 1320,
+          "tail_corrected_ns": 1320.0,
+          "tail_share": 0.12143514259429623,
+          "quarter_raw_ns": [
+            950,
+            1030,
+            1020,
+            1050
+          ],
+          "quarter_corrected_ns": [
+            950.0,
+            1030.0,
+            1020.0,
+            1050.0
+          ],
+          "q4_minus_q1_ns": 100.0
+        }
+      }
+    }
+  }
+}

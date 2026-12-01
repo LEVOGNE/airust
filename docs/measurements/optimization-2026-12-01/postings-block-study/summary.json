@@ -1,0 +1,2570 @@
+{
+  "result": "Kontrolle verfehlt – nicht entscheidbar",
+  "natural_gain": [
+    "build-total"
+  ],
+  "control_failures": [
+    "study/direct/memory/clone-first-write.median",
+    "study/direct/memory/search-missing-Bm25.median",
+    "study/direct/memory/search-missing-Bm25.p95",
+    "study/direct/reference/last-empty.p95",
+    "study/shared/memory/search-missing-Bm25.median"
+  ],
+  "cost_failures": [
+    "legacy/direct/base/collect_w3.median",
+    "legacy/direct/base/collect_w3.p95",
+    "legacy/direct/base/iterate_df1.median",
+    "legacy/direct/base/iterate_df1.p95",
+    "legacy/direct/base/iterate_df10.median",
+    "legacy/direct/base/iterate_df10.p95",
+    "legacy/direct/base/write_insert_remove.median",
+    "legacy/direct/base/write_insert_remove.p95",
+    "legacy/direct/long_documents/collect_w3.p95",
+    "legacy/direct/long_documents/iterate_df1.median",
+    "legacy/direct/long_documents/iterate_df1.p95",
+    "legacy/direct/long_documents/iterate_df10.median",
+    "legacy/direct/long_documents/iterate_df10.p95",
+    "legacy/direct/long_documents/write_insert_remove.median",
+    "legacy/direct/long_documents/write_insert_remove.p95",
+    "legacy/direct/more_documents/iterate_df1.median",
+    "legacy/direct/more_documents/iterate_df1.p95",
+    "legacy/direct/more_documents/iterate_df10.median",
+    "legacy/direct/more_documents/iterate_df10.p95",
+    "legacy/direct/more_documents/write_insert_remove.median",
+    "legacy/direct/more_documents/write_insert_remove.p95",
+    "study/direct/memory/boundary-churn.median",
+    "study/direct/memory/boundary-churn.p95",
+    "study/direct/memory/delete-front.median",
+    "study/direct/memory/delete-front.p95",
+    "study/direct/memory/empty.median",
+    "study/direct/memory/empty.p95",
+    "study/direct/memory/frequency-replace.median",
+    "study/direct/memory/frequency-replace.p95",
+    "study/direct/memory/jumps.median",
+    "study/direct/memory/jumps.p95",
+    "study/direct/memory/last-empty.median",
+    "study/direct/memory/last-empty.p95",
+    "study/direct/memory/middle-full.median",
+    "study/direct/memory/middle-full.p95",
+    "study/direct/memory/reverse-insert.median",
+    "study/direct/memory/reverse-insert.p95",
+    "study/direct/memory/search-missing-Tfidf.median",
+    "study/direct/memory/shuffled-insert.median",
+    "study/direct/memory/shuffled-insert.p95",
+    "study/direct/memory/thin.median",
+    "study/direct/memory/thin.p95",
+    "study/direct/reference/boundary-churn.median",
+    "study/direct/reference/boundary-churn.p95",
+    "study/direct/reference/clone-first-write.median",
+    "study/direct/reference/clone-first-write.p95",
+    "study/direct/reference/delete-front.median",
+    "study/direct/reference/delete-front.p95",
+    "study/direct/reference/empty.median",
+    "study/direct/reference/empty.p95",
+    "study/direct/reference/frequency-replace.median",
+    "study/direct/reference/frequency-replace.p95",
+    "study/direct/reference/jumps.median",
+    "study/direct/reference/jumps.p95",
+    "study/direct/reference/middle-full.median",
+    "study/direct/reference/middle-full.p95",
+    "study/direct/reference/reverse-insert.median",
+    "study/direct/reference/reverse-insert.p95",
+    "study/direct/reference/search-missing-Bm25.median",
+    "study/direct/reference/shuffled-insert.median",
+    "study/direct/reference/shuffled-insert.p95",
+    "study/direct/reference/thin.median",
+    "study/direct/reference/thin.p95",
+    "study/shared/memory/boundary-churn.median",
+    "study/shared/memory/boundary-churn.p95",
+    "study/shared/memory/delete-front.median",
+    "study/shared/memory/delete-front.p95",
+    "study/shared/memory/empty.median",
+    "study/shared/memory/empty.p95",
+    "study/shared/memory/frequency-replace.median",
+    "study/shared/memory/frequency-replace.p95",
+    "study/shared/memory/jumps.median",
+    "study/shared/memory/jumps.p95",
+    "study/shared/memory/last-empty.median",
+    "study/shared/memory/middle-full.median",
+    "study/shared/memory/middle-full.p95",
+    "study/shared/memory/reverse-insert.median",
+    "study/shared/memory/reverse-insert.p95",
+    "study/shared/memory/search-missing-Tfidf.median",
+    "study/shared/memory/shuffled-insert.median",
+    "study/shared/memory/shuffled-insert.p95",
+    "study/shared/memory/thin.median",
+    "study/shared/memory/thin.p95",
+    "study/shared/reference/boundary-churn.median",
+    "study/shared/reference/boundary-churn.p95",
+    "study/shared/reference/delete-front.median",
+    "study/shared/reference/delete-front.p95",
+    "study/shared/reference/empty.median",
+    "study/shared/reference/empty.p95",
+    "study/shared/reference/frequency-replace.median",
+    "study/shared/reference/frequency-replace.p95",
+    "study/shared/reference/jumps.median",
+    "study/shared/reference/jumps.p95",
+    "study/shared/reference/middle-full.median",
+    "study/shared/reference/middle-full.p95",
+    "study/shared/reference/reverse-insert.median",
+    "study/shared/reference/reverse-insert.p95",
+    "study/shared/reference/shuffled-insert.median",
+    "study/shared/reference/shuffled-insert.p95",
+    "study/shared/reference/thin.median",
+    "study/shared/reference/thin.p95"
+  ],
+  "slower": [
+    "heap/direct/reference/allocated_bytes",
+    "heap/shared/reference/allocated_bytes",
+    "legacy/direct/base/collect_w3.median",
+    "legacy/direct/base/collect_w3.p95",
+    "legacy/direct/base/collect_w32.median",
+    "legacy/direct/base/iterate_df1.median",
+    "legacy/direct/base/iterate_df1.p95",
+    "legacy/direct/base/iterate_df10.median",
+    "legacy/direct/base/iterate_df10.p95",
+    "legacy/direct/base/iterate_df100.median",
+    "legacy/direct/base/iterate_df100.p95",
+    "legacy/direct/base/write_insert_remove.median",
+    "legacy/direct/base/write_insert_remove.p95",
+    "legacy/direct/long_documents/collect_w3.median",
+    "legacy/direct/long_documents/collect_w3.p95",
+    "legacy/direct/long_documents/iterate_df1.median",
+    "legacy/direct/long_documents/iterate_df1.p95",
+    "legacy/direct/long_documents/iterate_df10.median",
+    "legacy/direct/long_documents/iterate_df10.p95",
+    "legacy/direct/long_documents/iterate_df100.median",
+    "legacy/direct/long_documents/iterate_df100.p95",
+    "legacy/direct/long_documents/write_insert_remove.median",
+    "legacy/direct/long_documents/write_insert_remove.p95",
+    "legacy/direct/more_documents/collect_w3.median",
+    "legacy/direct/more_documents/collect_w3.p95",
+    "legacy/direct/more_documents/collect_w32.median",
+    "legacy/direct/more_documents/collect_w32.p95",
+    "legacy/direct/more_documents/iterate_df1.median",
+    "legacy/direct/more_documents/iterate_df1.p95",
+    "legacy/direct/more_documents/iterate_df10.median",
+    "legacy/direct/more_documents/iterate_df10.p95",
+    "legacy/direct/more_documents/iterate_df100.median",
+    "legacy/direct/more_documents/iterate_df100.p95",
+    "legacy/direct/more_documents/write_insert_remove.median",
+    "legacy/direct/more_documents/write_insert_remove.p95",
+    "study/direct/memory/boundary-churn.median",
+    "study/direct/memory/boundary-churn.p95",
+    "study/direct/memory/clone-first-write.median",
+    "study/direct/memory/delete-front.median",
+    "study/direct/memory/delete-front.p95",
+    "study/direct/memory/empty.median",
+    "study/direct/memory/empty.p95",
+    "study/direct/memory/frequency-replace.median",
+    "study/direct/memory/frequency-replace.p95",
+    "study/direct/memory/jumps.median",
+    "study/direct/memory/jumps.p95",
+    "study/direct/memory/last-empty.median",
+    "study/direct/memory/last-empty.p95",
+    "study/direct/memory/middle-full.median",
+    "study/direct/memory/middle-full.p95",
+    "study/direct/memory/reverse-insert.median",
+    "study/direct/memory/reverse-insert.p95",
+    "study/direct/memory/search-32-Bm25.median",
+    "study/direct/memory/search-32-Bm25.p95",
+    "study/direct/memory/search-32-Tfidf.median",
+    "study/direct/memory/search-32-Tfidf.p95",
+    "study/direct/memory/search-missing-Tfidf.median",
+    "study/direct/memory/shuffled-insert.median",
+    "study/direct/memory/shuffled-insert.p95",
+    "study/direct/memory/thin.median",
+    "study/direct/memory/thin.p95",
+    "study/direct/reference/boundary-churn.median",
+    "study/direct/reference/boundary-churn.p95",
+    "study/direct/reference/clone-first-write.median",
+    "study/direct/reference/clone-first-write.p95",
+    "study/direct/reference/delete-front.median",
+    "study/direct/reference/delete-front.p95",
+    "study/direct/reference/empty.median",
+    "study/direct/reference/empty.p95",
+    "study/direct/reference/frequency-replace.median",
+    "study/direct/reference/frequency-replace.p95",
+    "study/direct/reference/jumps.median",
+    "study/direct/reference/jumps.p95",
+    "study/direct/reference/middle-full.median",
+    "study/direct/reference/middle-full.p95",
+    "study/direct/reference/reverse-insert.median",
+    "study/direct/reference/reverse-insert.p95",
+    "study/direct/reference/search-32-Bm25.median",
+    "study/direct/reference/search-32-Bm25.p95",
+    "study/direct/reference/search-32-Tfidf.median",
+    "study/direct/reference/search-missing-Bm25.median",
+    "study/direct/reference/search-one-Bm25.median",
+    "study/direct/reference/shuffled-insert.median",
+    "study/direct/reference/shuffled-insert.p95",
+    "study/direct/reference/thin.median",
+    "study/direct/reference/thin.p95",
+    "study/shared/memory/boundary-churn.median",
+    "study/shared/memory/boundary-churn.p95",
+    "study/shared/memory/delete-front.median",
+    "study/shared/memory/delete-front.p95",
+    "study/shared/memory/empty.median",
+    "study/shared/memory/empty.p95",
+    "study/shared/memory/frequency-replace.median",
+    "study/shared/memory/frequency-replace.p95",
+    "study/shared/memory/jumps.median",
+    "study/shared/memory/jumps.p95",
+    "study/shared/memory/last-empty.median",
+    "study/shared/memory/last-empty.p95",
+    "study/shared/memory/middle-full.median",
+    "study/shared/memory/middle-full.p95",
+    "study/shared/memory/reverse-insert.median",
+    "study/shared/memory/reverse-insert.p95",
+    "study/shared/memory/search-missing-Bm25.p95",
+    "study/shared/memory/search-missing-Tfidf.median",
+    "study/shared/memory/shuffled-insert.median",
+    "study/shared/memory/shuffled-insert.p95",
+    "study/shared/memory/thin.median",
+    "study/shared/memory/thin.p95",
+    "study/shared/reference/boundary-churn.median",
+    "study/shared/reference/boundary-churn.p95",
+    "study/shared/reference/delete-front.median",
+    "study/shared/reference/delete-front.p95",
+    "study/shared/reference/empty.median",
+    "study/shared/reference/empty.p95",
+    "study/shared/reference/frequency-replace.median",
+    "study/shared/reference/frequency-replace.p95",
+    "study/shared/reference/insert.p99",
+    "study/shared/reference/jumps.median",
+    "study/shared/reference/jumps.p95",
+    "study/shared/reference/middle-full.median",
+    "study/shared/reference/middle-full.p95",
+    "study/shared/reference/reverse-insert.median",
+    "study/shared/reference/reverse-insert.p95",
+    "study/shared/reference/search-pair-Bm25.p95",
+    "study/shared/reference/shuffled-insert.median",
+    "study/shared/reference/shuffled-insert.p95",
+    "study/shared/reference/thin.median",
+    "study/shared/reference/thin.p95"
+  ],
+  "cells": {
+    "heap/direct/memory/allocated_blocks": {
+      "a": 233083.0,
+      "a2": 233083.0,
+      "b": 115724.0,
+      "A2/A": "1",
+      "B/A": "115724/233083",
+      "faster_pairs": 1,
+      "decides": false
+    },
+    "heap/direct/memory/allocated_bytes": {
+      "a": 77835076.0,
+      "a2": 77835076.0,
+      "b": 61423012.0,
+      "A2/A": "1",
+      "B/A": "15355753/19458769",
+      "faster_pairs": 1,
+      "decides": false
+    },
+    "heap/direct/memory/live_blocks": {
+      "a": 233068.0,
+      "a2": 233068.0,
+      "b": 114679.0,
+      "A2/A": "1",
+      "B/A": "114679/233068",
+      "faster_pairs": 1,
+      "decides": false
+    },
+    "heap/direct/memory/live_bytes": {
+      "a": 72461048.0,
+      "a2": 72461048.0,
+      "b": 54702152.0,
+      "A2/A": "1",
+      "B/A": "6837769/9057631",
+      "faster_pairs": 1,
+      "decides": true
+    },
+    "heap/direct/reference/allocated_blocks": {
+      "a": 9137.0,
+      "a2": 9137.0,
+      "b": 8302.0,
+      "A2/A": "1",
+      "B/A": "8302/9137",
+      "faster_pairs": 1,
+      "decides": false
+    },
+    "heap/direct/reference/allocated_bytes": {
+      "a": 3327188.0,
+      "a2": 3327188.0,
+      "b": 3719532.0,
+      "A2/A": "1",
+      "B/A": "929883/831797",
+      "faster_pairs": 0,
+      "decides": false
+    },
+    "heap/direct/reference/live_blocks": {
+      "a": 9126.0,
+      "a2": 9126.0,
+      "b": 7101.0,
+      "A2/A": "1",
+      "B/A": "263/338",
+      "faster_pairs": 1,
+      "decides": false
+    },
+    "heap/direct/reference/live_bytes": {
+      "a": 2991304.0,
+      "a2": 2991304.0,
+      "b": 2973520.0,
+      "A2/A": "1",
+      "B/A": "371690/373913",
+      "faster_pairs": 1,
+      "decides": true
+    },
+    "heap/shared/memory/allocated_blocks": {
+      "a": 333089.0,
+      "a2": 333089.0,
+      "b": 228304.0,
+      "A2/A": "1",
+      "B/A": "12016/17531",
+      "faster_pairs": 1,
+      "decides": false
+    },
+    "heap/shared/memory/allocated_bytes": {
+      "a": 77641076.0,
+      "a2": 77641076.0,
+      "b": 60065652.0,
+      "A2/A": "1",
+      "B/A": "15016413/19410269",
+      "faster_pairs": 1,
+      "decides": false
+    },
+    "heap/shared/memory/live_blocks": {
+      "a": 333074.0,
+      "a2": 333074.0,
+      "b": 227259.0,
+      "A2/A": "1",
+      "B/A": "227259/333074",
+      "faster_pairs": 1,
+      "decides": false
+    },
+    "heap/shared/memory/live_bytes": {
+      "a": 74364136.0,
+      "a2": 74364136.0,
+      "b": 56490424.0,
+      "A2/A": "1",
+      "B/A": "7061303/9295517",
+      "faster_pairs": 1,
+      "decides": true
+    },
+    "heap/shared/reference/allocated_blocks": {
+      "a": 13296.0,
+      "a2": 13296.0,
+      "b": 12880.0,
+      "A2/A": "1",
+      "B/A": "805/831",
+      "faster_pairs": 1,
+      "decides": false
+    },
+    "heap/shared/reference/allocated_bytes": {
+      "a": 3231468.0,
+      "a2": 3231468.0,
+      "b": 3521508.0,
+      "A2/A": "1",
+      "B/A": "293459/269289",
+      "faster_pairs": 0,
+      "decides": false
+    },
+    "heap/shared/reference/live_blocks": {
+      "a": 13285.0,
+      "a2": 13285.0,
+      "b": 11679.0,
+      "A2/A": "1",
+      "B/A": "11679/13285",
+      "faster_pairs": 1,
+      "decides": false
+    },
+    "heap/shared/reference/live_bytes": {
+      "a": 3026592.0,
+      "a2": 3026592.0,
+      "b": 2972008.0,
+      "A2/A": "1",
+      "B/A": "371501/378324",
+      "faster_pairs": 1,
+      "decides": true
+    },
+    "legacy/direct/base/collect_w1.median": {
+      "a": 4082.350497159091,
+      "a2": 4206.193452380952,
+      "b": 4034.5542279411766,
+      "A2/A": "4206193452380952/4082350497159091",
+      "B/A": "20172771139705883/20411752485795455",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "legacy/direct/base/collect_w1.p95": {
+      "a": 4090.6988636363635,
+      "a2": 4240.244791666667,
+      "b": 4071.52375,
+      "A2/A": "8480489583333334/8181397727272727",
+      "B/A": "8143047500000000/8181397727272727",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "legacy/direct/base/collect_w3.median": {
+      "a": 88868.34375,
+      "a2": 92422.94270833333,
+      "b": 102538.4765625,
+      "A2/A": "9242294270833333/8886834375000000",
+      "B/A": "4374975/3791716",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/base/collect_w3.p95": {
+      "a": 89226.94270833333,
+      "a2": 92755.70833333333,
+      "b": 106977.796875,
+      "A2/A": "9275570833333333/8922694270833333",
+      "B/A": "1188642187500000/991410474537037",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/base/collect_w32.median": {
+      "a": 3154173.0,
+      "a2": 3284840.125,
+      "b": 3162191.171875,
+      "A2/A": "26278721/25233384",
+      "B/A": "202380235/201867072",
+      "faster_pairs": 2,
+      "decides": true
+    },
+    "legacy/direct/base/collect_w32.p95": {
+      "a": 3246776.828125,
+      "a2": 3302700.8125,
+      "b": 3223392.046875,
+      "A2/A": "211372852/207793717",
+      "B/A": "206297091/207793717",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "legacy/direct/base/iterate_df1.median": {
+      "a": 93.9568313306631,
+      "a2": 92.79896148182593,
+      "b": 119.3733895792954,
+      "A2/A": "9279896148182593/9395683133066310",
+      "B/A": "1193733895792954/939568313306631",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/base/iterate_df1.p95": {
+      "a": 95.65581964704683,
+      "a2": 98.83266129032258,
+      "b": 122.68495863917045,
+      "A2/A": "9883266129032258/9565581964704683",
+      "B/A": "12268495863917045/9565581964704683",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/base/iterate_df10.median": {
+      "a": 161.0857162857443,
+      "a2": 168.7971817971818,
+      "b": 221.0704715503741,
+      "A2/A": "1687971817971818/1610857162857443",
+      "B/A": "2210704715503741/1610857162857443",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/base/iterate_df10.p95": {
+      "a": 164.3492837320933,
+      "a2": 169.72170554263857,
+      "b": 225.02074842534273,
+      "A2/A": "16972170554263857/16434928373209330",
+      "B/A": "22502074842534273/16434928373209330",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/base/iterate_df100.median": {
+      "a": 931.7002682163612,
+      "a2": 969.4286659316427,
+      "b": 998.2883992222943,
+      "A2/A": "3231428886438809/3105667560721204",
+      "B/A": "9982883992222943/9317002682163612",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/base/iterate_df100.p95": {
+      "a": 937.8285838590385,
+      "a2": 971.7841584158416,
+      "b": 1023.7273887382357,
+      "A2/A": "9717841584158416/9378285838590385",
+      "B/A": "10237273887382357/9378285838590385",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/base/iterate_df1000.median": {
+      "a": 7741.155615696887,
+      "a2": 7987.477142857143,
+      "b": 7490.132994923858,
+      "A2/A": "7987477142857143/7741155615696887",
+      "B/A": "7490132994923858/7741155615696887",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/base/iterate_df1000.p95": {
+      "a": 7817.325170068028,
+      "a2": 8028.448571428571,
+      "b": 7539.077157360406,
+      "A2/A": "8028448571428571/7817325170068028",
+      "B/A": "3769538578680203/3908662585034014",
+      "faster_pairs": 6,
+      "decides": true
+    },
+    "legacy/direct/base/iterate_df10000.median": {
+      "a": 79075.86607142857,
+      "a2": 81907.37623762376,
+      "b": 73328.53374233129,
+      "A2/A": "8190737623762376/7907586607142857",
+      "B/A": "7332853374233129/7907586607142857",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/base/iterate_df10000.p95": {
+      "a": 79483.02777777778,
+      "a2": 82044.0099009901,
+      "b": 73488.34969325154,
+      "A2/A": "4102200495049505/3974151388888889",
+      "B/A": "3674417484662577/3974151388888889",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/base/write_insert_remove.median": {
+      "a": 30639.04,
+      "a2": 31694.134,
+      "b": 38314.301,
+      "A2/A": "15847067/15319520",
+      "B/A": "38314301/30639040",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/base/write_insert_remove.p95": {
+      "a": 31549.364,
+      "a2": 31859.995,
+      "b": 38886.994,
+      "A2/A": "31859995/31549364",
+      "B/A": "19443497/15774682",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/long_documents/collect_w1.median": {
+      "a": 3825.3697916666665,
+      "a2": 3726.258831521739,
+      "b": 3578.1842570754716,
+      "A2/A": "7452517663043478/7650739583333333",
+      "B/A": "35781842570754716/38253697916666665",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/long_documents/collect_w1.p95": {
+      "a": 3837.8284970238096,
+      "a2": 3752.8018617021276,
+      "b": 3592.615271226415,
+      "A2/A": "3127334884751773/3198190414186508",
+      "B/A": "17963076356132075/19189142485119048",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/long_documents/collect_w3.median": {
+      "a": 83738.0625,
+      "a2": 80452.00520833333,
+      "b": 92086.21875,
+      "A2/A": "8045200520833333/8373806250000000",
+      "B/A": "982253/893206",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/long_documents/collect_w3.p95": {
+      "a": 84122.4375,
+      "a2": 80735.65625,
+      "b": 93202.53125,
+      "A2/A": "2583541/2691918",
+      "B/A": "2982481/2691918",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/long_documents/collect_w32.median": {
+      "a": 2264377.859375,
+      "a2": 2246862.140625,
+      "b": 2227764.546875,
+      "A2/A": "143799177/144920183",
+      "B/A": "142576931/144920183",
+      "faster_pairs": 2,
+      "decides": true
+    },
+    "legacy/direct/long_documents/collect_w32.p95": {
+      "a": 2287691.84375,
+      "a2": 2250570.90625,
+      "b": 2250403.71875,
+      "A2/A": "72018269/73206139",
+      "B/A": "72012919/73206139",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "legacy/direct/long_documents/iterate_df1.median": {
+      "a": 90.40008650519032,
+      "a2": 88.0820138043037,
+      "b": 118.4082223508975,
+      "A2/A": "4404100690215185/4520004325259516",
+      "B/A": "5920411117544875/4520004325259516",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/long_documents/iterate_df1.p95": {
+      "a": 91.63451557093425,
+      "a2": 94.58636133175595,
+      "b": 122.33749349973999,
+      "A2/A": "1891727226635119/1832690311418685",
+      "B/A": "4077916449991333/3054483852364475",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/long_documents/iterate_df10.median": {
+      "a": 168.55556472238266,
+      "a2": 163.54962236650326,
+      "b": 225.44805301623856,
+      "A2/A": "2725827039441721/2809259412039711",
+      "B/A": "11272402650811928/8427778236119133",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/long_documents/iterate_df10.p95": {
+      "a": 169.1209746170558,
+      "a2": 167.3244776489553,
+      "b": 234.5966849419865,
+      "A2/A": "1673244776489553/1691209746170558",
+      "B/A": "2345966849419865/1691209746170558",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/long_documents/iterate_df100.median": {
+      "a": 973.968040201005,
+      "a2": 935.7680710450227,
+      "b": 986.0633669148781,
+      "A2/A": "3119226903483409/3246560134003350",
+      "B/A": "9860633669148781/9739680402010050",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/long_documents/iterate_df100.p95": {
+      "a": 977.2061411074694,
+      "a2": 945.0826104915325,
+      "b": 1004.9668975069252,
+      "A2/A": "9450826104915325/9772061411074694",
+      "B/A": "5024834487534626/4886030705537347",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/long_documents/iterate_df1000.median": {
+      "a": 8048.862026862027,
+      "a2": 7794.617543859649,
+      "b": 7461.48885077187,
+      "A2/A": "7794617543859649/8048862026862027",
+      "B/A": "2487162950257290/2682954008954009",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/long_documents/iterate_df1000.p95": {
+      "a": 8118.117216117216,
+      "a2": 7992.896595208071,
+      "b": 7806.293277310924,
+      "A2/A": "2664298865069357/2706039072039072",
+      "B/A": "177415756302521/184502664002664",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/long_documents/iterate_df5000.median": {
+      "a": 39463.52697095436,
+      "a2": 38012.97551020408,
+      "b": 36346.781065088755,
+      "A2/A": "950324387755102/986588174273859",
+      "B/A": "7269356213017751/7892705394190872",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/long_documents/iterate_df5000.p95": {
+      "a": 39793.59154929577,
+      "a2": 39044.04641350211,
+      "b": 36486.72189349112,
+      "A2/A": "3904404641350211/3979359154929577",
+      "B/A": "3648672189349112/3979359154929577",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/long_documents/write_insert_remove.median": {
+      "a": 30649.33,
+      "a2": 29643.716,
+      "b": 36213.112,
+      "A2/A": "14821858/15324665",
+      "B/A": "18106556/15324665",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/long_documents/write_insert_remove.p95": {
+      "a": 30812.68,
+      "a2": 30536.339,
+      "b": 37790.75,
+      "A2/A": "30536339/30812680",
+      "B/A": "3779075/3081268",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/more_documents/collect_w1.median": {
+      "a": 4425.749540441177,
+      "a2": 4424.6702724358975,
+      "b": 4224.597916666667,
+      "A2/A": "8849340544871795/8851499080882354",
+      "B/A": "4224597916666667/4425749540441177",
+      "faster_pairs": 5,
+      "decides": true
+    },
+    "legacy/direct/more_documents/collect_w1.p95": {
+      "a": 4474.663851351352,
+      "a2": 4461.56530448718,
+      "b": 4330.239583333333,
+      "A2/A": "1115391326121795/1118665962837838",
+      "B/A": "4330239583333333/4474663851351352",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/more_documents/collect_w3.median": {
+      "a": 97666.3515625,
+      "a2": 97486.1953125,
+      "b": 107173.1875,
+      "A2/A": "12478233/12501293",
+      "B/A": "13718168/12501293",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/more_documents/collect_w3.p95": {
+      "a": 98396.8203125,
+      "a2": 97711.34375,
+      "b": 107827.484375,
+      "A2/A": "12507052/12594793",
+      "B/A": "13801918/12594793",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/more_documents/collect_w32.median": {
+      "a": 4219281.40625,
+      "a2": 4183758.921875,
+      "b": 4240389.640625,
+      "A2/A": "267760571/270034010",
+      "B/A": "271384937/270034010",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "legacy/direct/more_documents/collect_w32.p95": {
+      "a": 4232624.25,
+      "a2": 4194296.59375,
+      "b": 4272626.796875,
+      "A2/A": "134217491/135443976",
+      "B/A": "273448115/270887952",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "legacy/direct/more_documents/iterate_df1.median": {
+      "a": 93.94467661691542,
+      "a2": 91.28636169303121,
+      "b": 114.05252562225476,
+      "A2/A": "9128636169303121/9394467661691542",
+      "B/A": "5702626281112738/4697233830845771",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/more_documents/iterate_df1.p95": {
+      "a": 94.53572139303482,
+      "a2": 92.10979050876443,
+      "b": 118.35980966325036,
+      "A2/A": "9210979050876443/9453572139303482",
+      "B/A": "5917990483162518/4726786069651741",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/more_documents/iterate_df10.median": {
+      "a": 166.31480562961127,
+      "a2": 167.40371859296482,
+      "b": 219.85257525665565,
+      "A2/A": "16740371859296482/16631480562961127",
+      "B/A": "21985257525665565/16631480562961127",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/more_documents/iterate_df10.p95": {
+      "a": 167.247876495753,
+      "a2": 168.69133997483934,
+      "b": 225.2757320679905,
+      "A2/A": "2811522332913989/2787464608262550",
+      "B/A": "450551464135981/334495752991506",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/more_documents/iterate_df100.median": {
+      "a": 971.4992199687988,
+      "a2": 971.0163163716815,
+      "b": 1005.233422340899,
+      "A2/A": "9710163163716815/9714992199687988",
+      "B/A": "5026167111704495/4857496099843994",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/more_documents/iterate_df100.p95": {
+      "a": 973.4700988039522,
+      "a2": 972.0837942477876,
+      "b": 1011.6108144192257,
+      "A2/A": "4860418971238938/4867350494019761",
+      "B/A": "10116108144192257/9734700988039522",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/more_documents/iterate_df1000.median": {
+      "a": 8142.505791505791,
+      "a2": 8118.780760626399,
+      "b": 7650.9005602240895,
+      "A2/A": "2706260253542133/2714168597168597",
+      "B/A": "15301801120448179/16285011583011582",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/more_documents/iterate_df1000.p95": {
+      "a": 8257.35582822086,
+      "a2": 8166.4609375,
+      "b": 7677.716353111433,
+      "A2/A": "408323046875000/412867791411043",
+      "B/A": "7677716353111433/8257355828220860",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/more_documents/iterate_df10000.median": {
+      "a": 84927.82352941176,
+      "a2": 85313.80327868853,
+      "b": 78817.6511627907,
+      "A2/A": "2843793442622951/2830927450980392",
+      "B/A": "1313627519379845/1415463725490196",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/more_documents/iterate_df10000.p95": {
+      "a": 85455.19354838709,
+      "a2": 86042.390625,
+      "b": 79422.47619047618,
+      "A2/A": "2868079687500000/2848506451612903",
+      "B/A": "7942247619047618/8545519354838709",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "legacy/direct/more_documents/write_insert_remove.median": {
+      "a": 33416.621,
+      "a2": 33420.002,
+      "b": 41611.846,
+      "A2/A": "4774286/4773803",
+      "B/A": "41611846/33416621",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "legacy/direct/more_documents/write_insert_remove.p95": {
+      "a": 33960.544,
+      "a2": 33751.133,
+      "b": 42048.788,
+      "A2/A": "33751133/33960544",
+      "B/A": "10512197/8490136",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/boundary-churn.median": {
+      "a": 230.0,
+      "a2": 230.0,
+      "b": 610.0,
+      "A2/A": "1",
+      "B/A": "61/23",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/boundary-churn.p95": {
+      "a": 570.0,
+      "a2": 580.0,
+      "b": 1470.0,
+      "A2/A": "58/57",
+      "B/A": "49/19",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/build-mean": {
+      "a": 2082.25229,
+      "a2": 2109.04511,
+      "b": 794.59995,
+      "A2/A": "210904511/208225229",
+      "B/A": "79459995/208225229",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/direct/memory/build-total": {
+      "a": 208225229.0,
+      "a2": 210904511.0,
+      "b": 79459995.0,
+      "A2/A": "210904511/208225229",
+      "B/A": "79459995/208225229",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/clone-first-write.median": {
+      "a": 1310.0,
+      "a2": 1165.0,
+      "b": 1425.0,
+      "A2/A": "233/262",
+      "B/A": "285/262",
+      "faster_pairs": 1,
+      "decides": true
+    },
+    "study/direct/memory/clone-first-write.p95": {
+      "a": 2410.0,
+      "a2": 2620.0,
+      "b": 2140.0,
+      "A2/A": "262/241",
+      "B/A": "214/241",
+      "faster_pairs": 6,
+      "decides": true
+    },
+    "study/direct/memory/delete-front.median": {
+      "a": 400.0,
+      "a2": 400.0,
+      "b": 790.0,
+      "A2/A": "1",
+      "B/A": "79/40",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/delete-front.p95": {
+      "a": 800.0,
+      "a2": 810.0,
+      "b": 1230.0,
+      "A2/A": "81/80",
+      "B/A": "123/80",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/empty.median": {
+      "a": 200.0,
+      "a2": 200.0,
+      "b": 420.0,
+      "A2/A": "1",
+      "B/A": "21/10",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/empty.p95": {
+      "a": 350.0,
+      "a2": 360.0,
+      "b": 760.0,
+      "A2/A": "36/35",
+      "B/A": "76/35",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/frequency-replace.median": {
+      "a": 355.0,
+      "a2": 350.0,
+      "b": 420.0,
+      "A2/A": "70/71",
+      "B/A": "84/71",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/frequency-replace.p95": {
+      "a": 710.0,
+      "a2": 720.0,
+      "b": 800.0,
+      "A2/A": "72/71",
+      "B/A": "80/71",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/hot.median": {
+      "a": 2150.0,
+      "a2": 2180.0,
+      "b": 540.0,
+      "A2/A": "218/215",
+      "B/A": "54/215",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/direct/memory/hot.p95": {
+      "a": 3490.0,
+      "a2": 3540.0,
+      "b": 910.0,
+      "A2/A": "354/349",
+      "B/A": "91/349",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/direct/memory/insert.median": {
+      "a": 1730.0,
+      "a2": 1760.0,
+      "b": 540.0,
+      "A2/A": "176/173",
+      "B/A": "54/173",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/insert.p95": {
+      "a": 2400.0,
+      "a2": 2430.0,
+      "b": 910.0,
+      "A2/A": "81/80",
+      "B/A": "91/240",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/insert.p99": {
+      "a": 3490.0,
+      "a2": 3550.0,
+      "b": 2120.0,
+      "A2/A": "355/349",
+      "B/A": "212/349",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/jumps.median": {
+      "a": 210.0,
+      "a2": 220.0,
+      "b": 340.0,
+      "A2/A": "22/21",
+      "B/A": "34/21",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/jumps.p95": {
+      "a": 350.0,
+      "a2": 360.0,
+      "b": 470.0,
+      "A2/A": "36/35",
+      "B/A": "47/35",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/last-empty.median": {
+      "a": 200.0,
+      "a2": 205.0,
+      "b": 320.0,
+      "A2/A": "41/40",
+      "B/A": "8/5",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/last-empty.p95": {
+      "a": 730.0,
+      "a2": 720.0,
+      "b": 1450.0,
+      "A2/A": "72/73",
+      "B/A": "145/73",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/middle-full.median": {
+      "a": 370.0,
+      "a2": 370.0,
+      "b": 920.0,
+      "A2/A": "1",
+      "B/A": "92/37",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/middle-full.p95": {
+      "a": 710.0,
+      "a2": 710.0,
+      "b": 1540.0,
+      "A2/A": "1",
+      "B/A": "154/71",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/other.median": {
+      "a": 1700.0,
+      "a2": 1720.0,
+      "b": 540.0,
+      "A2/A": "86/85",
+      "B/A": "27/85",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/direct/memory/other.p95": {
+      "a": 2050.0,
+      "a2": 2090.0,
+      "b": 910.0,
+      "A2/A": "209/205",
+      "B/A": "91/205",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/direct/memory/reverse-insert.median": {
+      "a": 80.0,
+      "a2": 80.0,
+      "b": 240.0,
+      "A2/A": "1",
+      "B/A": "3",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/reverse-insert.p95": {
+      "a": 180.0,
+      "a2": 180.0,
+      "b": 390.0,
+      "A2/A": "1",
+      "B/A": "13/6",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/scan.median": {
+      "a": 184790.0,
+      "a2": 192301.0,
+      "b": 57150.0,
+      "A2/A": "192301/184790",
+      "B/A": "5715/18479",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/scan.p95": {
+      "a": 402462.0,
+      "a2": 417541.0,
+      "b": 102120.0,
+      "A2/A": "417541/402462",
+      "B/A": "17020/67077",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/search-32-Bm25.median": {
+      "a": 122759369.0,
+      "a2": 127272968.0,
+      "b": 123405492.0,
+      "A2/A": "127272968/122759369",
+      "B/A": "123405492/122759369",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/memory/search-32-Bm25.p95": {
+      "a": 123293461.0,
+      "a2": 128044141.0,
+      "b": 124661726.0,
+      "A2/A": "128044141/123293461",
+      "B/A": "124661726/123293461",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/memory/search-32-Tfidf.median": {
+      "a": 125878571.0,
+      "a2": 130999414.0,
+      "b": 126330934.0,
+      "A2/A": "1439554/1383281",
+      "B/A": "126330934/125878571",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/memory/search-32-Tfidf.p95": {
+      "a": 126716386.0,
+      "a2": 131542696.0,
+      "b": 127039117.0,
+      "A2/A": "65771348/63358193",
+      "B/A": "127039117/126716386",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/memory/search-missing-Bm25.median": {
+      "a": 80.0,
+      "a2": 70.0,
+      "b": 80.0,
+      "A2/A": "7/8",
+      "B/A": "1",
+      "faster_pairs": 1,
+      "decides": true
+    },
+    "study/direct/memory/search-missing-Bm25.p95": {
+      "a": 120.0,
+      "a2": 100.0,
+      "b": 110.0,
+      "A2/A": "5/6",
+      "B/A": "11/12",
+      "faster_pairs": 2,
+      "decides": true
+    },
+    "study/direct/memory/search-missing-Tfidf.median": {
+      "a": 70.0,
+      "a2": 70.0,
+      "b": 80.0,
+      "A2/A": "1",
+      "B/A": "8/7",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/search-missing-Tfidf.p95": {
+      "a": 80.0,
+      "a2": 80.0,
+      "b": 80.0,
+      "A2/A": "1",
+      "B/A": "1",
+      "faster_pairs": 1,
+      "decides": true
+    },
+    "study/direct/memory/search-one-Bm25.median": {
+      "a": 11848550.0,
+      "a2": 12101521.0,
+      "b": 10113843.0,
+      "A2/A": "12101521/11848550",
+      "B/A": "10113843/11848550",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/search-one-Bm25.p95": {
+      "a": 12212252.0,
+      "a2": 12439712.0,
+      "b": 10405474.0,
+      "A2/A": "3109928/3053063",
+      "B/A": "5202737/6106126",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/search-one-Tfidf.median": {
+      "a": 7606263.0,
+      "a2": 7815343.0,
+      "b": 5694014.0,
+      "A2/A": "7815343/7606263",
+      "B/A": "5694014/7606263",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/search-one-Tfidf.p95": {
+      "a": 9445470.0,
+      "a2": 9682391.0,
+      "b": 7937043.0,
+      "A2/A": "9682391/9445470",
+      "B/A": "2645681/3148490",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/search-pair-Bm25.median": {
+      "a": 21424440.0,
+      "a2": 21523071.0,
+      "b": 18115047.0,
+      "A2/A": "7174357/7141480",
+      "B/A": "6038349/7141480",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/search-pair-Bm25.p95": {
+      "a": 21531141.0,
+      "a2": 21614131.0,
+      "b": 18235667.0,
+      "A2/A": "21614131/21531141",
+      "B/A": "18235667/21531141",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/search-pair-Tfidf.median": {
+      "a": 20824708.0,
+      "a2": 21359010.0,
+      "b": 18650288.0,
+      "A2/A": "10679505/10412354",
+      "B/A": "4662572/5206177",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/search-pair-Tfidf.p95": {
+      "a": 21415370.0,
+      "a2": 21460001.0,
+      "b": 18893249.0,
+      "A2/A": "21460001/21415370",
+      "B/A": "18893249/21415370",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/memory/shuffled-insert.median": {
+      "a": 350.0,
+      "a2": 350.0,
+      "b": 470.0,
+      "A2/A": "1",
+      "B/A": "47/35",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/shuffled-insert.p95": {
+      "a": 610.0,
+      "a2": 610.0,
+      "b": 780.0,
+      "A2/A": "1",
+      "B/A": "78/61",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/thin.median": {
+      "a": 140.0,
+      "a2": 140.0,
+      "b": 340.0,
+      "A2/A": "1",
+      "B/A": "17/7",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/memory/thin.p95": {
+      "a": 250.0,
+      "a2": 250.0,
+      "b": 600.0,
+      "A2/A": "1",
+      "B/A": "12/5",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/boundary-churn.median": {
+      "a": 170.0,
+      "a2": 170.0,
+      "b": 320.0,
+      "A2/A": "1",
+      "B/A": "32/17",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/boundary-churn.p95": {
+      "a": 350.0,
+      "a2": 360.0,
+      "b": 770.0,
+      "A2/A": "36/35",
+      "B/A": "11/5",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/build-mean": {
+      "a": 5698.939632545932,
+      "a2": 5741.870516185477,
+      "b": 4969.7322834645665,
+      "A2/A": "3281479/3256944",
+      "B/A": "473367/542824",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/direct/reference/build-total": {
+      "a": 6513888.0,
+      "a2": 6562958.0,
+      "b": 5680404.0,
+      "A2/A": "3281479/3256944",
+      "B/A": "473367/542824",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/reference/clone-first-write.median": {
+      "a": 140.0,
+      "a2": 140.0,
+      "b": 220.0,
+      "A2/A": "1",
+      "B/A": "11/7",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/clone-first-write.p95": {
+      "a": 200.0,
+      "a2": 210.0,
+      "b": 270.0,
+      "A2/A": "21/20",
+      "B/A": "27/20",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/delete-front.median": {
+      "a": 170.0,
+      "a2": 160.0,
+      "b": 460.0,
+      "A2/A": "16/17",
+      "B/A": "46/17",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/delete-front.p95": {
+      "a": 210.0,
+      "a2": 220.0,
+      "b": 520.0,
+      "A2/A": "22/21",
+      "B/A": "52/21",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/empty.median": {
+      "a": 140.0,
+      "a2": 150.0,
+      "b": 190.0,
+      "A2/A": "15/14",
+      "B/A": "19/14",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/empty.p95": {
+      "a": 210.0,
+      "a2": 220.0,
+      "b": 330.0,
+      "A2/A": "22/21",
+      "B/A": "11/7",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/frequency-replace.median": {
+      "a": 120.0,
+      "a2": 130.0,
+      "b": 200.0,
+      "A2/A": "13/12",
+      "B/A": "5/3",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/frequency-replace.p95": {
+      "a": 160.0,
+      "a2": 160.0,
+      "b": 280.0,
+      "A2/A": "1",
+      "B/A": "7/4",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/insert.median": {
+      "a": 4610.0,
+      "a2": 4650.0,
+      "b": 3950.0,
+      "A2/A": "465/461",
+      "B/A": "395/461",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/reference/insert.p95": {
+      "a": 10080.0,
+      "a2": 9890.0,
+      "b": 8300.0,
+      "A2/A": "989/1008",
+      "B/A": "415/504",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/reference/insert.p99": {
+      "a": 13060.0,
+      "a2": 13080.0,
+      "b": 11630.0,
+      "A2/A": "654/653",
+      "B/A": "1163/1306",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/reference/jumps.median": {
+      "a": 120.0,
+      "a2": 120.0,
+      "b": 160.0,
+      "A2/A": "1",
+      "B/A": "4/3",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/jumps.p95": {
+      "a": 180.0,
+      "a2": 180.0,
+      "b": 240.0,
+      "A2/A": "1",
+      "B/A": "4/3",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/last-empty.median": {
+      "a": 140.0,
+      "a2": 140.0,
+      "b": 140.0,
+      "A2/A": "1",
+      "B/A": "1",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/last-empty.p95": {
+      "a": 270.0,
+      "a2": 240.0,
+      "b": 250.0,
+      "A2/A": "8/9",
+      "B/A": "25/27",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/direct/reference/middle-full.median": {
+      "a": 160.0,
+      "a2": 160.0,
+      "b": 440.0,
+      "A2/A": "1",
+      "B/A": "11/4",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/middle-full.p95": {
+      "a": 200.0,
+      "a2": 200.0,
+      "b": 540.0,
+      "A2/A": "1",
+      "B/A": "27/10",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/reverse-insert.median": {
+      "a": 70.0,
+      "a2": 70.0,
+      "b": 200.0,
+      "A2/A": "1",
+      "B/A": "20/7",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/reverse-insert.p95": {
+      "a": 130.0,
+      "a2": 130.0,
+      "b": 280.0,
+      "A2/A": "1",
+      "B/A": "28/13",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/scan.median": {
+      "a": 1550.0,
+      "a2": 1570.0,
+      "b": 510.0,
+      "A2/A": "157/155",
+      "B/A": "51/155",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/reference/scan.p95": {
+      "a": 1870.0,
+      "a2": 1940.0,
+      "b": 700.0,
+      "A2/A": "194/187",
+      "B/A": "70/187",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/direct/reference/search-32-Bm25.median": {
+      "a": 2647041.0,
+      "a2": 2592240.0,
+      "b": 2673962.0,
+      "A2/A": "864080/882347",
+      "B/A": "2673962/2647041",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/reference/search-32-Bm25.p95": {
+      "a": 2695411.0,
+      "a2": 2685141.0,
+      "b": 2724551.0,
+      "A2/A": "2685141/2695411",
+      "B/A": "2724551/2695411",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/reference/search-32-Tfidf.median": {
+      "a": 2631901.0,
+      "a2": 2721071.0,
+      "b": 2636041.0,
+      "A2/A": "2721071/2631901",
+      "B/A": "2636041/2631901",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/reference/search-32-Tfidf.p95": {
+      "a": 2674572.0,
+      "a2": 2757932.0,
+      "b": 2648452.0,
+      "A2/A": "689483/668643",
+      "B/A": "662113/668643",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/direct/reference/search-missing-Bm25.median": {
+      "a": 80.0,
+      "a2": 80.0,
+      "b": 90.0,
+      "A2/A": "1",
+      "B/A": "9/8",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/reference/search-missing-Bm25.p95": {
+      "a": 110.0,
+      "a2": 110.0,
+      "b": 100.0,
+      "A2/A": "1",
+      "B/A": "10/11",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/direct/reference/search-missing-Tfidf.median": {
+      "a": 80.0,
+      "a2": 80.0,
+      "b": 80.0,
+      "A2/A": "1",
+      "B/A": "1",
+      "faster_pairs": 1,
+      "decides": true
+    },
+    "study/direct/reference/search-missing-Tfidf.p95": {
+      "a": 90.0,
+      "a2": 90.0,
+      "b": 90.0,
+      "A2/A": "1",
+      "B/A": "1",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/reference/search-one-Bm25.median": {
+      "a": 129991.0,
+      "a2": 129641.0,
+      "b": 132761.0,
+      "A2/A": "129641/129991",
+      "B/A": "132761/129991",
+      "faster_pairs": 2,
+      "decides": true
+    },
+    "study/direct/reference/search-one-Bm25.p95": {
+      "a": 140931.0,
+      "a2": 136530.0,
+      "b": 140241.0,
+      "A2/A": "15170/15659",
+      "B/A": "46747/46977",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/reference/search-one-Tfidf.median": {
+      "a": 145011.0,
+      "a2": 143651.0,
+      "b": 142940.0,
+      "A2/A": "143651/145011",
+      "B/A": "142940/145011",
+      "faster_pairs": 5,
+      "decides": true
+    },
+    "study/direct/reference/search-one-Tfidf.p95": {
+      "a": 147340.0,
+      "a2": 149220.0,
+      "b": 145021.0,
+      "A2/A": "7461/7367",
+      "B/A": "145021/147340",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/direct/reference/search-pair-Bm25.median": {
+      "a": 186821.0,
+      "a2": 187021.0,
+      "b": 186020.0,
+      "A2/A": "187021/186821",
+      "B/A": "186020/186821",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/direct/reference/search-pair-Bm25.p95": {
+      "a": 194271.0,
+      "a2": 191161.0,
+      "b": 190111.0,
+      "A2/A": "191161/194271",
+      "B/A": "190111/194271",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/direct/reference/search-pair-Tfidf.median": {
+      "a": 201831.0,
+      "a2": 200860.0,
+      "b": 200781.0,
+      "A2/A": "200860/201831",
+      "B/A": "9561/9611",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/direct/reference/search-pair-Tfidf.p95": {
+      "a": 208441.0,
+      "a2": 206711.0,
+      "b": 205630.0,
+      "A2/A": "206711/208441",
+      "B/A": "205630/208441",
+      "faster_pairs": 5,
+      "decides": true
+    },
+    "study/direct/reference/shuffled-insert.median": {
+      "a": 140.0,
+      "a2": 140.0,
+      "b": 180.0,
+      "A2/A": "1",
+      "B/A": "9/7",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/shuffled-insert.p95": {
+      "a": 220.0,
+      "a2": 230.0,
+      "b": 260.0,
+      "A2/A": "23/22",
+      "B/A": "13/11",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/thin.median": {
+      "a": 90.0,
+      "a2": 90.0,
+      "b": 180.0,
+      "A2/A": "1",
+      "B/A": "2",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/direct/reference/thin.p95": {
+      "a": 150.0,
+      "a2": 160.0,
+      "b": 310.0,
+      "A2/A": "16/15",
+      "B/A": "31/15",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/boundary-churn.median": {
+      "a": 220.0,
+      "a2": 230.0,
+      "b": 600.0,
+      "A2/A": "23/22",
+      "B/A": "30/11",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/boundary-churn.p95": {
+      "a": 570.0,
+      "a2": 580.0,
+      "b": 1520.0,
+      "A2/A": "58/57",
+      "B/A": "8/3",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/build-mean": {
+      "a": 2145.47926,
+      "a2": 2221.92717,
+      "b": 910.84774,
+      "A2/A": "222192717/214547926",
+      "B/A": "45542387/107273963",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/shared/memory/build-total": {
+      "a": 214547926.0,
+      "a2": 222192717.0,
+      "b": 91084774.0,
+      "A2/A": "222192717/214547926",
+      "B/A": "45542387/107273963",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/clone-first-write.median": {
+      "a": 2235029.0,
+      "a2": 2276355.0,
+      "b": 20760.0,
+      "A2/A": "2276355/2235029",
+      "B/A": "20760/2235029",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/clone-first-write.p95": {
+      "a": 4359459.0,
+      "a2": 4359168.0,
+      "b": 24900.0,
+      "A2/A": "1453056/1453153",
+      "B/A": "8300/1453153",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/delete-front.median": {
+      "a": 390.0,
+      "a2": 400.0,
+      "b": 780.0,
+      "A2/A": "40/39",
+      "B/A": "2",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/delete-front.p95": {
+      "a": 800.0,
+      "a2": 810.0,
+      "b": 1240.0,
+      "A2/A": "81/80",
+      "B/A": "31/20",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/empty.median": {
+      "a": 200.0,
+      "a2": 210.0,
+      "b": 400.0,
+      "A2/A": "21/20",
+      "B/A": "2",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/empty.p95": {
+      "a": 350.0,
+      "a2": 360.0,
+      "b": 760.0,
+      "A2/A": "36/35",
+      "B/A": "76/35",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/frequency-replace.median": {
+      "a": 360.0,
+      "a2": 360.0,
+      "b": 1150.0,
+      "A2/A": "1",
+      "B/A": "115/36",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/frequency-replace.p95": {
+      "a": 720.0,
+      "a2": 740.0,
+      "b": 1500.0,
+      "A2/A": "37/36",
+      "B/A": "25/12",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/hot.median": {
+      "a": 2210.0,
+      "a2": 2290.0,
+      "b": 650.0,
+      "A2/A": "229/221",
+      "B/A": "5/17",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/shared/memory/hot.p95": {
+      "a": 3040.0,
+      "a2": 3130.0,
+      "b": 1010.0,
+      "A2/A": "313/304",
+      "B/A": "101/304",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/shared/memory/insert.median": {
+      "a": 1790.0,
+      "a2": 1870.0,
+      "b": 650.0,
+      "A2/A": "187/179",
+      "B/A": "65/179",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/insert.p95": {
+      "a": 2380.0,
+      "a2": 2470.0,
+      "b": 1020.0,
+      "A2/A": "247/238",
+      "B/A": "3/7",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/insert.p99": {
+      "a": 3050.0,
+      "a2": 3150.0,
+      "b": 2360.0,
+      "A2/A": "63/61",
+      "B/A": "236/305",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/jumps.median": {
+      "a": 220.0,
+      "a2": 220.0,
+      "b": 350.0,
+      "A2/A": "1",
+      "B/A": "35/22",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/jumps.p95": {
+      "a": 360.0,
+      "a2": 360.0,
+      "b": 480.0,
+      "A2/A": "1",
+      "B/A": "4/3",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/last-empty.median": {
+      "a": 205.0,
+      "a2": 210.0,
+      "b": 310.0,
+      "A2/A": "42/41",
+      "B/A": "62/41",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/last-empty.p95": {
+      "a": 840.0,
+      "a2": 880.0,
+      "b": 910.0,
+      "A2/A": "22/21",
+      "B/A": "13/12",
+      "faster_pairs": 2,
+      "decides": true
+    },
+    "study/shared/memory/middle-full.median": {
+      "a": 370.0,
+      "a2": 370.0,
+      "b": 1020.0,
+      "A2/A": "1",
+      "B/A": "102/37",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/middle-full.p95": {
+      "a": 710.0,
+      "a2": 700.0,
+      "b": 1640.0,
+      "A2/A": "70/71",
+      "B/A": "164/71",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/other.median": {
+      "a": 1750.0,
+      "a2": 1830.0,
+      "b": 650.0,
+      "A2/A": "183/175",
+      "B/A": "13/35",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/shared/memory/other.p95": {
+      "a": 2090.0,
+      "a2": 2170.0,
+      "b": 1020.0,
+      "A2/A": "217/209",
+      "B/A": "102/209",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/shared/memory/reverse-insert.median": {
+      "a": 80.0,
+      "a2": 80.0,
+      "b": 230.0,
+      "A2/A": "1",
+      "B/A": "23/8",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/reverse-insert.p95": {
+      "a": 180.0,
+      "a2": 180.0,
+      "b": 370.0,
+      "A2/A": "1",
+      "B/A": "37/18",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/scan.median": {
+      "a": 181750.0,
+      "a2": 189171.0,
+      "b": 94911.0,
+      "A2/A": "189171/181750",
+      "B/A": "94911/181750",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/scan.p95": {
+      "a": 405382.0,
+      "a2": 410442.0,
+      "b": 184341.0,
+      "A2/A": "205221/202691",
+      "B/A": "184341/405382",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/search-32-Bm25.median": {
+      "a": 123067099.0,
+      "a2": 127515109.0,
+      "b": 122258996.0,
+      "A2/A": "127515109/123067099",
+      "B/A": "122258996/123067099",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/shared/memory/search-32-Bm25.p95": {
+      "a": 124323444.0,
+      "a2": 128077601.0,
+      "b": 122841039.0,
+      "A2/A": "128077601/124323444",
+      "B/A": "40947013/41441148",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/shared/memory/search-32-Tfidf.median": {
+      "a": 125585861.0,
+      "a2": 129682398.0,
+      "b": 125399270.0,
+      "A2/A": "129682398/125585861",
+      "B/A": "125399270/125585861",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/shared/memory/search-32-Tfidf.p95": {
+      "a": 126487355.0,
+      "a2": 130184151.0,
+      "b": 125469310.0,
+      "A2/A": "130184151/126487355",
+      "B/A": "25093862/25297471",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/shared/memory/search-missing-Bm25.median": {
+      "a": 80.0,
+      "a2": 90.0,
+      "b": 80.0,
+      "A2/A": "9/8",
+      "B/A": "1",
+      "faster_pairs": 2,
+      "decides": true
+    },
+    "study/shared/memory/search-missing-Bm25.p95": {
+      "a": 100.0,
+      "a2": 110.0,
+      "b": 110.0,
+      "A2/A": "11/10",
+      "B/A": "11/10",
+      "faster_pairs": 2,
+      "decides": true
+    },
+    "study/shared/memory/search-missing-Tfidf.median": {
+      "a": 70.0,
+      "a2": 70.0,
+      "b": 80.0,
+      "A2/A": "1",
+      "B/A": "8/7",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/search-missing-Tfidf.p95": {
+      "a": 80.0,
+      "a2": 80.0,
+      "b": 80.0,
+      "A2/A": "1",
+      "B/A": "1",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/search-one-Bm25.median": {
+      "a": 12684053.0,
+      "a2": 12864434.0,
+      "b": 10462334.0,
+      "A2/A": "12864434/12684053",
+      "B/A": "10462334/12684053",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/search-one-Bm25.p95": {
+      "a": 13082815.0,
+      "a2": 13193146.0,
+      "b": 10968536.0,
+      "A2/A": "13193146/13082815",
+      "B/A": "10968536/13082815",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/search-one-Tfidf.median": {
+      "a": 7715233.0,
+      "a2": 7829283.0,
+      "b": 5997716.0,
+      "A2/A": "7829283/7715233",
+      "B/A": "5997716/7715233",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/search-one-Tfidf.p95": {
+      "a": 9619090.0,
+      "a2": 9899642.0,
+      "b": 7817443.0,
+      "A2/A": "4949821/4809545",
+      "B/A": "7817443/9619090",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/search-pair-Bm25.median": {
+      "a": 20421356.0,
+      "a2": 20943918.0,
+      "b": 17370013.0,
+      "A2/A": "10471959/10210678",
+      "B/A": "17370013/20421356",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/search-pair-Bm25.p95": {
+      "a": 20492736.0,
+      "a2": 21015689.0,
+      "b": 17381363.0,
+      "A2/A": "21015689/20492736",
+      "B/A": "17381363/20492736",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/search-pair-Tfidf.median": {
+      "a": 21152859.0,
+      "a2": 20696477.0,
+      "b": 18993990.0,
+      "A2/A": "20696477/21152859",
+      "B/A": "6331330/7050953",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/search-pair-Tfidf.p95": {
+      "a": 21365810.0,
+      "a2": 20746348.0,
+      "b": 19126241.0,
+      "A2/A": "10373174/10682905",
+      "B/A": "19126241/21365810",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/memory/shuffled-insert.median": {
+      "a": 350.0,
+      "a2": 360.0,
+      "b": 460.0,
+      "A2/A": "36/35",
+      "B/A": "46/35",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/shuffled-insert.p95": {
+      "a": 610.0,
+      "a2": 620.0,
+      "b": 790.0,
+      "A2/A": "62/61",
+      "B/A": "79/61",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/thin.median": {
+      "a": 130.0,
+      "a2": 140.0,
+      "b": 310.0,
+      "A2/A": "14/13",
+      "B/A": "31/13",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/memory/thin.p95": {
+      "a": 250.0,
+      "a2": 260.0,
+      "b": 530.0,
+      "A2/A": "26/25",
+      "B/A": "53/25",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/boundary-churn.median": {
+      "a": 180.0,
+      "a2": 180.0,
+      "b": 320.0,
+      "A2/A": "1",
+      "B/A": "16/9",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/boundary-churn.p95": {
+      "a": 400.0,
+      "a2": 370.0,
+      "b": 810.0,
+      "A2/A": "37/40",
+      "B/A": "81/40",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/build-mean": {
+      "a": 6006.936132983377,
+      "a2": 5995.825896762904,
+      "b": 5363.898512685914,
+      "A2/A": "6853229/6865928",
+      "B/A": "766367/858241",
+      "faster_pairs": 7,
+      "decides": false
+    },
+    "study/shared/reference/build-total": {
+      "a": 6865928.0,
+      "a2": 6853229.0,
+      "b": 6130936.0,
+      "A2/A": "6853229/6865928",
+      "B/A": "766367/858241",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/reference/clone-first-write.median": {
+      "a": 6170.0,
+      "a2": 6150.0,
+      "b": 670.0,
+      "A2/A": "615/617",
+      "B/A": "67/617",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/reference/clone-first-write.p95": {
+      "a": 20300.0,
+      "a2": 20240.0,
+      "b": 840.0,
+      "A2/A": "1012/1015",
+      "B/A": "6/145",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/reference/delete-front.median": {
+      "a": 170.0,
+      "a2": 170.0,
+      "b": 440.0,
+      "A2/A": "1",
+      "B/A": "44/17",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/delete-front.p95": {
+      "a": 210.0,
+      "a2": 220.0,
+      "b": 520.0,
+      "A2/A": "22/21",
+      "B/A": "52/21",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/empty.median": {
+      "a": 150.0,
+      "a2": 150.0,
+      "b": 200.0,
+      "A2/A": "1",
+      "B/A": "4/3",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/empty.p95": {
+      "a": 220.0,
+      "a2": 220.0,
+      "b": 340.0,
+      "A2/A": "1",
+      "B/A": "17/11",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/frequency-replace.median": {
+      "a": 120.0,
+      "a2": 120.0,
+      "b": 530.0,
+      "A2/A": "1",
+      "B/A": "53/12",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/frequency-replace.p95": {
+      "a": 160.0,
+      "a2": 170.0,
+      "b": 590.0,
+      "A2/A": "17/16",
+      "B/A": "59/16",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/insert.median": {
+      "a": 4860.0,
+      "a2": 4940.0,
+      "b": 4320.0,
+      "A2/A": "247/243",
+      "B/A": "8/9",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/reference/insert.p95": {
+      "a": 10520.0,
+      "a2": 10700.0,
+      "b": 9341.0,
+      "A2/A": "535/526",
+      "B/A": "9341/10520",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/reference/insert.p99": {
+      "a": 13720.0,
+      "a2": 14020.0,
+      "b": 13980.0,
+      "A2/A": "701/686",
+      "B/A": "699/686",
+      "faster_pairs": 2,
+      "decides": true
+    },
+    "study/shared/reference/jumps.median": {
+      "a": 120.0,
+      "a2": 120.0,
+      "b": 160.0,
+      "A2/A": "1",
+      "B/A": "4/3",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/jumps.p95": {
+      "a": 180.0,
+      "a2": 180.0,
+      "b": 250.0,
+      "A2/A": "1",
+      "B/A": "25/18",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/last-empty.median": {
+      "a": 140.0,
+      "a2": 145.0,
+      "b": 140.0,
+      "A2/A": "29/28",
+      "B/A": "1",
+      "faster_pairs": 2,
+      "decides": true
+    },
+    "study/shared/reference/last-empty.p95": {
+      "a": 260.0,
+      "a2": 270.0,
+      "b": 260.0,
+      "A2/A": "27/26",
+      "B/A": "1",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/shared/reference/middle-full.median": {
+      "a": 170.0,
+      "a2": 170.0,
+      "b": 480.0,
+      "A2/A": "1",
+      "B/A": "48/17",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/middle-full.p95": {
+      "a": 200.0,
+      "a2": 210.0,
+      "b": 640.0,
+      "A2/A": "21/20",
+      "B/A": "16/5",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/reverse-insert.median": {
+      "a": 70.0,
+      "a2": 70.0,
+      "b": 200.0,
+      "A2/A": "1",
+      "B/A": "20/7",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/reverse-insert.p95": {
+      "a": 130.0,
+      "a2": 130.0,
+      "b": 270.0,
+      "A2/A": "1",
+      "B/A": "27/13",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/scan.median": {
+      "a": 1560.0,
+      "a2": 1570.0,
+      "b": 680.0,
+      "A2/A": "157/156",
+      "B/A": "17/39",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/reference/scan.p95": {
+      "a": 1920.0,
+      "a2": 1910.0,
+      "b": 780.0,
+      "A2/A": "191/192",
+      "B/A": "13/32",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/reference/search-32-Bm25.median": {
+      "a": 2597461.0,
+      "a2": 2675801.0,
+      "b": 2523710.0,
+      "A2/A": "2675801/2597461",
+      "B/A": "2523710/2597461",
+      "faster_pairs": 6,
+      "decides": true
+    },
+    "study/shared/reference/search-32-Bm25.p95": {
+      "a": 2650101.0,
+      "a2": 2680422.0,
+      "b": 2605201.0,
+      "A2/A": "893474/883367",
+      "B/A": "2605201/2650101",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/shared/reference/search-32-Tfidf.median": {
+      "a": 2630751.0,
+      "a2": 2701221.0,
+      "b": 2517081.0,
+      "A2/A": "900407/876917",
+      "B/A": "839027/876917",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/reference/search-32-Tfidf.p95": {
+      "a": 2695581.0,
+      "a2": 2728242.0,
+      "b": 2525071.0,
+      "A2/A": "303138/299509",
+      "B/A": "2525071/2695581",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/reference/search-missing-Bm25.median": {
+      "a": 90.0,
+      "a2": 90.0,
+      "b": 90.0,
+      "A2/A": "1",
+      "B/A": "1",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/shared/reference/search-missing-Bm25.p95": {
+      "a": 110.0,
+      "a2": 110.0,
+      "b": 110.0,
+      "A2/A": "1",
+      "B/A": "1",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/shared/reference/search-missing-Tfidf.median": {
+      "a": 80.0,
+      "a2": 80.0,
+      "b": 80.0,
+      "A2/A": "1",
+      "B/A": "1",
+      "faster_pairs": 1,
+      "decides": true
+    },
+    "study/shared/reference/search-missing-Tfidf.p95": {
+      "a": 90.0,
+      "a2": 90.0,
+      "b": 80.0,
+      "A2/A": "1",
+      "B/A": "8/9",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/shared/reference/search-one-Bm25.median": {
+      "a": 131740.0,
+      "a2": 136160.0,
+      "b": 129451.0,
+      "A2/A": "6808/6587",
+      "B/A": "18493/18820",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/shared/reference/search-one-Bm25.p95": {
+      "a": 139621.0,
+      "a2": 143570.0,
+      "b": 139481.0,
+      "A2/A": "143570/139621",
+      "B/A": "139481/139621",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/shared/reference/search-one-Tfidf.median": {
+      "a": 144731.0,
+      "a2": 152001.0,
+      "b": 142441.0,
+      "A2/A": "152001/144731",
+      "B/A": "142441/144731",
+      "faster_pairs": 7,
+      "decides": true
+    },
+    "study/shared/reference/search-one-Tfidf.p95": {
+      "a": 149730.0,
+      "a2": 153490.0,
+      "b": 145170.0,
+      "A2/A": "15349/14973",
+      "B/A": "4839/4991",
+      "faster_pairs": 4,
+      "decides": true
+    },
+    "study/shared/reference/search-pair-Bm25.median": {
+      "a": 183720.0,
+      "a2": 190251.0,
+      "b": 179091.0,
+      "A2/A": "63417/61240",
+      "B/A": "59697/61240",
+      "faster_pairs": 6,
+      "decides": true
+    },
+    "study/shared/reference/search-pair-Bm25.p95": {
+      "a": 189171.0,
+      "a2": 203651.0,
+      "b": 199411.0,
+      "A2/A": "203651/189171",
+      "B/A": "199411/189171",
+      "faster_pairs": 3,
+      "decides": true
+    },
+    "study/shared/reference/search-pair-Tfidf.median": {
+      "a": 198191.0,
+      "a2": 206841.0,
+      "b": 194211.0,
+      "A2/A": "206841/198191",
+      "B/A": "194211/198191",
+      "faster_pairs": 5,
+      "decides": true
+    },
+    "study/shared/reference/search-pair-Tfidf.p95": {
+      "a": 205481.0,
+      "a2": 213171.0,
+      "b": 198461.0,
+      "A2/A": "213171/205481",
+      "B/A": "198461/205481",
+      "faster_pairs": 5,
+      "decides": true
+    },
+    "study/shared/reference/shuffled-insert.median": {
+      "a": 140.0,
+      "a2": 140.0,
+      "b": 180.0,
+      "A2/A": "1",
+      "B/A": "9/7",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/shuffled-insert.p95": {
+      "a": 220.0,
+      "a2": 230.0,
+      "b": 260.0,
+      "A2/A": "23/22",
+      "B/A": "13/11",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/thin.median": {
+      "a": 90.0,
+      "a2": 90.0,
+      "b": 180.0,
+      "A2/A": "1",
+      "B/A": "2",
+      "faster_pairs": 0,
+      "decides": true
+    },
+    "study/shared/reference/thin.p95": {
+      "a": 160.0,
+      "a2": 160.0,
+      "b": 320.0,
+      "A2/A": "1",
+      "B/A": "2",
+      "faster_pairs": 0,
+      "decides": true
+    }
+  }
+}

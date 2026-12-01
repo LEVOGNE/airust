@@ -1,0 +1,90 @@
+import json
+import math
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ARMS = ("control", "control2", "instr")
+SHAPES = ("base", "long_documents")
+ROUNDS = 7
+QUERIES = 30
+CASES = [f"w{w}-l{l}-e{e}" for w in (1, 3, 32) for l in (5, 20) for e in (512, 4096)]
+PHASES = ("retrieve", "sources", "reparse", "assemble", "budget_check", "envelope_check")
+ATTAINABLE = ("reparse", "budget_check", "envelope_check")
+BAND = 1.10
+GO_SHARE = 0.15
+
+
+class Stats:
+    @staticmethod
+    def rank(values, fraction):
+        ordered = sorted(values)
+        return ordered[math.ceil((len(ordered) - 1) * fraction)]
+
+
+class Evaluation:
+    def __init__(self, folder):
+        self.folder = folder
+        self.index = [json.loads(line) for line in (folder / "runs.jsonl").read_text().splitlines() if line.strip()]
+
+    def usable(self, arm, shape):
+        rows = [r for r in self.index if (r["arm"], r["shape"]) == (arm, shape)]
+        good = []
+        for row in rows:
+            if row["exit_code"] != 0 or not row.get("matches_oracle"):
+                continue
+            cases = json.loads((self.folder / "runs" / row["raw"]).read_text())["cases"]
+            if any(len(cases[c]["end_to_end_ns"]) != QUERIES for c in CASES):
+                continue
+            if arm == "instr" and any(len(cases[c]["phases_ns"].get(p, [])) != QUERIES for c in CASES for p in PHASES):
+                continue
+            good.append(cases)
+        complete = len(rows) == ROUNDS and len(good) == ROUNDS
+        return good, {"records": len(rows), "usable": len(good), "complete": complete}
+
+    def report(self):
+        failures = [r for r in self.index if r["exit_code"] != 0 or not r.get("matches_oracle")]
+        summary = {"failures": len(failures), "completeness": {}, "cells": {}}
+        data, complete = {}, True
+        for arm in ARMS:
+            for shape in SHAPES:
+                good, counts = self.usable(arm, shape)
+                summary["completeness"][f"{arm} {shape}"] = counts
+                complete &= counts["complete"]
+                data[(arm, shape)] = good
+        standard_cells = []
+        if complete:
+            for shape in SHAPES:
+                for case in CASES:
+                    pooled = {arm: [v for cases in data[(arm, shape)] for v in cases[case]["end_to_end_ns"]] for arm in ARMS}
+                    medians = {arm: Stats.rank(values, 0.5) for arm, values in pooled.items()}
+                    p95 = {arm: Stats.rank(values, 0.95) for arm, values in pooled.items()}
+                    phases = {p: Stats.rank([v for cases in data[("instr", shape)] for v in cases[case]["phases_ns"][p]], 0.5) for p in PHASES}
+                    attainable = [sum(cases[case]["phases_ns"][p][i] for p in ATTAINABLE) for cases in data[("instr", shape)] for i in range(QUERIES)]
+                    share = Stats.rank(attainable, 0.5) / medians["instr"]
+                    server = [sum(cases[case]["phases_ns"][p][i] for p in PHASES) for cases in data[("instr", shape)] for i in range(QUERIES)]
+                    noise = medians["control2"] / medians["control"]
+                    overhead = medians["instr"] / medians["control"]
+                    bands = 1 / BAND <= noise <= BAND and overhead <= BAND
+                    go = bands and share >= GO_SHARE
+                    if case.endswith("-l5-e512"):
+                        standard_cells.append({"cell": f"{shape} {case}", "bands_ok": bands, "go": go})
+                    summary["cells"][f"{shape} {case}"] = {
+                        "end_to_end_median_ns": medians, "end_to_end_p95_ns": p95,
+                        "control2_over_control_median": round(noise, 4), "instr_over_control_median": round(overhead, 4),
+                        "phase_medians_ns": phases, "attainable_median_ns": Stats.rank(attainable, 0.5),
+                        "attainable_share_of_instr_median": round(share, 4),
+                        "attainable_share_of_server_phases": round(Stats.rank(attainable, 0.5) / Stats.rank(server, 0.5), 4),
+                        "bands_ok": bands, "cell_go": go,
+                    }
+        valid = complete and not failures and len(standard_cells) == 6
+        go = valid and any(cell["go"] for cell in standard_cells)
+        no_go = valid and all(cell["bands_ok"] and not cell["go"] for cell in standard_cells)
+        summary.update({"complete": complete, "standard_cells": standard_cells, "go": go, "no_go": no_go,
+                        "decidable": go or no_go})
+        (self.folder / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        print(json.dumps({k: summary[k] for k in ("failures", "complete", "decidable", "go", "no_go")}))
+
+
+if __name__ == "__main__":
+    Evaluation(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE).report()

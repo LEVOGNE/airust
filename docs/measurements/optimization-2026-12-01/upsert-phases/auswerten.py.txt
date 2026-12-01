@@ -1,0 +1,109 @@
+import json
+import math
+import sys
+from array import array
+from pathlib import Path
+
+class Evaluation:
+    arms = ('control', 'instr', 'control2')
+    modes = ('versioned', 'memory4', 'memory0')
+    fields = ('validate_normalize', 'revision_checks_id', 'tokenize_terms', 'index_setup',
+              'remove', 'postings', 'normalized_ids', 'documents', 'metadata', 'versions',
+              'journal', 'outer_rest')
+    eligible = (0, 1, 2, 4, 5, 6, 7, 9)
+    pairs = (1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 0, 0)
+
+    def __init__(self, folder, count=100000):
+        self.folder = folder
+        self.count = count
+        self.index = [json.loads(line) for line in (folder / 'runs.jsonl').read_text().splitlines()]
+        self.oracle = {m: json.loads((folder / 'oracle' / f'control-{m}.json').read_text())['snapshot_digest'] for m in self.modes}
+
+    @staticmethod
+    def quantiles(values):
+        ordered = sorted(values)
+        return [ordered[math.ceil((len(ordered) - 1) * fraction)] for fraction in (0.5, 0.95)]
+
+    def mode(self, mode):
+        stats, rows, end_to_end = {}, [], None
+        for arm in self.arms:
+            latencies, calibration = array('Q'), []
+            for run in sorted((r for r in self.index if (r['mode'], r['arm']) == (mode, arm)), key=lambda r: r['round']):
+                assert run['exit_code'] == 0 and not run['timed_out'] and run.get('matches_oracle'), run['raw']
+                assert not any(run[t]['lock_present'] for t in ('before','after')), run['raw']
+                data = json.loads((self.folder / 'runs' / run['raw']).read_text())
+                assert (data['arm'],data['mode'],data['records'],data['snapshot_digest']) == (arm,mode,self.count,self.oracle[mode]), run['raw']
+                assert len(data['op_ns']) == self.count and all(type(n) is int and n >= 0 for n in data['op_ns']), run['raw']
+                c = data['timer_call_ns']
+                assert math.isfinite(c) and c > 0, run['raw']
+                calibration.append(c)
+                latencies.extend(data['op_ns'])
+                if arm == 'instr':
+                    assert len(data['phases']) == self.count, run['raw']
+                    rows.append(run['raw'])
+                else:
+                    assert not data['phases'], run['raw']
+            p50,p95 = self.quantiles(latencies)
+            assert p50 > 0 and p95 > 0
+            stats[arm] = {'p50_ns':p50,'p95_ns':p95,'timer_call_ns':calibration}
+            if arm == 'instr':
+                end_to_end = latencies
+        c = self.quantiles(stats['instr']['timer_call_ns'])[0]
+        threshold = stats['instr']['p95_ns']
+        buckets = [[array('q') for _ in self.fields] for _ in range(5)]
+        tail_outer = array('Q')
+        inserted = replaced = journal = 0
+        for r, raw in enumerate(rows):
+            data = json.loads((self.folder/'runs'/raw).read_text())
+            for i, row in enumerate(data['phases']):
+                assert len(row) == 13 and all(type(n) is int and n >= 0 for n in row), raw
+                assert row[11] in (0,1) and row[12] in (0,1), raw
+                replaced += row[11]
+                inserted += 1-row[11]
+                journal += row[12]
+                duration = end_to_end[r*self.count+i]
+                tail = duration >= threshold
+                if tail:
+                    tail_outer.append(duration)
+                group = buckets[4*i//self.count]
+                vals = row[:11]+[duration-sum(row[:11])]
+                for k, v in enumerate(vals):
+                    group[k].append(v)
+                    if tail:
+                        buckets[4][k].append(v)
+        assert inserted == 5*self.count and replaced == journal == 0
+        tail_outer_median = self.quantiles(tail_outer)[0]
+        results = {}
+        for k, label in enumerate(self.fields):
+            raw_medians = [self.quantiles(group[k])[0] for group in buckets]
+            correction = self.pairs[k] * c
+            adjusted = [n-correction for n in raw_medians]
+            results[label] = {'tail_raw_ns':raw_medians[4],'tail_corrected_ns':adjusted[4],
+                              'tail_share':adjusted[4]/tail_outer_median,
+                              'quarter_raw_ns':raw_medians[:4],'quarter_corrected_ns':adjusted[:4],
+                              'q4_minus_q1_ns':adjusted[3]-adjusted[0]}
+        ratios = {arm:{q:stats[arm][q]/stats['control'][q] for q in ('p50_ns','p95_ns')} for arm in ('control2','instr')}
+        bands = all(1/1.10 <= n <= 1.10 for n in ratios['control2'].values()) and all(n <= 1.10 for n in ratios['instr'].values())
+        return {'arms':stats,'ratios':ratios,'bands':bands,'timer_c_ns':c,'tail_count':len(tail_outer),'tail_outer_median_ns':tail_outer_median,
+                'inserts':inserted,'replacements':replaced,'journal_entries':journal,'phases':results}
+
+    def report(self):
+        identities = {(r['mode'],r['arm'],r['round']) for r in self.index}
+        expected = {(m,a,i) for m in self.modes for a in self.arms for i in range(5)}
+        summary={'complete':False,'decidable':False,'go':False,'no_go':False,'qualifying_phases':[]}
+        try:
+            assert len(self.index)==len(expected) and identities==expected, 'wrong process set'
+            cells={m:self.mode(m) for m in self.modes}
+            qualified = [(m,self.fields[k]) for m,v in cells.items() if v['bands'] for k in self.eligible
+                         if 10*v['phases'][self.fields[k]]['tail_corrected_ns'] >= v['tail_outer_median_ns']]
+            go = bool(qualified)
+            no_go = not go and all(v['bands'] for v in cells.values())
+            summary.update(complete=True,decidable=go or no_go,go=go,no_go=no_go,cells=cells,qualifying_phases=qualified)
+        except (ValueError, KeyError, TypeError, AssertionError, OSError, IndexError, OverflowError) as error:
+            summary['error']=str(error)
+        (self.folder/'summary.json').write_text(json.dumps(summary,indent=2,allow_nan=False)+'\n')
+        return summary
+
+if __name__=='__main__':
+    report=Evaluation(Path(sys.argv[1]) if len(sys.argv)>1 else Path(__file__).resolve().parent).report()
+    print(json.dumps({k:v for k,v in report.items() if k!='cells'}))

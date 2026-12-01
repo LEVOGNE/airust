@@ -1,0 +1,424 @@
+--- a/src/index.rs
++++ b/src/index.rs
+@@ -1,5 +1,7 @@
+ #![cfg_attr(feature="shared-index", doc=include_str!("../docs/SHARED-INDEX.md"))]
+ mod cursors;
++mod lab_postings;
++use lab_postings::PostingList;
+ mod query_weights;
+ use cursors::{DocumentCursor, TermCursor};
+ use query_weights::QueryWeights;
+@@ -140,7 +142,7 @@
+     text: &'a str,
+     frequency: f64,
+     idf: f64,
+-    postings: &'a BTreeMap<Arc<str>, usize>,
++    postings: &'a PostingList,
+ }
+ 
+ enum QueryTerms<'a> {
+@@ -252,7 +254,7 @@
+ 
+ struct PostingCursor<'a> {
+     id: &'a Arc<str>,
+-    rest: std::collections::btree_map::Keys<'a, Arc<str>, usize>,
++    rest: lab_postings::Keys<'a>,
+ }
+ impl PartialEq for PostingCursor<'_> {
+     fn eq(&self, other: &Self) -> bool {
+@@ -273,8 +275,8 @@
+ 
+ #[inline(never)]
+ fn merge_pair_checked<'a, E>(
+-    left: &'a BTreeMap<Arc<str>, usize>,
+-    right: &'a BTreeMap<Arc<str>, usize>,
++    left: &'a PostingList,
++    right: &'a PostingList,
+     candidates: &mut Vec<&'a Arc<str>>,
+     visit: &mut impl FnMut() -> Result<(), E>,
+ ) -> Result<(), E> {
+@@ -442,7 +444,7 @@
+ #[derive(Debug, Clone, Default)]
+ pub struct KnowledgeIndex {
+     documents: DocumentMap,
+-    postings: HashMap<Arc<str>, Shared<BTreeMap<Arc<str>, usize>>>,
++    postings: HashMap<Arc<str>, Shared<PostingList>>,
+     normalized_ids: BTreeMap<Arc<str>, Shared<BTreeSet<Arc<str>>>>,
+     total_tokens: usize,
+     vocabulary_capacity: usize,
+@@ -2630,13 +2632,13 @@
+             .collect();
+         for left_mask in [0usize, 1, 7, 31] {
+             for right_mask in [0usize, 2, 15, 31] {
+-                let left: BTreeMap<_, _> = ids
++                let left: PostingList = ids
+                     .iter()
+                     .enumerate()
+                     .filter(|(n, _)| left_mask & (1 << n) != 0)
+                     .map(|(n, id)| (id.clone(), n + 1))
+                     .collect();
+-                let right: BTreeMap<_, _> = ids
++                let right: PostingList = ids
+                     .iter()
+                     .enumerate()
+                     .filter(|(n, _)| right_mask & (1 << n) != 0)
+@@ -2677,9 +2679,9 @@
+             (vec!["a", "b"], vec![]),
+             (vec![], vec!["a", "b"]),
+         ] {
+-            let left: BTreeMap<Arc<str>, usize> =
++            let left: PostingList =
+                 a.into_iter().map(|id| (Arc::from(id), 1)).collect();
+-            let right: BTreeMap<Arc<str>, usize> =
++            let right: PostingList =
+                 b.into_iter().map(|id| (Arc::from(id), 2)).collect();
+             for stop in 1..=left.len() + right.len() {
+                 let mut candidates = Vec::new();
+@@ -2761,7 +2763,7 @@
+     #[test]
+     fn posting_frequency_cursor_keeps_exact_counts_and_equal_id_fallback() {
+         let count = if cfg!(miri) { 40 } else { 128 };
+-        let postings: BTreeMap<Arc<str>, usize> = (0..count)
++        let postings: PostingList = (0..count)
+             .map(|n| (Arc::from(format!("id{n:04}")), n % 7 + 1))
+             .collect();
+         let mut cursor = TermCursor::new(&postings, "id0000");
+@@ -2798,7 +2800,7 @@
+     #[test]
+     fn posting_frequency_cursor_checks_cancellation_before_seeking_over_a_gap() {
+         let count = if cfg!(miri) { 40 } else { 128 };
+-        let postings: BTreeMap<Arc<str>, usize> = (0..count)
++        let postings: PostingList = (0..count)
+             .map(|n| (Arc::from(format!("id{n:04}")), n + 1))
+             .collect();
+         let mut cursor = TermCursor::new(&postings, "id0000");
+--- a/src/index/cursors.rs
++++ b/src/index/cursors.rs
+@@ -2,7 +2,8 @@
+ //! The first range starts at the first candidate. After a gap, the original bounded
+ //! skip counts and pre-seek checkpoint preserve cooperative cancellation behavior.
+ use super::{shared_ref, DocumentMap, IndexedEntry, Shared};
+-use std::{collections::BTreeMap, sync::Arc};
++use std::sync::Arc;
++use super::lab_postings::{Rows, PostingList};
+ 
+ pub(super) struct DocumentCursor<'a> {
+     documents: &'a DocumentMap,
+@@ -58,8 +59,8 @@
+ }
+ 
+ pub(super) struct TermCursor<'a> {
+-    postings: &'a BTreeMap<Arc<str>, usize>,
+-    rest: std::collections::btree_map::Range<'a, Arc<str>, usize>,
++    postings: &'a PostingList,
++    rest: Rows<'a>,
+     next: Option<(&'a Arc<str>, &'a usize)>,
+ }
+ 
+@@ -69,9 +70,8 @@
+         self.next.map(|(id, _)| id.as_ref())
+     }
+ 
+-    pub(super) fn new(postings: &'a BTreeMap<Arc<str>, usize>, first: &str) -> Self {
+-        let mut rest = postings
+-            .range::<str, _>((std::ops::Bound::Included(first), std::ops::Bound::Unbounded));
++    pub(super) fn new(postings: &'a PostingList, first: &str) -> Self {
++        let mut rest = postings.from_id(first);
+         let next = rest.next();
+         Self {
+             postings,
+@@ -103,10 +103,7 @@
+                     skipped += 1;
+                     if skipped == 32 {
+                         checkpoint()?;
+-                        self.rest = self.postings.range::<str, _>((
+-                            std::ops::Bound::Included(id.as_ref()),
+-                            std::ops::Bound::Unbounded,
+-                        ));
++                        self.rest = self.postings.from_id(id.as_ref());
+                     }
+                     self.next = self.rest.next();
+                 }
+--- /dev/null
++++ b/src/index/lab_postings.rs
+@@ -0,0 +1,280 @@
++use super::{shared_mut, shared_new, Shared};
++use std::collections::{btree_map, BTreeMap};
++use std::ops::Bound::{Excluded, Included, Unbounded};
++use std::sync::Arc;
++
++type Id = Arc<str>;
++type Entry = (Id, usize);
++type Small = BTreeMap<Id, usize>;
++type Page = Shared<Vec<Entry>>;
++type Directory = BTreeMap<Id, Page>;
++const CAP: usize = 64;
++
++#[derive(Clone, Debug)]
++pub(crate) enum PostingList {
++    Small(Small),
++    Pages(Box<Pages>),
++}
++#[derive(Clone, Debug)]
++pub(crate) struct Pages {
++    blocks: Directory,
++    size: usize,
++}
++impl Default for PostingList {
++    fn default() -> Self {
++        Self::Small(Small::new())
++    }
++}
++impl PostingList {
++    pub(crate) fn len(&self) -> usize {
++        match self {
++            Self::Small(map) => map.len(),
++            Self::Pages(p) => p.size,
++        }
++    }
++    pub(crate) fn is_empty(&self) -> bool {
++        self.len() == 0
++    }
++    pub(crate) fn insert(&mut self, id: Id, frequency: usize) {
++        match self {
++            Self::Small(map) => {
++                map.insert(id, frequency);
++                if map.len() > CAP {
++                    let mut pages = Pages {
++                        blocks: Directory::new(),
++                        size: map.len(),
++                    };
++                    let mut rows = std::mem::take(map).into_iter();
++                    while rows.len() != 0 {
++                        let mut block = Vec::with_capacity(CAP);
++                        block.extend(rows.by_ref().take(CAP));
++                        pages.add(block);
++                    }
++                    *self = Self::Pages(Box::new(pages));
++                }
++            }
++            Self::Pages(pages) => pages.insert(id, frequency),
++        }
++    }
++    pub(crate) fn remove(&mut self, id: &str) {
++        match self {
++            Self::Small(map) => {
++                map.remove(id);
++            }
++            Self::Pages(p) => {
++                p.remove(id);
++                if p.size <= CAP / 4 {
++                    let map = std::mem::take(&mut p.blocks)
++                        .into_values()
++                        .flat_map(|v| super::shared_owned(v).into_iter())
++                        .collect();
++                    *self = Self::Small(map);
++                }
++            }
++        }
++    }
++    pub(crate) fn from_id(&self, id: &str) -> Rows<'_> {
++        match self {
++            Self::Small(map) => Rows::Small(map.range::<str, _>((Included(id), Unbounded))),
++            Self::Pages(p) => {
++                if let Some((lower, block)) = p
++                    .blocks
++                    .range::<str, _>((Unbounded, Included(id)))
++                    .next_back()
++                {
++                    let start = block.partition_point(|(key, _)| key.as_ref() < id);
++                    Rows::Paged(
++                        block[start..].iter(),
++                        p.blocks.range::<Id, _>((Excluded(lower), Unbounded)),
++                    )
++                } else {
++                    Rows::Paged([].iter(), p.blocks.range::<Id, _>(..))
++                }
++            }
++        }
++    }
++    pub(crate) fn keys(&self) -> Keys<'_> {
++        Keys(self.from_id(""))
++    }
++    pub(crate) fn lab_invariant(&self) -> bool {
++        match self {
++            Self::Small(map) => map.len() <= CAP,
++            Self::Pages(p) => {
++                p.blocks
++                    .iter()
++                    .all(|(key, b)| !b.is_empty() && b.len() <= CAP && *key == b[0].0)
++                    && self.keys().zip(self.keys().skip(1)).all(|(a, b)| a < b)
++                    && p.blocks.values().map(|b| b.len()).sum::<usize>() == p.size
++            }
++        }
++    }
++}
++impl Pages {
++    fn add(&mut self, page: Vec<Entry>) {
++        self.blocks.insert(page[0].0.clone(), shared_new(page));
++    }
++    fn insert(&mut self, id: Id, frequency: usize) {
++        if let Some(mut tail) = self.blocks.last_entry() {
++            if tail.get().last().expect("nonempty").0 < id {
++                if tail.get().len() < CAP {
++                    shared_mut(tail.get_mut()).push((id, frequency));
++                } else {
++                    let mut b = Vec::with_capacity(CAP);
++                    b.push((id, frequency));
++                    self.add(b);
++                }
++                self.size += 1;
++                return;
++            }
++        }
++        let lower = self
++            .blocks
++            .range(..=id.clone())
++            .next_back()
++            .or_else(|| self.blocks.first_key_value())
++            .unwrap()
++            .0
++            .clone();
++        let page = shared_mut(self.blocks.get_mut(&lower).unwrap());
++        match page.binary_search_by(|(key, _)| key.cmp(&id)) {
++            Ok(pos) => page[pos].1 = frequency,
++            Err(pos) => {
++                let new_first = pos == 0;
++                let next = if page.len() == CAP {
++                    let mut second = Vec::with_capacity(CAP);
++                    second.extend(page.drain(CAP / 2..));
++                    if pos >= CAP / 2 {
++                        second.insert(pos - CAP / 2, (id, frequency));
++                    } else {
++                        page.insert(pos, (id, frequency));
++                    }
++                    Some(second)
++                } else {
++                    page.insert(pos, (id, frequency));
++                    None
++                };
++                if new_first {
++                    let page = self.blocks.remove(&lower).unwrap();
++                    self.blocks.insert(page[0].0.clone(), page);
++                }
++                if let Some(b) = next {
++                    self.add(b);
++                }
++                self.size += 1;
++            }
++        }
++    }
++    fn remove(&mut self, id: &str) {
++        let Some((key, block)) = self
++            .blocks
++            .range::<str, _>((Unbounded, Included(id)))
++            .next_back()
++        else {
++            return;
++        };
++        let Ok(pos) = block.binary_search_by(|(key, _)| key.as_ref().cmp(id)) else {
++            return;
++        };
++        let mut lower = key.clone();
++        let page = shared_mut(self.blocks.get_mut(&lower).unwrap());
++        page.remove(pos);
++        self.size -= 1;
++        if page.is_empty() {
++            self.blocks.remove(&lower);
++            return;
++        }
++        if pos == 0 {
++            let block = self.blocks.remove(&lower).unwrap();
++            lower = block[0].0.clone();
++            self.blocks.insert(lower.clone(), block);
++        }
++        if self.blocks[&lower].len() > CAP / 4 {
++            return;
++        }
++        let next = self
++            .blocks
++            .range::<Id, _>((Excluded(&lower), Unbounded))
++            .next();
++        let pair = next
++            .filter(|(_, b)| b.len() + self.blocks[&lower].len() <= CAP / 2)
++            .map(|(key, _)| (lower.clone(), key.clone()))
++            .or_else(|| {
++                self.blocks
++                    .range::<Id, _>((Unbounded, Excluded(&lower)))
++                    .next_back()
++                    .filter(|(_, b)| b.len() + self.blocks[&lower].len() <= CAP / 2)
++                    .map(|(key, _)| (key.clone(), lower.clone()))
++            });
++        if let Some((left, right)) = pair {
++            let right = self.blocks.remove(&right).unwrap();
++            shared_mut(self.blocks.get_mut(&left).unwrap()).extend(super::shared_owned(right));
++        }
++    }
++}
++pub(crate) enum Rows<'a> {
++    Small(btree_map::Range<'a, Id, usize>),
++    Paged(std::slice::Iter<'a, Entry>, btree_map::Range<'a, Id, Page>),
++}
++impl<'a> Iterator for Rows<'a> {
++    type Item = (&'a Id, &'a usize);
++    fn next(&mut self) -> Option<Self::Item> {
++        match self {
++            Self::Small(i) => i.next(),
++            Self::Paged(rows, blocks) => loop {
++                if let Some((k, v)) = rows.next() {
++                    return Some((k, v));
++                }
++                *rows = blocks.next()?.1.iter();
++            },
++        }
++    }
++}
++pub(crate) struct Keys<'a>(Rows<'a>);
++impl<'a> Iterator for Keys<'a> {
++    type Item = &'a Id;
++    fn next(&mut self) -> Option<Self::Item> {
++        self.0.next().map(|r| r.0)
++    }
++}
++
++#[cfg(test)]
++impl FromIterator<Entry> for PostingList {
++    fn from_iter<I: IntoIterator<Item = Entry>>(rows: I) -> Self {
++        let mut p = Self::default();
++        for (k, v) in rows {
++            p.insert(k, v)
++        }
++        p
++    }
++}
++#[cfg(test)]
++impl PostingList {
++    pub(crate) fn first_key_value(&self) -> Option<(&Id, &usize)> {
++        self.from_id("").next()
++    }
++    pub(crate) fn last_key_value(&self) -> Option<(&Id, &usize)> {
++        self.from_id("").last()
++    }
++    pub(crate) fn get_key_value(&self, key: &str) -> Option<(&Id, &usize)> {
++        self.from_id(key).next().filter(|(k, _)| k.as_ref() == key)
++    }
++    pub(crate) fn get(&self, key: &str) -> Option<&usize> {
++        self.get_key_value(key).map(|p| p.1)
++    }
++    pub(crate) fn contains_key(&self, key: &str) -> bool {
++        self.get(key).is_some()
++    }
++}
++impl PostingList {
++    pub(crate) fn lab_shape(&self) -> [usize; 4] {
++        match self {
++            Self::Small(_) => [0; 4],
++            Self::Pages(p) => [
++                p.blocks.len(),
++                p.size,
++                p.blocks.values().map(|b| b.capacity()).sum(),
++                p.blocks.values().filter(|b| b.len() <= CAP / 4).count(),
++            ],
++        }
++    }
++}
