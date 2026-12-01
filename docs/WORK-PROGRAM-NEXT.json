@@ -334,9 +334,14 @@
       "priority": "P3",
       "category": 8,
       "name": "Size and idle-memory claim is measured on macOS arm64 only",
-      "status": "linux_observed_once_readme_unchanged",
+      "status": "measured_on_linux_for_0.6.11_readme_updated",
       "acceptance": "Measure the stripped web binary and idle RSS on Linux before stating Linux numbers; re-measure when web code changes.",
-      "observed": "Linux x86_64, shared host under load, single observation: stripped web binary 16,215,528 bytes; RSS 14,168 kB 30 s after the first page load. The README keeps its macOS arm64 figures; a Linux claim needs a quiet repeat."
+      "observed": "Linux x86_64, shared host under load, single observation: stripped web binary 16,215,528 bytes; RSS 14,168 kB 30 s after the first page load. The README keeps its macOS arm64 figures; a Linux claim needs a quiet repeat.",
+      "result": "2026-12-02, rule frozen before any value (version 2 after version 1 recorded no value: runtime directory without 0700): stripped web binary 16,250,344 bytes; resident memory 30 s after the first page load 14,068 KiB median of five processes (13,988 to 14,356). The README gives about 16 MB and about 14 MB for Linux next to the macOS arm64 figures. Measure again when the web code changes.",
+      "evidence": [
+        "docs/validation-0.6.11/README.md#web-binary-size-and-idle-memory-on-linux-measured",
+        "docs/validation-0.6.11/evidence-2026-12-02/size-linux/"
+      ]
     },
     {
       "id": "PERF1",

@@ -14,7 +14,7 @@ AIRust stores, finds and returns evidence. It does not generate answers and it i
 | **Memory engine** | Keep information durable and retrievable for an application. | Implemented as optional features: versioned records, the [memory lifecycle](docs/MEMORY.md), record storage, snapshots and bounded JSON formats. The application decides when to persist, retain and refresh. |
 | **Intelligent memory** | Automatic relevance scoring, consolidation, conflict detection from text and controlled forgetting. | Not implemented. Conflicts cover caller-declared claims only, and retention runs only when the application calls it. |
 
-**Small by design.** With the optional `web` feature, AIRust is a single server binary of about 13 MB with a built-in DOS-style terminal, using about 12 MB of memory when idle (macOS arm64, stripped release build, measured for 0.6.5). No Python, Node, Docker or external AI service is required.
+**Small by design.** With the optional `web` feature, AIRust is a single server binary of about 13 MB with a built-in DOS-style terminal, using about 12 MB of memory when idle (macOS arm64, stripped release build, measured for 0.6.5). On Linux x86_64 the stripped binary is about 16 MB and uses about 14 MB when idle ([measured for 0.6.11](docs/validation-0.6.11/README.md#web-binary-size-and-idle-memory-on-linux-measured)). No Python, Node, Docker or external AI service is required.
 
 <p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.10/assets/airust-terminal.png" alt="AIRust web terminal showing HELP and an answered question" width="720"></p>
 

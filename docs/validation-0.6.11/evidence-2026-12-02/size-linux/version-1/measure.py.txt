@@ -1,0 +1,95 @@
+import json
+import os
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+
+class Server:
+    PORT = 21600
+
+    def __init__(self, binary, root, index):
+        self.binary = binary
+        self.work = Path(tempfile.mkdtemp(prefix=f"size1-{index}-", dir=root))
+        self.runtime = self.work / "runtime"
+        self.runtime.mkdir()
+
+    def status(self, pid):
+        fields = {}
+        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+            key, _, value = line.partition(":")
+            if key in ("VmRSS", "VmHWM"):
+                fields[key] = int(value.split()[0])
+        return fields
+
+    def get(self, path):
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.PORT}{path}", timeout=5) as response:
+            response.read()
+            return response.status
+
+    def run(self):
+        env = {k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "LANG")}
+        env["AIRUST_RUNTIME_DIR"] = str(self.runtime)
+        load = float(Path("/proc/loadavg").read_text().split()[0])
+        started = time.monotonic()
+        process = subprocess.Popen([str(self.binary), "--port", str(self.PORT)], cwd=self.work, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        ready = None
+        while time.monotonic() - started < 120:
+            try:
+                if self.get("/") == 200:
+                    ready = time.monotonic() - started
+                    break
+            except OSError:
+                time.sleep(0.1)
+        result = {"load1_before": load, "pid": process.pid, "ready_seconds": ready, "valid": False}
+        if ready is not None:
+            self.get("/")
+            time.sleep(30)
+            result.update(self.status(process.pid))
+        process.send_signal(signal.SIGTERM)
+        try:
+            process.wait(timeout=10)
+            result["valid"] = ready is not None and "VmRSS" in result
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            result["killed"] = True
+        result["exit_code"] = process.returncode
+        return result
+
+
+class Series:
+    def __init__(self, binary, out):
+        self.binary = Path(binary)
+        self.out = Path(out)
+
+    def run(self):
+        if self.out.exists():
+            raise SystemExit("output exists")
+        self.out.mkdir()
+        rows = []
+        for index in range(5):
+            row = Server(self.binary, self.out, index).run()
+            row["index"] = index
+            rows.append(row)
+            print(json.dumps(row), flush=True)
+        rss = sorted(r["VmRSS"] for r in rows if r["valid"])
+        summary = {
+            "binary_bytes": self.binary.stat().st_size,
+            "valid": sum(r["valid"] for r in rows),
+            "rss_kib": {"median": rss[len(rss) // 2], "min": rss[0], "max": rss[-1]} if rss else None,
+            "hwm_kib_max": max((r.get("VmHWM", 0) for r in rows), default=0),
+            "load1_range": [min(r["load1_before"] for r in rows), max(r["load1_before"] for r in rows)],
+            "ready_seconds": [r["ready_seconds"] for r in rows],
+        }
+        (self.out / "runs.json").write_text(json.dumps(rows, indent=1))
+        (self.out / "summary.json").write_text(json.dumps(summary, indent=1))
+        print(json.dumps(summary))
+
+
+if __name__ == "__main__":
+    Series(sys.argv[1], sys.argv[2]).run()
