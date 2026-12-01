@@ -584,6 +584,7 @@ fn a_healthy_idle_worker_is_preferred_and_exited_ones_free_their_slots() {
     assert_eq!(fs::read_dir(&copies).unwrap().count(), 0);
 }
 
+#[cfg(target_os = "linux")]
 const COLLECTED_ELSEWHERE: &str = "reranking::process::tests::collected_elsewhere_inner";
 
 // With SIGCHLD ignored the kernel collects exited children itself, so
