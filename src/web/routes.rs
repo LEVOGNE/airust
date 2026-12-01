@@ -1429,22 +1429,25 @@ pub async fn db_tables(
                 )
             })?;
 
-    let mut stmt = conn.prepare(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-    ).map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {}", e)))?;
-
-    let tables: Vec<String> = stmt
-        .query_map([], |row| row.get(0))
-        .map_err(|e| {
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Query error: {}", e),
-            )
-        })?
-        .filter_map(|r| r.ok())
-        .collect();
+    let tables = user_tables(&conn).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Query error: {}", e),
+        )
+    })?;
 
     Ok(Json(serde_json::json!({"tables": tables})))
+}
+
+fn user_tables(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name",
+    )?;
+    let tables = stmt
+        .query_map([], |row| row.get(0))?
+        .filter_map(|r| r.ok())
+        .collect();
+    Ok(tables)
 }
 
 #[derive(Deserialize)]
@@ -1732,6 +1735,27 @@ mod security_tests {
             assert!(confined_path(workspace.path(), "link/new-directory/file.txt").is_err());
             assert!(confined_path(workspace.path(), "link").is_err());
         }
+    }
+
+    #[test]
+    fn the_table_listing_hides_only_sqlite_internal_tables() {
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        conn.execute_batch(
+            "CREATE TABLE notes (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT);
+             INSERT INTO notes (body) VALUES ('x');
+             CREATE TABLE sqlitex (id INTEGER);
+             CREATE TABLE sqlite1 (id INTEGER);",
+        )
+        .unwrap();
+        let internal: i64 = conn
+            .query_row(
+                "SELECT count(*) FROM sqlite_master WHERE name = 'sqlite_sequence'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(internal, 1);
+        assert_eq!(user_tables(&conn).unwrap(), ["notes", "sqlite1", "sqlitex"]);
     }
 
     #[test]
