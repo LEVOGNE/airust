@@ -212,6 +212,10 @@ impl ProcessReranker {
     fn exited(&mut self) -> bool {
         self.transport.exited()
     }
+
+    fn stopped(&self) -> bool {
+        self.transport.stopped()
+    }
 }
 
 impl Reranker for ProcessReranker {

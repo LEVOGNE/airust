@@ -446,9 +446,53 @@ fn a_lease_stays_failed_after_a_later_locally_rejected_request() {
     assert!(lease.score("q", &["a"]).is_err());
     assert_eq!(lease.score(" ", &["a"]), Err(RerankError::EmptyQuery));
     drop(lease);
+    assert_eq!(fs::read_dir(&copies).unwrap().count(), 0);
     let mut replacement = pool.acquire(Duration::from_secs(5)).unwrap();
     assert_ne!(replacement.worker_id(), Some(pid));
     assert_eq!(replacement.score("q", &["a"]).unwrap().len(), 1);
+}
+
+#[test]
+fn a_locally_rejected_request_keeps_a_healthy_worker_in_the_pool() {
+    let (root, worker, runtime) = fixture("good");
+    let copies = root.path().join("copies");
+    fs::create_dir(&copies).unwrap();
+    let pool = ProcessPool::multilingual_minilm_v2_from_snapshot(
+        ProcessOptions::new(&worker),
+        root.path(),
+        &runtime,
+        2,
+        &copies,
+        1,
+        1,
+    )
+    .unwrap();
+    let mut lease = pool.acquire(Duration::from_secs(5)).unwrap();
+    let pid = lease.worker_id().unwrap();
+    assert_eq!(
+        lease.score("q", &[" \n"]),
+        Err(RerankError::Output("empty document passed to local scorer"))
+    );
+    assert_eq!(lease.score(" ", &["a"]), Err(RerankError::EmptyQuery));
+    let oversized = "x".repeat(64 * 1024 + 1);
+    assert_eq!(
+        lease.score("q", &[oversized.as_str()]),
+        Err(RerankError::Budget("worker input"))
+    );
+    assert_eq!(lease.score("q", &["a"]).unwrap().len(), 1);
+    drop(lease);
+    let mut again = pool.acquire(Duration::from_secs(5)).unwrap();
+    assert_eq!(again.worker_id(), Some(pid));
+    assert_eq!(
+        again.score("q", &[" "]).unwrap_err(),
+        RerankError::Output("empty document passed to local scorer")
+    );
+    drop(again);
+    let mut third = pool.acquire(Duration::from_secs(5)).unwrap();
+    assert_eq!(third.worker_id(), Some(pid));
+    assert_eq!(third.score("q", &["a", "b"]).unwrap().len(), 2);
+    drop(third);
+    assert_eq!(fs::read_dir(&copies).unwrap().count(), 1);
 }
 
 #[test]
