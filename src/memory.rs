@@ -697,14 +697,12 @@ impl MemoryStore {
         }
         .with_single_valued(snapshot.single_valued)
         .map_err(|_| MemoryError::InvalidData("single-valued predicates"))?;
-        let live: BTreeSet<&str> = store
-            .index
-            .index()
-            .entries()
-            .map(|e| e.id.as_str())
-            .collect();
+        let live = store.index.index();
         if live.len() != snapshot.meta.len()
-            || snapshot.meta.keys().any(|id| !live.contains(id.as_str()))
+            || !live
+                .entries()
+                .map(|entry| &entry.id)
+                .eq(snapshot.meta.keys())
         {
             return Err(MemoryError::InvalidData("records and metadata disagree"));
         }

@@ -488,6 +488,42 @@ fn m4_corrupted_or_oversized_snapshots_and_limits_are_rejected() {
 }
 
 #[test]
+fn restore_requires_exact_live_ids_before_enforcing_record_limits() {
+    let mut store = MemoryStore::new();
+    for id in ["z", "b", "a", "m"] {
+        Fixture::remember(&mut store, id, vec![], vec![], 1);
+    }
+    Fixture::forget(&mut store, "b");
+    let bytes = store.to_json().unwrap();
+    assert_eq!(
+        MemoryStore::from_json(&bytes).unwrap().to_json().unwrap(),
+        bytes
+    );
+    let original: serde_json::Value = serde_json::from_str(&bytes).unwrap();
+    let limits = MemoryLimits {
+        max_records: 1,
+        ..MemoryLimits::default()
+    };
+    assert!(matches!(
+        MemoryStore::from_json_with_limits(&bytes, bytes.len(), limits),
+        Err(MemoryError::Limit("records"))
+    ));
+    for replacement in [None, Some("b"), Some("n")] {
+        let mut value = original.clone();
+        let meta = value["meta"].as_object_mut().unwrap();
+        let removed = meta.remove("m").unwrap();
+        if let Some(id) = replacement {
+            meta.insert(id.into(), removed);
+        }
+        let invalid = value.to_string();
+        assert!(matches!(
+            MemoryStore::from_json_with_limits(&invalid, invalid.len(), limits),
+            Err(MemoryError::InvalidData("records and metadata disagree"))
+        ));
+    }
+}
+
+#[test]
 fn snapshots_restore_under_the_limits_the_caller_declares() {
     let limits = MemoryLimits {
         max_records: 2,
