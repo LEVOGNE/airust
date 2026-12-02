@@ -14,7 +14,7 @@ class Study:
     def __init__(self, out):
         self.out = out
         self.check = Evaluation(out)
-        self.locks = [ROOT.parents[3] / name / ".testctl/lock" for name in ("airust", "airust-opt", "rusterpret")]
+        self.locks = [ROOT.parents[3] / name / ".testctl/lock" for name in ("airust", "airust-opt", "<other-project>")]
 
     def guard(self):
         for path in self.locks:

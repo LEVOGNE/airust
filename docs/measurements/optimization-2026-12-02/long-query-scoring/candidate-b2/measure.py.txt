@@ -8,7 +8,7 @@ from pathlib import Path
 from evaluate import Evaluation, POLICY, ROOT
 
 class Series:
-    locks = [Path("<host>/projekte")/name/".testctl/lock" for name in ("airust","airust-opt","rusterpret")]
+    locks = [Path("<host>/projekte")/name/".testctl/lock" for name in ("airust","airust-opt","<other-project>")]
     def __init__(self, approval):
         self.approval=approval
         self.out=ROOT/"run"
