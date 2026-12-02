@@ -426,16 +426,19 @@
         2
       ],
       "name": "Web vector search builds a dense vector over the whole vocabulary per entry",
-      "status": "step_1_complete_accepted_for_0.6.7_storage_format_and_locking_rest",
+      "status": "step_2_measured_accepted_for_0.6.12_storage_format_and_locking_rest",
       "observed": "src/web/vectordb.rs similarity_search tokenizes every entry three times, builds one dense TF-IDF vector of vocabulary length per entry and sorts all results before truncating; the stored embedding_json is not used for scoring. compute_embedding_for_storage stores a dense vector of the vocabulary size at insertion time.",
       "acceptance": "A sparse computation in the same term order returns identical entry IDs, score bits and order as the dense reference for empty texts, unknown words, Unicode, ties and several collection sizes; search time and database bytes are measured before and after. The stored format is a separate decision.",
       "boundary": "The functions of web::vectordb are public; signatures and stored bytes stay unchanged in the first step.",
       "source": "Read-only analysis report of 2026-11-29 on commit 06ce9bf. Nothing was built, run or measured for it; every gain is unmeasured until the stated test ran.",
       "handover": "opt/OPT-06 at 12be759, quick candidate run 20261129T095140Z-677c4c6a by the analysis agent; an earlier uncompiled draft was read and found equivalent to the dense computation",
       "result": "Commit 12be759 against 0d426c7, seven alternating process pairs, eight synthetic in-memory collections: median search time -66.7 % to -98.0 %, each case in 7 of 7 pairs; cost rule held; identical hits. Only the scoring changed.",
+      "step_2": "2026-12-02, lead developer: the search and insertion routes read the collection through the crate-internal Database::vector_entries_for_scoring (ID, collection, text, metadata) instead of list_vector_entries, which also returned embedding_json and created_at; neither is used for scoring or for the stored vector. Size probe, not a decision measurement: 2,000 entries of 40 words hold 100.7 MB of stored vectors against 0.48 MB of text, and a search read 69 ms with the full rows against 24 ms without the column. Commit eb37994; a route test compares hits, score bits and stored vectors with the full rows. Measured under the rule frozen as 06c641b5 (A, its separately compiled copy A2 and B in one process, control band 0.92 to 1.08, control pilot with A and A2 only before the main series): search B/A median 0.787 and 0.781 at 100 entries, 0.464 and 0.461 at 500, 0.346 and 0.344 at 2,000, 0.746 and 0.743 for 500 long entries, control 1.002 to 1.008; Rust allocations per search 0.62, 0.32, 0.165 and 0.52 of A. Insertion keeps the change (medians 1.080, 0.906, 0.824, 0.970 against a limit of 1.10; control 0.995, 0.929, 1.001, 1.000); a gain is stated for 2,000 entries only. Commit medians move in steps of one disk revolution (11.1 ms) and the offset depends on the database file, so an insertion cell rests on five files per arm; the 1.080 at 100 entries is one revolution in three of five processes, and the control copy spans 0.910 to 1.089 there. The rule's noise estimate for these cells (2.5 %) was wrong. Record: docs/validation-0.6.12/README.md.",
       "evidence": [
         "docs/validation-0.6.7/evidence-2026-11-29/web-vector-search/",
-        "src/web/vectordb.rs (unit test against the dense reference)"
+        "docs/validation-0.6.12/evidence-2026-12-02/web-vector-read/",
+        "src/web/vectordb.rs (unit test against the dense reference)",
+        "src/web/routes.rs (vector_route_tests)"
       ]
     },
     {
@@ -468,6 +471,52 @@
       "method_decision": "2026-12-02, lead developer, on the review thread's proposal R5, band and limits unchanged: every group that keeps state across samples rebuilds all arms per round outside the clock (all previous indexes dropped first; order alternating in the pilot, all six permutations equally often in the main series); at least 15 rounds, the largest of 15, 21 or 30 that keeps the pilot within 30 minutes and the main timing part within 4 hours; at least 300 single values per arm and cell below 1 ms and 45 otherwise, quantiles over all values; the cost of an empty timer pair reported per process. Fixed in advance: a cell outside the band in R5 cannot be decided and blocks adoption; a rule R6 with several separately compiled copies per arm follows only if every such cell has the same direction in all three corpora, otherwise OPT03 stage 3 is set aside without a timing comparison.",
       "pilot_r5": "2026-12-02, control pilot R5 (rebuild of both arms per round, 18 rounds, 300 single values per arm below 1 ms and 45 otherwise, run in two parts P1 20:05 to 20:30 and P2 20:30 to 20:56, A and A2 only): 74 of 328 cells outside the band (P1 35 of 204, P2 39 of 124; A2/A medians 0.826 to 1.228, p95 0.785 to 1.311), recomputed from the raw data by the lead developer and the review thread with the reported verdicts. Rebuilding per round reduced the failures from 192 to 74 but did not remove them. They cluster in very short operations (get and exact 12 of 12, 16 of 27 cells below 2 microseconds), mutation (23 of 54) and the first write to a clone (11 of 36); build 18 of 18, M5 10 of 10, fuzzy and AND text search held. The R6 condition was not met: 49 of 87 violated quantities have no common direction across the three corpora, for example owned get by ID 0.826, 1.039 and 0.882, and in most failing cells the direction flips between the build orders, which points to heap placement and order rather than code placement. Decision under the rule fixed before the pilot: set aside without a timing comparison with B; no B timing value exists. The branch is correct and accepted by the review; its cost on short operations cannot be decided on this host, neither positively nor negatively. Restricting the gate to the stable families after seeing the data was rejected as selection by the data.",
       "heap_evidence": "2026-12-02, DHAT on the R4 heap programs (checksums unchanged), 144 cells, A, A2 and B counted twice each, evidence only: A2 equals A and both counts are byte-identical in every cell, and A matches the count made before R4 was frozen. Whole index on base, dense: B/A 0.7874 without shared-index (91,459,040 to 72,011,928 bytes) and 0.8062 with it (90,151,952 to 72,676,296); base after deleting 90 % in both forms, with and without a held clone, 0.786 to 0.855; single_word after scattered deletion B minus A +677,264 and +1,332,368 bytes (limit 2,560,000). All 14 cells with a limit fixed before the pilot hold; across 144 cells B/A 0.702 to 1.239, B above A only in four single_word cells after deletion. Recomputed by the review thread from the raw counts."
+    },
+    {
+      "id": "BOTVEC1",
+      "priority": "P2",
+      "category": 1,
+      "also_categories": [
+        8
+      ],
+      "name": "The bot vector rebuild writes every row in a commit of its own",
+      "status": "fixed_and_measured_accepted_for_0.6.12",
+      "observed": "VectorDB::rebuild_all (src/web/bots/vectordb.rs) cleared the vectors table in one commit and then inserted every term row with its own autocommit; a failure left a partial table, and every row paid a commit (120 to 220 ms each on the development host's disk).",
+      "acceptance": "The rebuilt rows (source, term, score bits) and the returned counts equal the row-by-row rebuild; a forced failure leaves the previous rows; the speed gain is stated only from a measurement with a control arm.",
+      "fixed": "Commit 458baf9: rows are computed first, outside the database lock, and the deletion and all insertions run in one immediate transaction. Module tests compare with the row-by-row rebuild and force a failure with a temporary trigger; on the previous code the failure test leaves 5 of 37 rows. Measured in the series of OPT06 step 2 (rule 06c641b5, six rebuilds per arm, identical rows in all arms): 125 term rows 16.2 s against 0.139 s (B/A 0.0085, control 0.960), 251 rows 33.2 s against 0.139 s (0.0042, control 0.906) on a rotating disk.",
+      "evidence": [
+        "src/web/bots/vectordb.rs (module tests)",
+        "docs/validation-0.6.12/evidence-2026-12-02/web-vector-read/"
+      ]
+    },
+    {
+      "id": "WEBSCAN1",
+      "priority": "P2",
+      "category": 8,
+      "also_categories": [
+        2
+      ],
+      "name": "Read-only scan of the web terminal and bot paths for avoidable work",
+      "status": "three_accepted_for_0.6.12_four_recorded",
+      "source": "Analysis agent, 2026-12-02, read on work-0.6.12 at 3c56989 after OPT06 step 2 and BOTVEC1; every effect was derived from the code and unmeasured.",
+      "adopted": [
+        "WEBTRAIN1 (f73f324, on work-0.6.12 as f5b7442): the nine retraining call sites train the agents from the knowledge base instead of a deep copy made under the write lock; train_all keeps its signature. DHAT, 512 examples, four agents, development profile: peak live heap of add_to_kb 6,140,378 bytes for A and its copy A2, 5,475,802 for B; extra heap at the peak 1,329,152 to 664,576. Route transcripts of separately built programs identical (SHA-256 8a9b8aba); quick candidate run 20261202T203154Z-430fffb7.",
+        "VECTOK1 (00ebbaf, as 4cc55dd): compute_embedding_for_storage tokenizes each existing text once and the new text once, 2N+3 to N+1 tokenizer runs for N entries (counted in lab copies for N = 0 to 9); ten stored embedding_json values byte-identical between base and candidate; the route test uses the previous public functions as its reference; a deliberately wrong variant fails on a repeated word. Quick candidate run 20261202T213936Z-d35849bf. No time measured.",
+        "CRAWL1 (fbcd79f, as 7e56e90), with the lead developer's decision that links come from the response whose text is stored: one request instead of two per page below the depth limit in links_follow mode; first 100 same-host links before the visited check and the visiting order unchanged; the test seam exists only under cfg(test) behind the public_url check. The regression test fails on the base (requests /, /, /changed instead of /, /second, /first). Quick candidate run 20261202T214655Z-8fe42f4f."
+      ],
+      "recorded_not_acted_on": [
+        "Knowledge list route collects (index, reference) for all matches before paginating to at most 20 entries (src/web/routes.rs, list route): small effect, not above 5 % measurable on this host.",
+        "Bot vector search loads each hit's approved row with a query of its own (VectorDB::search): six statements for five hits; a join before LIMIT could let other hits move up when a source is missing.",
+        "Every terminal question reads the theme setting under the write lock before the /settings prefix is checked: one SELECT per question.",
+        "Processor bot loads all pending raw texts at once and writes raw and approved rows in separate autocommits; a bounded batch or one transaction per input would change which prefix survives a failure. Needs a decision on the failure contract first."
+      ],
+      "evidence": [
+        "docs/validation-0.6.12/evidence-2026-12-02/web-scan/",
+        "src/web/state.rs",
+        "src/web/vectordb.rs",
+        "src/web/bots/crawler.rs (module test)",
+        "src/web/routes.rs (vector_route_tests)"
+      ]
     },
     {
       "id": "OPT02",

@@ -1,0 +1,410 @@
+use std::sync::Arc;
+use std::time::Instant;
+use tokio::runtime::Runtime;
+
+#[cfg(feature = "heap")]
+#[global_allocator]
+static ALLOC: dhat::Alloc = dhat::Alloc;
+
+type Signature = Vec<(i64, u64, String, String)>;
+
+struct Words {
+    state: u64,
+}
+
+impl Words {
+    fn new(seed: u64) -> Self {
+        Self { state: seed }
+    }
+
+    fn next(&mut self) -> u64 {
+        self.state ^= self.state << 13;
+        self.state ^= self.state >> 7;
+        self.state ^= self.state << 17;
+        self.state
+    }
+
+    fn text(&mut self, words: usize) -> String {
+        (0..words)
+            .map(|_| {
+                let u = (self.next() >> 11) as f64 / (1u64 << 53) as f64;
+                format!("w{:x}q", (20_000.0 * u * u * u) as usize)
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Shape {
+    name: &'static str,
+    entries: usize,
+    words: usize,
+}
+
+const SHAPES: [Shape; 4] = [
+    Shape { name: "s100", entries: 100, words: 40 },
+    Shape { name: "s500", entries: 500, words: 40 },
+    Shape { name: "s2000", entries: 2000, words: 40 },
+    Shape { name: "l500", entries: 500, words: 300 },
+];
+
+const QUERIES: [(&str, &str); 2] = [("frequent", "w0q w1q w2aq"), ("unknown", "nowhere")];
+
+struct Fixtures;
+
+impl Fixtures {
+    fn path(dir: &str, shape: Shape) -> String {
+        format!("{dir}/{}.db", shape.name)
+    }
+
+    fn build(dir: &str) {
+        for shape in SHAPES {
+            let path = Self::path(dir, shape);
+            assert!(!std::path::Path::new(&path).exists(), "fixture {path} exists");
+            let db = airust_a::web::db::Database::open(&path).unwrap();
+            let collection = db.create_vector_collection("probe", "").unwrap();
+            assert_eq!(collection, 1);
+            drop(db);
+            let mut conn = rusqlite::Connection::open(&path).unwrap();
+            let tx = conn.transaction().unwrap();
+            let mut words = Words::new(0x9e37_79b9_7f4a_7c15);
+            let mut rows: Vec<airust_a::web::db::VectorEntryRow> = Vec::new();
+            for _ in 0..shape.entries {
+                let content = words.text(shape.words);
+                let embedding = airust_a::web::vectordb::compute_embedding_for_storage(&content, &rows);
+                tx.execute(
+                    "INSERT INTO vector_entries (collection_id, content, metadata_json, embedding_json) VALUES (1, ?1, '{}', ?2)",
+                    rusqlite::params![content, embedding],
+                )
+                .unwrap();
+                rows.push(airust_a::web::db::VectorEntryRow {
+                    id: 0,
+                    collection_id: 1,
+                    content,
+                    metadata_json: "{}".into(),
+                    embedding_json: String::new(),
+                    created_at: String::new(),
+                });
+            }
+            tx.commit().unwrap();
+            eprintln!("built {path}");
+        }
+    }
+}
+
+trait Arm {
+    fn name(&self) -> &'static str;
+    fn approve(&self, input: &str, output: &str);
+    fn rebuild(&self) -> (usize, usize);
+    fn search(&self, rt: &Runtime, query: &str) -> Signature;
+    fn insert(&self, rt: &Runtime, content: &str) -> i64;
+    fn stored(&self, id: i64) -> String;
+    fn delete(&self, id: i64);
+}
+
+macro_rules! arm {
+    ($ty:ident, $krate:ident, $label:literal) => {
+        struct $ty {
+            state: $krate::web::state::SharedState,
+            db: Arc<$krate::web::db::Database>,
+        }
+
+        impl $ty {
+            fn open(path: &str) -> Self {
+                let db = Arc::new($krate::web::db::Database::open(path).unwrap());
+                let state = Arc::new(tokio::sync::RwLock::new($krate::web::state::AppState {
+                    agents: Vec::new(),
+                    active_agents: Vec::new(),
+                    knowledge_base: $krate::KnowledgeBase::new(),
+                    db: db.clone(),
+                    scheduler: $krate::web::bots::scheduler::BotScheduler::new(db.clone()),
+                    show_landing: false,
+                }));
+                Self { state, db }
+            }
+        }
+
+        impl Arm for $ty {
+            fn name(&self) -> &'static str {
+                $label
+            }
+
+            fn approve(&self, input: &str, output: &str) {
+                self.db.insert_approved_data(None, input, output, 1.0, None).unwrap();
+            }
+
+            fn rebuild(&self) -> (usize, usize) {
+                $krate::web::bots::vectordb::VectorDB::rebuild_all(&self.db).unwrap()
+            }
+
+            fn search(&self, rt: &Runtime, query: &str) -> Signature {
+                let axum::Json(results) = rt
+                    .block_on($krate::web::routes::vector_search(
+                        axum::extract::State(self.state.clone()),
+                        axum::Json($krate::web::routes::VectorSearchRequest {
+                            collection_id: 1,
+                            query: query.to_owned(),
+                            top_k: 5,
+                        }),
+                    ))
+                    .unwrap();
+                results
+                    .into_iter()
+                    .map(|r| (r.entry_id, r.score.to_bits(), r.content, r.metadata_json))
+                    .collect()
+            }
+
+            fn insert(&self, rt: &Runtime, content: &str) -> i64 {
+                let axum::Json(reply) = rt
+                    .block_on($krate::web::routes::add_vector_entry(
+                        axum::extract::State(self.state.clone()),
+                        axum::Json($krate::web::routes::AddVectorEntryRequest {
+                            collection_id: 1,
+                            content: content.to_owned(),
+                            metadata_json: "{}".to_owned(),
+                        }),
+                    ))
+                    .unwrap();
+                reply["id"].as_i64().unwrap()
+            }
+
+            fn stored(&self, id: i64) -> String {
+                self.db
+                    .list_vector_entries(1)
+                    .unwrap()
+                    .into_iter()
+                    .find(|row| row.id == id)
+                    .unwrap()
+                    .embedding_json
+            }
+
+            fn delete(&self, id: i64) {
+                self.db.delete_vector_entry(id).unwrap();
+            }
+        }
+    };
+}
+
+arm!(ArmA, airust_a, "a");
+arm!(ArmA2, airust_a2, "a2");
+arm!(ArmB, airust_b, "b");
+
+struct Orders;
+
+impl Orders {
+    const ALL: [[usize; 3]; 6] = [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0], [1, 0, 2]];
+
+    fn of(round: usize) -> [usize; 3] {
+        Self::ALL[round % 6]
+    }
+}
+
+struct Sink {
+    out: std::io::BufWriter<std::fs::File>,
+    process: usize,
+}
+
+impl Sink {
+    fn write(&mut self, cell: &str, arm: &str, round: usize, position: usize, value: u128, unit: &str) {
+        use std::io::Write;
+        writeln!(
+            self.out,
+            "{}",
+            serde_json::json!({"process": self.process, "cell": cell, "arm": arm, "round": round, "position": position, unit: value as u64})
+        )
+        .unwrap();
+    }
+}
+
+struct Series;
+
+impl Series {
+    const SEARCH_ROUNDS: usize = 120;
+    const INSERT_ROUNDS: usize = 36;
+    const REBUILD_ROUNDS: usize = 6;
+
+    fn arms_on(path: &str) -> Vec<Box<dyn Arm>> {
+        vec![Box::new(ArmA::open(path)), Box::new(ArmA2::open(path)), Box::new(ArmB::open(path))]
+    }
+
+    fn copies(dir: &str, work: &str, shape: Shape) -> Vec<Box<dyn Arm>> {
+        let source = Fixtures::path(dir, shape);
+        let mut arms: Vec<Box<dyn Arm>> = Vec::new();
+        for label in ["a", "a2", "b"] {
+            let target = format!("{work}/{}-{label}.db", shape.name);
+            assert!(!std::path::Path::new(&target).exists(), "copy {target} exists");
+            std::fs::copy(&source, &target).unwrap();
+            arms.push(match label {
+                "a" => Box::new(ArmA::open(&target)),
+                "a2" => Box::new(ArmA2::open(&target)),
+                _ => Box::new(ArmB::open(&target)),
+            });
+        }
+        arms
+    }
+
+    fn search(rt: &Runtime, sink: &mut Sink, dir: &str) {
+        for shape in SHAPES {
+            let arms = Self::arms_on(&Fixtures::path(dir, shape));
+            for (label, query) in QUERIES {
+                let cell = format!("search/{}/{label}", shape.name);
+                let reference = arms[0].search(rt, query);
+                for arm in &arms[1..] {
+                    assert_eq!(arm.search(rt, query), reference, "{cell} warm-up");
+                }
+                for round in 0..Self::SEARCH_ROUNDS {
+                    for (position, index) in Orders::of(round).into_iter().enumerate() {
+                        let arm = &arms[index];
+                        let start = Instant::now();
+                        let signature = arm.search(rt, query);
+                        let ns = start.elapsed().as_nanos();
+                        assert_eq!(signature, reference, "{cell} round {round} arm {}", arm.name());
+                        sink.write(&cell, arm.name(), round, position, ns, "ns");
+                    }
+                }
+            }
+        }
+    }
+
+    fn insert(rt: &Runtime, sink: &mut Sink, dir: &str, work: &str) {
+        for shape in SHAPES {
+            let arms = Self::copies(dir, work, shape);
+            let cell = format!("insert/{}", shape.name);
+            let mut words = Words::new(0x5151_2026_1202_0606 ^ shape.entries as u64);
+            let mut once = |round: Option<usize>, sink: &mut Sink| {
+                let content = words.text(shape.words);
+                let order = Orders::of(round.unwrap_or(0));
+                let mut reference: Option<String> = None;
+                for (position, index) in order.into_iter().enumerate() {
+                    let arm = &arms[index];
+                    let start = Instant::now();
+                    let id = arm.insert(rt, &content);
+                    let ns = start.elapsed().as_nanos();
+                    let stored = arm.stored(id);
+                    arm.delete(id);
+                    match &reference {
+                        None => reference = Some(stored),
+                        Some(r) => assert_eq!(&stored, r, "{cell} stored vector, arm {}", arm.name()),
+                    }
+                    if let Some(round) = round {
+                        sink.write(&cell, arm.name(), round, position, ns, "ns");
+                    }
+                }
+            };
+            once(None, sink);
+            for round in 0..Self::INSERT_ROUNDS {
+                once(Some(round), sink);
+            }
+        }
+    }
+
+    fn vectors(path: &str) -> Vec<(i64, String, u64)> {
+        let conn = rusqlite::Connection::open(path).unwrap();
+        let mut stmt = conn.prepare("SELECT source_id, term, tfidf_score FROM vectors").unwrap();
+        let mut rows: Vec<(i64, String, u64)> = stmt
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get::<_, f64>(2)?.to_bits())))
+            .unwrap()
+            .map(|row| row.unwrap())
+            .collect();
+        rows.sort();
+        rows
+    }
+
+    fn botvec(sink: &mut Sink, work: &str) {
+        for items in [4usize, 8] {
+            let cell = format!("rebuild/{items}");
+            let mut arms: Vec<(Box<dyn Arm>, String)> = Vec::new();
+            for label in ["a", "a2", "b"] {
+                let path = format!("{work}/approved-{items}-{label}.db");
+                assert!(!std::path::Path::new(&path).exists(), "{path} exists");
+                let arm: Box<dyn Arm> = match label {
+                    "a" => Box::new(ArmA::open(&path)),
+                    "a2" => Box::new(ArmA2::open(&path)),
+                    _ => Box::new(ArmB::open(&path)),
+                };
+                arms.push((arm, path));
+            }
+            let mut words = Words::new(0x0b07_2026_1202_0001 ^ items as u64);
+            for _ in 0..items {
+                let (input, output) = (words.text(8), words.text(24));
+                for (arm, _) in &arms {
+                    arm.approve(&input, &output);
+                }
+            }
+            let mut reference = None;
+            for (arm, path) in &arms {
+                let counts = arm.rebuild();
+                let rows = Self::vectors(path);
+                assert_eq!(rows.len(), counts.1);
+                match &reference {
+                    None => reference = Some((counts, rows)),
+                    Some(r) => assert_eq!(r, &(counts, rows), "{cell} warm-up, arm {}", arm.name()),
+                }
+            }
+            for round in 0..Self::REBUILD_ROUNDS {
+                for (position, index) in Orders::of(round).into_iter().enumerate() {
+                    let (arm, path) = &arms[index];
+                    let start = Instant::now();
+                    let counts = arm.rebuild();
+                    let ns = start.elapsed().as_nanos();
+                    assert_eq!(reference.as_ref().unwrap(), &(counts, Self::vectors(path)), "{cell} round {round} arm {}", arm.name());
+                    sink.write(&cell, arm.name(), round, position, ns, "ns");
+                }
+            }
+        }
+    }
+
+    #[cfg(feature = "heap")]
+    fn heap(rt: &Runtime, sink: &mut Sink, dir: &str) {
+        for shape in SHAPES {
+            let arms = Self::arms_on(&Fixtures::path(dir, shape));
+            for (label, query) in QUERIES {
+                let cell = format!("search/{}/{label}", shape.name);
+                for arm in &arms {
+                    arm.search(rt, query);
+                }
+                for repeat in 0..2 {
+                    for arm in &arms {
+                        let before = dhat::HeapStats::get();
+                        let signature = arm.search(rt, query);
+                        let after = dhat::HeapStats::get();
+                        drop(signature);
+                        sink.write(&cell, arm.name(), repeat, 0, (after.total_bytes - before.total_bytes) as u128, "allocated_bytes");
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
+        Some("build") => Fixtures::build(&args[2]),
+        Some("run") => {
+            let (dir, work, process, out) = (&args[2], &args[3], args[4].parse().unwrap(), &args[5]);
+            assert!(!std::path::Path::new(out).exists(), "raw file {out} exists");
+            let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+            let mut sink = Sink { out: std::io::BufWriter::new(std::fs::File::create(out).unwrap()), process };
+            Series::search(&rt, &mut sink, dir);
+            Series::insert(&rt, &mut sink, dir, work);
+        }
+        Some("botvec") => {
+            let (work, out) = (&args[2], &args[3]);
+            assert!(!std::path::Path::new(out).exists(), "raw file {out} exists");
+            let mut sink = Sink { out: std::io::BufWriter::new(std::fs::File::create(out).unwrap()), process: 0 };
+            Series::botvec(&mut sink, work);
+        }
+        #[cfg(feature = "heap")]
+        Some("heap") => {
+            let _profiler = dhat::Profiler::builder().testing().build();
+            let (dir, out) = (&args[2], &args[3]);
+            assert!(!std::path::Path::new(out).exists(), "raw file {out} exists");
+            let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+            let mut sink = Sink { out: std::io::BufWriter::new(std::fs::File::create(out).unwrap()), process: 0 };
+            Series::heap(&rt, &mut sink, dir);
+        }
+        _ => panic!("usage: build <dir> | run <dir> <work> <process> <out> | botvec <work> <out> | heap <dir> <out>"),
+    }
+}

@@ -1,0 +1,60 @@
+import json
+import statistics
+import sys
+from pathlib import Path
+
+
+class Recompute:
+    def __init__(self, root):
+        self.root = Path(root)
+
+    @staticmethod
+    def p95(values):
+        ordered = sorted(values)
+        return ordered[-(-95 * len(ordered) // 100) - 1]
+
+    def cells(self):
+        found = {}
+        for path in sorted((self.root / "raw").glob("process-*.jsonl")):
+            for line in path.read_text().splitlines():
+                row = json.loads(line)
+                found.setdefault(row["cell"], {}).setdefault(row["process"], {}).setdefault(row["arm"], []).append(row["ns"])
+        return found
+
+    def rebuild_rows(self, items):
+        state = 0x0B07_2026_1202_0001 ^ items
+        mask = (1 << 64) - 1
+        total = 0
+        for _ in range(items):
+            words = set()
+            for _ in range(32):
+                state ^= (state << 13) & mask
+                state ^= state >> 7
+                state ^= (state << 17) & mask
+                unit = (state >> 11) / (1 << 53)
+                words.add(f"w{int(20000.0 * unit * unit * unit):x}q")
+            total += len(words)
+        return total
+
+    def report(self):
+        per_process = {}
+        decided = {}
+        for cell, processes in sorted(self.cells().items()):
+            rows = {}
+            for process, arms in sorted(processes.items()):
+                rows[process] = {arm: {"n": len(v), "median_ns": statistics.median(v), "p95_ns": self.p95(v)} for arm, v in sorted(arms.items())}
+            per_process[cell] = rows
+            ratio = lambda top, bottom, key: [r[top][key] / r[bottom][key] for r in rows.values()]
+            decided[cell] = {
+                "b_over_a_median": round(statistics.median(ratio("b", "a", "median_ns")), 4),
+                "b_over_a_median_range": [round(min(ratio("b", "a", "median_ns")), 4), round(max(ratio("b", "a", "median_ns")), 4)],
+                "b_over_a_p95": round(statistics.median(ratio("b", "a", "p95_ns")), 4),
+                "a2_over_a_median": round(statistics.median(ratio("a2", "a", "median_ns")), 4),
+                "a2_over_a_median_range": [round(min(ratio("a2", "a", "median_ns")), 4), round(max(ratio("a2", "a", "median_ns")), 4)],
+                "a2_over_a_p95": round(statistics.median(ratio("a2", "a", "p95_ns")), 4),
+            }
+        print(json.dumps({"decided": decided, "rebuild_rows": {"rebuild/4": self.rebuild_rows(4), "rebuild/8": self.rebuild_rows(8)}, "per_process": per_process}, indent=1))
+
+
+if __name__ == "__main__":
+    Recompute(sys.argv[1]).report()

@@ -1,0 +1,112 @@
+use std::sync::Arc;
+use airust::web::{
+    bots::{routes::add_to_kb, scheduler::BotScheduler},
+    db::Database,
+    routes::{add_knowledge, add_training_data, delete_training_data, query, rebuild_kb_from_db_public},
+    state::{AgentWrapper, AppState, SharedState},
+};
+use airust::{ContextAgent, KnowledgeBase, MatchAgent, ResponseFormat, TfidfAgent, TrainingExample};
+use axum::{extract::{Path, State}, Json};
+use serde_json::json;
+use tokio::sync::RwLock;
+
+#[global_allocator]
+static ALLOC: dhat::Alloc = dhat::Alloc;
+
+fn assemble(db: Arc<Database>, kb: KnowledgeBase) -> AppState {
+    let mut agents = vec![
+        AgentWrapper::Tfidf(TfidfAgent::new()),
+        AgentWrapper::Exact(MatchAgent::new_exact()),
+        AgentWrapper::Fuzzy(MatchAgent::new_fuzzy()),
+        AgentWrapper::Context(ContextAgent::new(TfidfAgent::new(), 5)),
+    ];
+    for agent in &mut agents {
+        agent.train(kb.get_examples());
+    }
+    let active_agents = agents.iter().map(|agent| agent.name().to_owned()).collect();
+    AppState {
+        agents, active_agents, knowledge_base: kb,
+        scheduler: BotScheduler::new(db.clone()), db, show_landing: false,
+    }
+}
+
+async fn count() {
+    let db = Arc::new(Database::open(":memory:").unwrap());
+    let _profiler = dhat::Profiler::builder().testing().build();
+    let data = (0..512).map(|i| TrainingExample {
+        input: format!("Feste Trainingsfrage Nummer {i:04}"),
+        output: ResponseFormat::Text(format!("Antwort {i:04} {}", "x".repeat(512))),
+        weight: 1.0,
+        metadata: Some(json!({"source": "fixture"})),
+    }).collect();
+    let state = Arc::new(RwLock::new(assemble(db, KnowledgeBase::from_examples(data))));
+    let before = dhat::HeapStats::get();
+    let Json(reply) = add_to_kb(State(state.clone())).await.unwrap();
+    let after = dhat::HeapStats::get();
+    assert_eq!(reply, json!({"added":0,"total":512,"success":true}));
+    assert!(after.max_bytes > before.max_bytes, "the peak must occur within retraining");
+    println!("{}", json!({"rows":512, "before_live":before.curr_bytes, "setup_peak": before.max_bytes,
+        "training_peak":after.max_bytes, "above_before":after.max_bytes-before.curr_bytes,
+        "after_live":after.curr_bytes,"allocated_during_call":after.total_bytes-before.total_bytes}));
+}
+
+async fn snapshot(state: &SharedState, label: &str) {
+    let mut chats = Vec::new();
+    for question in ["same question", "Größe", "unique first", "missing"] {
+        let Json(reply) = query(State(state.clone()), Json(serde_json::from_value(json!({"input":question})).unwrap())).await.unwrap();
+        chats.push(serde_json::to_value(reply).unwrap());
+    }
+    let locked = state.read().await;
+    let mut signatures = Vec::new();
+    for agent in &locked.agents {
+        for question in ["same question", "Größe", "unique first", "missing"] {
+            let prediction = agent.predict_with_metadata(question);
+            signatures.push(json!([agent.name(),question,prediction.response,prediction.confidence.to_bits(),prediction.metadata]));
+        }
+    }
+    println!("{}", json!([label, locked.knowledge_base.get_examples(), signatures, chats]));
+}
+
+async fn sequence() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("test.db");
+    let open = || Arc::new(Database::open(path.to_str().unwrap()).unwrap());
+    let db = open();
+    let state = Arc::new(RwLock::new(assemble(db.clone(), KnowledgeBase::from_embedded())));
+    let Json(reply) = add_training_data(State(state.clone()), Json(serde_json::from_value(json!({
+        "input":"same question","output":"first","weight":0.5
+    })).unwrap())).await.unwrap();
+    let first = reply["id"].as_i64().unwrap();
+    snapshot(&state,"training").await;
+    let Json(_) = add_knowledge(State(state.clone()), Json(serde_json::from_value(json!({
+        "input":"same question","output":"second","weight":1.5
+    })).unwrap())).await.unwrap();
+    snapshot(&state,"duplicate").await;
+    db.insert_approved_data(None,"unique first","kept",1.0,None).unwrap();
+    db.insert_approved_data(None,"rejected","later",1.0,None).unwrap();
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    conn.execute_batch("CREATE TRIGGER fail BEFORE INSERT ON training_data WHEN NEW.input='rejected' BEGIN SELECT RAISE(ABORT,'fixture'); END;").unwrap();
+    let (status, error) = add_to_kb(State(state.clone())).await.unwrap_err();
+    assert_eq!(status.as_u16(),500);
+    assert!(error.contains("fixture"));
+    println!("{}",json!([status.as_u16(),error]));
+    snapshot(&state,"partial").await;
+    conn.execute_batch("DROP TRIGGER fail").unwrap();
+    let Json(added) = add_to_kb(State(state.clone())).await.unwrap();
+    assert_eq!(added["added"],1);
+    let Json(_) = delete_training_data(State(state.clone()),Path(first)).await.unwrap();
+    snapshot(&state,"delete").await;
+    drop(state);
+    drop(db);
+    drop(conn);
+    let mut restarted = assemble(open(), KnowledgeBase::from_embedded());
+    rebuild_kb_from_db_public(&mut restarted).unwrap();
+    snapshot(&Arc::new(RwLock::new(restarted)),"restart").await;
+}
+
+fn main() {
+    let mode = std::env::args().nth(1).unwrap();
+    tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(async {
+        if mode == "heap" { count().await } else { assert_eq!(mode,"routes"); sequence().await }
+    });
+}

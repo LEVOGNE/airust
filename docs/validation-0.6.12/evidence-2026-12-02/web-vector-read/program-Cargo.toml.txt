@@ -1,0 +1,27 @@
+[package]
+name = "opt06-step2"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[features]
+heap = ["dep:dhat"]
+
+[dependencies]
+airust_a = { package = "airust", git = "file://<lab>/git/a.git", tag = "opt06-arm", default-features = false, features = ["web"] }
+airust_a2 = { package = "airust", git = "file://<lab>/git/a2.git", tag = "opt06-arm", default-features = false, features = ["web"] }
+airust_b = { package = "airust", git = "file://<lab>/git/b.git", tag = "opt06-arm", default-features = false, features = ["web"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+axum = "0.7"
+tokio = { version = "1", features = ["rt", "sync"] }
+serde_json = "1"
+dhat = { version = "=0.3.3", optional = true }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+lto = false
+debug = 1
+strip = false
+
+[workspace]

@@ -1,0 +1,134 @@
+import json
+import sys
+from pathlib import Path
+
+
+class Decision:
+    CONTROL = (0.92, 1.08)
+    SEARCH_GAIN = 0.80
+    INSERT_GAIN = 0.90
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.ledger = json.loads((self.root / "ledger.json").read_text())
+
+    def manifest(self):
+        frozen = {}
+        for line in (self.root / "frozen.sha256").read_text().splitlines():
+            digest, name = line.split(None, 1)
+            frozen[name.strip()] = digest
+        return frozen
+
+    @staticmethod
+    def median(values):
+        ordered = sorted(values)
+        n = len(ordered)
+        return ordered[n // 2] if n % 2 else (ordered[n // 2 - 1] + ordered[n // 2]) / 2
+
+    @staticmethod
+    def p95(values):
+        ordered = sorted(values)
+        return ordered[-(-95 * len(ordered) // 100) - 1]
+
+    def samples(self):
+        cells = {}
+        for entry in self.ledger["processes"]:
+            for line in (self.root / "raw" / f"process-{entry['process']}.jsonl").read_text().splitlines():
+                row = json.loads(line)
+                cells.setdefault(row["cell"], {}).setdefault(row["process"], {}).setdefault(row["arm"], []).append(row["ns"])
+        return cells
+
+    def allocations(self):
+        counts = {}
+        for line in (self.root / "raw" / "heap.jsonl").read_text().splitlines():
+            row = json.loads(line)
+            counts.setdefault(row["cell"], {}).setdefault(row["arm"], []).append(row["allocated_bytes"])
+        return counts
+
+    def report(self):
+        failures = {"search": [], "insert": []}
+        processes = self.ledger["processes"]
+        if len(processes) != 5 or any(p["returncode"] != 0 or not p["fixtures_unchanged"] for p in processes):
+            for family in failures.values():
+                family.append("incomplete or failed process, or a fixture changed (identity assertions run inside the processes)")
+        if self.ledger.get("fixtures_after") != self.ledger["fixtures"]:
+            for family in failures.values():
+                family.append("fixtures changed")
+        frozen = self.manifest()
+        identities = {"bin/opt06-step2": self.ledger["binary_sha256"], "bin/opt06-step2-heap": self.ledger["heap_binary_sha256"], **{f"fixtures/{name}": digest for name, digest in self.ledger["fixtures"].items()}}
+        if any(frozen.get(name) != digest for name, digest in identities.items()):
+            for family in failures.values():
+                family.append("a program or fixture differs from the frozen manifest")
+        if failures["search"]:
+            print(json.dumps({"failures": failures, "search_route_keeps_change": False, "insert_route_keeps_change": False, "note": "no sample was evaluated"}, indent=1))
+            return
+        expected = {"search": 120, "insert": 36}
+        rows = []
+        for cell, by_process in sorted(self.samples().items()):
+            if len(by_process) != 5:
+                failures["search" if cell.startswith("search/") else "insert"].append(f"{cell}: {len(by_process)} processes instead of 5")
+            ratios = {"b_median": [], "b_p95": [], "a2_median": [], "a2_p95": []}
+            medians = {"a": [], "a2": [], "b": []}
+            for arms in by_process.values():
+                for arm in medians:
+                    medians[arm].append(self.median(arms[arm]))
+                ratios["b_median"].append(self.median(arms["b"]) / self.median(arms["a"]))
+                ratios["b_p95"].append(self.p95(arms["b"]) / self.p95(arms["a"]))
+                ratios["a2_median"].append(self.median(arms["a2"]) / self.median(arms["a"]))
+                ratios["a2_p95"].append(self.p95(arms["a2"]) / self.p95(arms["a"]))
+            decided = {k: self.median(v) for k, v in ratios.items()}
+            search = cell.startswith("search/")
+            family = "search" if search else "insert"
+            if any(len(arms[arm]) != expected[family] for arms in by_process.values() for arm in ("a", "a2", "b")):
+                failures[family].append(f"{cell}: sample count differs from the rule")
+            control_keys = ("a2_median", "a2_p95") if search else ("a2_median",)
+            control_ok = all(self.CONTROL[0] <= decided[k] <= self.CONTROL[1] for k in control_keys)
+            regression = (decided["b_median"] > 1.03 or decided["b_p95"] > 1.08) if search else decided["b_median"] > 1.10
+            gain = decided["b_median"] <= (self.SEARCH_GAIN if search else self.INSERT_GAIN)
+            if not control_ok:
+                failures[family].append(f"{cell}: control outside {self.CONTROL}, not decided")
+            if regression:
+                failures[family].append(f"{cell}: regression")
+            rows.append({"cell": cell, **{k: round(v, 4) for k, v in decided.items()}, "a_median_ms": round(self.median(medians["a"]) / 1e6, 3), "b_median_ms": round(self.median(medians["b"]) / 1e6, 3), "control_ok": control_ok, "regression": regression, "gain_claimed": gain and control_ok and not regression, "samples_per_arm_and_process": len(next(iter(by_process.values()))["a"])})
+        heap = []
+        if self.ledger["heap"]["returncode"] != 0:
+            failures["search"].append("allocation count failed")
+        if len(rows) != 12:
+            for family in failures.values():
+                family.append("cell count differs from the rule")
+        allocations = self.allocations() if self.ledger["heap"]["returncode"] == 0 else {}
+        if len(allocations) != 8 or any(len(arms.get(arm, [])) != 2 for arms in allocations.values() for arm in ("a", "a2", "b")):
+            failures["search"].append("allocation counts incomplete: 8 cells with two counts per arm are required")
+            allocations = {}
+        for cell, arms in sorted(allocations.items()):
+            same = len(set(arms["a"] + arms["a2"])) == 1 and len(set(arms["b"])) == 1
+            if not same:
+                failures["search"].append(f"{cell}: allocation counts differ between A and A2 or between repeats")
+            if max(arms["b"]) > min(arms["a"]):
+                failures["search"].append(f"{cell}: B allocates more than A")
+            heap.append({"cell": cell, "a_bytes": arms["a"][0], "b_bytes": arms["b"][0], "ratio": round(arms["b"][0] / arms["a"][0], 4)})
+        botvec = []
+        botvec_note = None
+        if self.ledger["botvec"]["returncode"] != 0:
+            botvec_note = "rebuild process failed or timed out; see stderr in the ledger: an identity assertion rejects BOTVEC1, a timeout withholds only the speed statement"
+        else:
+            cells = {}
+            for line in (self.root / "raw" / "botvec.jsonl").read_text().splitlines():
+                row = json.loads(line)
+                cells.setdefault(row["cell"], {}).setdefault(row["arm"], []).append(row["ns"])
+            if len(cells) != 2 or any(len(arms.get(arm, [])) != 6 for arms in cells.values() for arm in ("a", "a2", "b")):
+                botvec_note = "rebuild samples incomplete: 2 cells with six samples per arm are required; no speed statement"
+                cells = {}
+            for cell, arms in sorted(cells.items()):
+                a, a2, b = (self.median(arms[k]) for k in ("a", "a2", "b"))
+                control = 0.85 <= a2 / a <= 1.15
+                botvec.append({"cell": cell, "a_median_ms": round(a / 1e6, 1), "a2_over_a": round(a2 / a, 4), "b_median_ms": round(b / 1e6, 3), "b_over_a": round(b / a, 5), "control_ok": control, "gain_claimed": control and b / a <= 0.50, "samples_per_arm": len(arms["a"])})
+        for row in rows:
+            if failures["search" if row["cell"].startswith("search/") else "insert"]:
+                row["gain_claimed"] = False
+        result = {"cells": rows, "allocations": heap, "failures": failures, "search_route_keeps_change": not failures["search"], "insert_route_keeps_change": not failures["insert"], "botvec": botvec, "botvec_note": botvec_note}
+        print(json.dumps(result, indent=1))
+
+
+if __name__ == "__main__":
+    Decision(sys.argv[1]).report()

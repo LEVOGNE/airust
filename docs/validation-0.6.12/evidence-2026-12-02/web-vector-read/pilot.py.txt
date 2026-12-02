@@ -1,0 +1,68 @@
+import json
+import sys
+from pathlib import Path
+
+
+class Pilot:
+    BAND = (0.92, 1.08)
+    EXPECTED = {"search": 120, "insert": 36}
+
+    def __init__(self, timing, counts):
+        self.timing = Path(timing)
+        self.counts = Path(counts)
+
+    @staticmethod
+    def rows(path):
+        for line in path.read_text().splitlines():
+            if '"arm":"b"' in line:
+                continue
+            row = json.loads(line)
+            if row["arm"] not in ("a", "a2"):
+                raise SystemExit(f"unexpected arm in {path}")
+            yield row
+
+    @staticmethod
+    def median(values):
+        ordered = sorted(values)
+        n = len(ordered)
+        return ordered[n // 2] if n % 2 else (ordered[n // 2 - 1] + ordered[n // 2]) / 2
+
+    @staticmethod
+    def p95(values):
+        ordered = sorted(values)
+        return ordered[-(-95 * len(ordered) // 100) - 1]
+
+    def report(self):
+        cells = {}
+        for row in self.rows(self.timing):
+            cells.setdefault(row["cell"], {}).setdefault(row["arm"], []).append(row["ns"])
+        failures = []
+        out = []
+        if len(cells) != 12:
+            failures.append(f"{len(cells)} cells instead of 12")
+        for cell, arms in sorted(cells.items()):
+            family = cell.split("/")[0]
+            if any(len(arms.get(arm, [])) != self.EXPECTED[family] for arm in ("a", "a2")):
+                failures.append(f"{cell}: sample count differs from the rule")
+                continue
+            median = self.median(arms["a2"]) / self.median(arms["a"])
+            p95 = self.p95(arms["a2"]) / self.p95(arms["a"])
+            judged = family == "search"
+            inside = self.BAND[0] <= median <= self.BAND[1]
+            if judged and not inside:
+                failures.append(f"{cell}: control median {median:.4f} outside the band")
+            out.append({"cell": cell, "a2_over_a_median": round(median, 4), "a2_over_a_p95": round(p95, 4), "a_median_ms": round(self.median(arms["a"]) / 1e6, 3), "judged": judged, "inside": inside})
+        counted = {}
+        for row in self.rows(self.counts):
+            counted.setdefault(row["cell"], {}).setdefault(row["arm"], []).append(row["allocated_bytes"])
+        if len(counted) != 8:
+            failures.append(f"{len(counted)} counted cells instead of 8")
+        for cell, arms in sorted(counted.items()):
+            values = arms.get("a", []) + arms.get("a2", [])
+            if len(arms.get("a", [])) != 2 or len(arms.get("a2", [])) != 2 or len(set(values)) != 1:
+                failures.append(f"{cell}: A and A2 did not count the same bytes twice")
+        print(json.dumps({"cells": out, "counts_equal": not any("count the same" in f for f in failures), "failures": failures, "passed": not failures}, indent=1))
+
+
+if __name__ == "__main__":
+    Pilot(sys.argv[1], sys.argv[2]).report()

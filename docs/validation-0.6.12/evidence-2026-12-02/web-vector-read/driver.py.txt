@@ -1,0 +1,91 @@
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+
+class Driver:
+    PROCESSES = 5
+    PROCESS_LIMIT = 900
+    REBUILD_LIMIT = 1800
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.binary = self.root / "bin" / "opt06-step2"
+        self.heap_binary = self.root / "bin" / "opt06-step2-heap"
+        self.fixtures = self.root / "fixtures"
+        self.raw = self.root / "raw"
+
+    @staticmethod
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+
+    def fixture_hashes(self):
+        return {p.name: self.digest(p) for p in sorted(self.fixtures.glob("*.db"))}
+
+    def load(self):
+        top = subprocess.run(["ps", "-eo", "pid,pcpu,etime,comm", "--sort=-pcpu"], capture_output=True, text=True).stdout.splitlines()[:6]
+        return {"loadavg": Path("/proc/loadavg").read_text().split()[:3], "top": top}
+
+    def execute(self, command, limit, out):
+        entry = {"load_before": self.load(), "started": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
+        start = time.monotonic()
+        try:
+            result = subprocess.run([str(part) for part in command], capture_output=True, text=True, timeout=limit)
+            returncode, stderr = result.returncode, result.stderr
+        except subprocess.TimeoutExpired as expired:
+            stderr = expired.stderr.decode(errors="replace") if isinstance(expired.stderr, bytes) else (expired.stderr or "")
+            returncode = "timeout"
+        if stderr:
+            out.with_suffix(".stderr").write_text(stderr)
+        entry.update({"returncode": returncode, "stderr_head": stderr[:2000], "stderr_tail": stderr[-2000:]})
+        entry.update({"seconds": round(time.monotonic() - start, 1), "raw_sha256": self.digest(out)})
+        return entry
+
+    @staticmethod
+    def clear(work):
+        for leftover in sorted(work.iterdir()):
+            leftover.unlink()
+        work.rmdir()
+
+    def write(self, ledger):
+        temporary = self.root / "ledger.json.tmp"
+        temporary.write_text(json.dumps(ledger, indent=1) + "\n")
+        os.replace(temporary, self.root / "ledger.json")
+
+    def run(self):
+        self.raw.mkdir(exist_ok=False)
+        before = self.fixture_hashes()
+        ledger = {"binary_sha256": self.digest(self.binary), "heap_binary_sha256": self.digest(self.heap_binary), "fixtures": before, "processes": []}
+        for process in range(self.PROCESSES):
+            work = self.root / f"work-{process}"
+            work.mkdir(exist_ok=False)
+            out = self.raw / f"process-{process}.jsonl"
+            entry = {"process": process, **self.execute([self.binary, "run", self.fixtures, work, process, out], self.PROCESS_LIMIT, out)}
+            self.clear(work)
+            entry["fixtures_unchanged"] = self.fixture_hashes() == before
+            ledger["processes"].append(entry)
+            self.write(ledger)
+            print(json.dumps({k: entry[k] for k in ("process", "started", "seconds", "returncode", "fixtures_unchanged")}), flush=True)
+            if entry["returncode"] != 0 or not entry["fixtures_unchanged"]:
+                break
+        work = self.root / "work-botvec"
+        work.mkdir(exist_ok=False)
+        out = self.raw / "botvec.jsonl"
+        ledger["botvec"] = self.execute([self.binary, "botvec", work, out], self.REBUILD_LIMIT, out)
+        self.clear(work)
+        self.write(ledger)
+        print(json.dumps({"botvec": ledger["botvec"]["returncode"], "seconds": ledger["botvec"]["seconds"]}), flush=True)
+        out = self.raw / "heap.jsonl"
+        ledger["heap"] = self.execute([self.heap_binary, "heap", self.fixtures, out], self.PROCESS_LIMIT, out)
+        ledger["fixtures_after"] = self.fixture_hashes()
+        ledger["finished"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        self.write(ledger)
+        print(json.dumps({"heap": ledger["heap"]["returncode"], "fixtures_unchanged": ledger["fixtures_after"] == before}), flush=True)
+
+
+if __name__ == "__main__":
+    Driver(sys.argv[1]).run()
