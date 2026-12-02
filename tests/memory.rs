@@ -1179,7 +1179,11 @@ fn memory_snapshots_keep_metadata_floats_bit_for_bit() {
     for (i, value) in values.iter().enumerate() {
         let entry = restored.versioned().index().get(&format!("f{i}")).unwrap();
         let loaded = entry.metadata.as_ref().unwrap()["x"].as_f64().unwrap();
-        assert_eq!(loaded.to_bits(), value.to_bits(), "{value:?} became {loaded:?}");
+        assert_eq!(
+            loaded.to_bits(),
+            value.to_bits(),
+            "{value:?} became {loaded:?}"
+        );
     }
     assert_eq!(restored.to_json().unwrap(), saved);
 }

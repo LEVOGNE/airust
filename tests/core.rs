@@ -631,7 +631,11 @@ fn metadata_floats_survive_a_snapshot_round_trip_bit_for_bit() {
     for (i, value) in values.iter().enumerate() {
         let entry = restored.get(&format!("f{i}")).unwrap();
         let loaded = entry.metadata.as_ref().unwrap()["x"].as_f64().unwrap();
-        assert_eq!(loaded.to_bits(), value.to_bits(), "{value:?} became {loaded:?}");
+        assert_eq!(
+            loaded.to_bits(),
+            value.to_bits(),
+            "{value:?} became {loaded:?}"
+        );
     }
     assert_eq!(restored.to_json().unwrap(), saved);
 }
