@@ -28,7 +28,7 @@ impl CrawlerBot {
 
         match config.mode.as_str() {
             "single_page" => {
-                let page = Self::fetch_page(&config.url).await?;
+                let (page, _) = Self::fetch_page(&config.url, false).await?;
                 items_found = 1;
                 let inserted = db.insert_raw_data(
                     run_id,
@@ -54,8 +54,8 @@ impl CrawlerBot {
                     }
                     visited.insert(url.clone());
 
-                    match Self::fetch_page(&url).await {
-                        Ok(page) => {
+                    match Self::fetch_page(&url, depth < config.max_depth).await {
+                        Ok((page, links)) => {
                             items_found += 1;
                             let inserted = db.insert_raw_data(
                                 run_id,
@@ -68,13 +68,9 @@ impl CrawlerBot {
                                 items_added += 1;
                             }
 
-                            if depth < config.max_depth {
-                                if let Ok(links) = Self::extract_links(&url, &page.content).await {
-                                    for link in links.into_iter().take(100) {
-                                        if !visited.contains(&link) {
-                                            queue.push((link, depth + 1));
-                                        }
-                                    }
+                            for link in links {
+                                if !visited.contains(&link) {
+                                    queue.push((link, depth + 1));
                                 }
                             }
 
@@ -90,7 +86,7 @@ impl CrawlerBot {
                 }
             }
             _ => {
-                let page = Self::fetch_page(&config.url).await?;
+                let (page, _) = Self::fetch_page(&config.url, false).await?;
                 items_found = 1;
                 let inserted = db.insert_raw_data(
                     run_id,
@@ -108,7 +104,10 @@ impl CrawlerBot {
         Ok((items_found, items_added))
     }
 
-    async fn fetch_page(url: &str) -> Result<CrawledPage, String> {
+    async fn fetch_page(
+        url: &str,
+        follow_links: bool,
+    ) -> Result<(CrawledPage, Vec<String>), String> {
         let html = fetch_public_html(url).await?;
 
         let document = scraper::Html::parse_document(&html);
@@ -142,12 +141,21 @@ impl CrawlerBot {
         hasher.update(content.as_bytes());
         let content_hash = format!("{:x}", hasher.finalize());
 
-        Ok(CrawledPage {
-            url: url.to_string(),
-            title,
-            content,
-            content_hash,
-        })
+        let links = if follow_links {
+            Self::extract_links(url, &document)
+        } else {
+            Vec::new()
+        };
+
+        Ok((
+            CrawledPage {
+                url: url.to_string(),
+                title,
+                content,
+                content_hash,
+            },
+            links,
+        ))
     }
 
     fn clean_text(raw: &str) -> String {
@@ -271,25 +279,18 @@ impl CrawlerBot {
         }
     }
 
-    async fn extract_links(base_url: &str, _content: &str) -> Result<Vec<String>, String> {
-        let html = fetch_public_html(base_url).await?;
-
-        let document = scraper::Html::parse_document(&html);
-        let a_selector = scraper::Selector::parse("a[href]").unwrap();
-        let base = url::Url::parse(base_url).map_err(|e| format!("URL parse error: {}", e))?;
-
-        let mut links = Vec::new();
-        for el in document.select(&a_selector) {
-            if let Some(href) = el.value().attr("href") {
-                if let Ok(resolved) = base.join(href) {
-                    if resolved.host() == base.host() {
-                        links.push(resolved.to_string());
-                    }
-                }
-            }
-        }
-
-        Ok(links)
+    fn extract_links(base_url: &str, document: &scraper::Html) -> Vec<String> {
+        let Ok(base) = url::Url::parse(base_url) else {
+            return Vec::new();
+        };
+        let selector = scraper::Selector::parse("a[href]").unwrap();
+        document
+            .select(&selector)
+            .filter_map(|element| base.join(element.value().attr("href")?).ok())
+            .filter(|url| url.host() == base.host())
+            .take(100)
+            .map(|url| url.to_string())
+            .collect()
     }
 }
 
@@ -348,6 +349,10 @@ pub fn public_url(value: &str) -> Result<url::Url, String> {
 
 async fn fetch_public_html(value: &str) -> Result<String, String> {
     let url = public_url(value)?;
+    #[cfg(test)]
+    if let Ok(html) = tests::REQUESTS.try_with(|requests| tests::fixture(requests, &url)) {
+        return html;
+    }
     let host = url
         .host_str()
         .ok_or("Missing hostname")?
@@ -417,4 +422,72 @@ async fn fetch_public_html(value: &str) -> Result<String, String> {
         body.extend_from_slice(&chunk);
     }
     Ok(String::from_utf8_lossy(&body).into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    tokio::task_local! {
+        pub(super) static REQUESTS: RefCell<Vec<String>>;
+    }
+
+    pub(super) fn fixture(
+        requests: &RefCell<Vec<String>>,
+        url: &url::Url,
+    ) -> Result<String, String> {
+        let path = url.path();
+        let mut requests = requests.borrow_mut();
+        requests.push(path.to_owned());
+        let links = match path {
+            "/" if requests.len() == 1 => format!(
+                "<a href='https://other.example/skip'></a><a href='/first'></a>{}<a href='/second'></a><a href='/overflow'></a>",
+                "<a href='/'></a>".repeat(98)
+            ),
+            "/" => "<a href='/changed'></a>".to_owned(),
+            "/first" | "/second" => "<a href='/too-deep'></a>".to_owned(),
+            _ => return Err(format!("unexpected fixture request: {path}")),
+        };
+        Ok(format!("<html><title>Title {path}</title><body>Stored text for {path}<nav>{links}</nav></body></html>"))
+    }
+
+    #[tokio::test]
+    async fn follows_the_first_hundred_matching_links_from_the_stored_response() {
+        let db = Arc::new(Database::open(":memory:").unwrap());
+        let config = BotConfig {
+            url: "https://crawler.example/".to_owned(),
+            mode: "links_follow".to_owned(),
+            max_depth: 1,
+            rate_limit_ms: 100,
+            ..BotConfig::default()
+        };
+        let bot = db.create_bot("fixture", "crawler", &config).unwrap();
+        let run = db.create_bot_run(bot).unwrap();
+        let counts = REQUESTS
+            .scope(RefCell::default(), async {
+                let counts = CrawlerBot::run(&config, &db, run).await.unwrap();
+                REQUESTS.with(|requests| {
+                    assert_eq!(*requests.borrow(), ["/", "/second", "/first"]);
+                });
+                counts
+            })
+            .await;
+        assert_eq!(counts, (3, 3));
+        let stored = db.get_raw_data_by_run_id(run).unwrap();
+        assert_eq!(stored.len(), 3);
+        for (page, path) in stored.iter().zip(["/", "/second", "/first"]) {
+            let content = format!("Stored text for {path}");
+            assert_eq!(
+                page.url.as_ref().unwrap(),
+                &format!("https://crawler.example{path}")
+            );
+            assert_eq!(page.title.as_ref().unwrap(), &format!("Title {path}"));
+            assert_eq!(page.content, content);
+            assert_eq!(
+                page.content_hash,
+                format!("{:x}", Sha256::digest(content.as_bytes()))
+            );
+        }
+    }
 }
