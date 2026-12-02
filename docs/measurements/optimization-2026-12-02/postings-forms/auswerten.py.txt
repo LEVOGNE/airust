@@ -1,0 +1,184 @@
+import json
+import argparse
+from collections import defaultdict
+from fractions import Fraction
+from pathlib import Path
+from statistics import median
+
+ROOT = Path(__file__).resolve().parent
+SHAPES = ("base", "long_documents", "more_documents")
+ARMS = ("tree", "tree2", "pairs", "seq_tree", "ordinal_pairs")
+WRITES = ("write_insert_remove", "write_high_df", "write_append", "write_append_high_df", "write_replace")
+READS = ("iterate_df1", "iterate_df10", "iterate_df100", "iterate_df1000", "iterate_df10000",
+         "collect_w1", "collect_w3", "collect_w32")
+CASES = WRITES + READS
+PILOT = ("write_append", "iterate_df1", "collect_w32")
+
+
+class Study:
+    @staticmethod
+    def plan(mode):
+        for run in range(1 if mode == "pilot" else 5):
+            for slot in range(len(SHAPES)):
+                yield mode, SHAPES[(slot + run) % len(SHAPES)], run
+        if mode == "series":
+            for shape in SHAPES:
+                yield "heap", shape, 0
+
+    def __init__(self):
+        self.oracle = {}
+        for shape in SHAPES:
+            for arm in ARMS:
+                form = "tree" if arm == "tree2" else arm
+                saved = json.loads((ROOT / "oracle" / f"{form}-{shape}.json").read_text())
+                self.require(saved["shape"] == shape and saved["form"] == form, "Orakelidentität")
+                self.oracle[arm, shape] = saved["oracle"]
+
+    @staticmethod
+    def require(condition, reason):
+        if not condition:
+            raise ValueError(reason)
+
+    @staticmethod
+    def rows(path):
+        return [json.loads(line) for line in path.read_text().splitlines()]
+
+    @staticmethod
+    def band(ratio):
+        return Fraction(97, 100) <= ratio <= Fraction(103, 100)
+
+    @staticmethod
+    def limit(case):
+        if case in ("write_append", "write_append_high_df"):
+            return Fraction(85, 100)
+        return Fraction(110 if case in WRITES else 105, 100)
+
+    def process(self, rows, mode, shape, run):
+        count = {"series": 31, "oracle": 1, "pilot": 5}[mode]
+        values = {}
+        position = 0
+        for cell, case in enumerate(CASES):
+            if mode == "pilot" and case not in PILOT:
+                continue
+            arms = ARMS[:-1] if case in WRITES else ARMS
+            repeats = None
+            for sample in range(count):
+                for slot in range(len(arms)):
+                    arm = arms[(slot + cell + sample + run) % len(arms)]
+                    identity = (shape, run, case, sample, slot, arm)
+                    self.require(position < len(rows), f"Fehlende Probe {identity}")
+                    row = rows[position]
+                    position += 1
+                    self.require(tuple(row[k] for k in ("shape", "round", "case", "sample", "position", "arm")) == identity,
+                                 f"Reihenfolge {identity}")
+                    expected = self.oracle[arm, shape][case]
+                    if case in WRITES:
+                        expected = expected["changed"]
+                    self.require(row["checksum"] == expected, f"Orakel {identity}")
+                    if repeats is None:
+                        repeats = row["repeats"]
+                    self.require(type(repeats) is int and 1 <= repeats <= 100_000 and row["repeats"] == repeats, "Eichung")
+                    if case in WRITES:
+                        unit = "replacement" if case == "write_replace" else "document"
+                        units = 2000 if unit == "replacement" else 1000
+                        self.require(repeats == 1, "Schreibwiederholung")
+                    else:
+                        unit = "query"
+                        units = repeats * (64 if case.startswith("collect_") else 1)
+                    self.require((row["units"], row["unit"]) == (units, unit), f"Einheit {identity}")
+                    ns = row["ns"]
+                    if mode == "oracle":
+                        self.require(ns == 0, "Uhr im Orakel")
+                    elif mode == "pilot" and arm not in ARMS[:2]:
+                        self.require(ns is None, "Kandidatenzeit im Piloten")
+                    else:
+                        self.require(type(ns) is int and ns > 0, "Fehlende Zeit")
+                        values.setdefault((case, arm), []).append(Fraction(ns, units))
+        self.require(len(rows) == position, "Überzählige Proben")
+        return {key: median(series) for key, series in values.items()}
+
+    def heap(self, rows, shape):
+        self.require(len(rows) == len(ARMS), "Heap unvollständig")
+        result = {}
+        for slot, row in enumerate(rows):
+            arm = ARMS[(slot + SHAPES.index(shape)) % len(ARMS)]
+            self.require((shape, arm) == (row["shape"], row["arm"]), "Heapreihenfolge")
+            heap = row["heap"]
+            self.require(heap["postings"] == self.oracle["tree", shape]["write_append"]["postings_before"], "Heapbestand")
+            self.require(0 < heap["postings_heap_bytes_after_shrink"] <= heap["postings_heap_bytes"], "Heapbytes")
+            result[arm] = heap
+        return result
+
+    @staticmethod
+    def paired(processes, case, arm):
+        return median([p[case, arm] / p[case, "tree"] for p in processes])
+
+    def report(self, mode, times, heaps):
+        cells, forms = {}, {}
+        pilot = mode == "pilot"
+        for shape in SHAPES:
+            processes = times[shape]
+            self.require(len(processes) == (1 if pilot else 5), "Prozesszahl")
+            for case in PILOT if pilot else CASES:
+                ratio = self.paired(processes, case, "tree2")
+                cell = {"tree2_over_tree": float(ratio), "control_ok": self.band(ratio)}
+                cells[f"{shape}/{case}"] = cell
+                if pilot:
+                    continue
+                limit = self.limit(case)
+                cell["limit"] = float(limit)
+                cell["forms"] = {}
+                for arm in ARMS[2:-1] if case in WRITES else ARMS[2:]:
+                    cost = self.paired(processes, case, arm)
+                    cell["forms"][arm] = {"ratio": float(cost), "above_one": cost > 1,
+                                          "verdict": "unklar" if not cell["control_ok"] else "bestanden" if cost <= limit else "verfehlt"}
+        if pilot:
+            return {"art": "Probelauf ohne Wertung", "kontrollen": cells}
+        for arm in ARMS[2:]:
+            relevant = {name: cell["forms"][arm] for name, cell in cells.items() if arm in cell["forms"]}
+            failed = [name for name, cost in relevant.items() if cost["verdict"] == "verfehlt"]
+            unclear = [name for name, cost in relevant.items() if cost["verdict"] == "unklar"]
+            base = heaps["base"]
+            control = Fraction(base["tree2"]["postings_heap_bytes"], base["tree"]["postings_heap_bytes"])
+            cost = Fraction(base[arm]["postings_heap_bytes"], base["tree"]["postings_heap_bytes"])
+            if not self.band(control):
+                unclear.append("base/Heap")
+            elif cost > Fraction(70, 100):
+                failed.append("base/Heap")
+            forms[arm] = {"umfang": "Lesen und Heap" if arm == "ordinal_pairs" else "alle 39 Zeitzellen und Heap",
+                          "urteil": "kein Go" if failed else "nicht entscheidbar" if unclear else "Go",
+                          "verfehlt": failed, "unklar": unclear, "heap_base_ratio": float(cost),
+                          "langsamere_zellen": [name for name, result in relevant.items() if result["above_one"]]}
+        writable = [forms[arm]["urteil"] for arm in ("pairs", "seq_tree")]
+        return {"urteil": "Go" if "Go" in writable else "kein Go" if writable == ["kein Go"] * 2 else "nicht entscheidbar",
+                "formen": forms, "zellen": cells, "heap": heaps}
+
+    def replay(self, mode, folder):
+        times, heaps = defaultdict(list), {}
+        expected = list(self.plan(mode))
+        journal = self.rows(folder / "prozesse.jsonl")
+        self.require(len(journal) == len(expected), "Prozessliste unvollständig")
+        for row, identity in zip(journal, expected):
+            kind, shape, run = identity
+            name = f"{kind}-{shape}-{run}.jsonl"
+            self.require((row["modus"], row["shape"], row["runde"], row["datei"], row["exit"]) == (*identity, name, 0),
+                         "Prozessidentität oder Exit")
+            data = self.rows(folder / name)
+            if kind == "heap":
+                heaps[shape] = self.heap(data, shape)
+            else:
+                times[shape].append(self.process(data, kind, shape, run))
+        return self.report(mode, times, heaps)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("modus", choices=("pilot", "series"))
+    parser.add_argument("ordner", type=Path)
+    args = parser.parse_args()
+    try:
+        result = Study().replay(args.modus, args.ordner)
+    except (ValueError, KeyError, OSError, TypeError) as error:
+        result = {"urteil": "nicht entscheidbar", "fehler": str(error)}
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+

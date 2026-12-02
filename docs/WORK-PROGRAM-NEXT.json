@@ -446,7 +446,7 @@
         8
       ],
       "name": "Break down the memory of the lexical index",
-      "status": "stage_1_measured_stage_2_closed_as_negative_result_stage_3_as_a_micro_study_first",
+      "status": "stage_3_pre_study_go_for_seq_tree_product_design_as_text",
       "depends_on": [
         "ASSET1"
       ],
@@ -456,11 +456,13 @@
       "evidence": [
         "docs/measurements/optimization-2026-11-30/index-memory-breakdown/",
         "docs/measurements/optimization-2026-11-30/document-term-slice/",
-        "docs/measurements/optimization-2026-11-30/term-lookup-microbenchmark/"
+        "docs/measurements/optimization-2026-11-30/term-lookup-microbenchmark/",
+        "docs/measurements/optimization-2026-12-02/postings-forms/"
       ],
       "result": "Stage 2 candidate 009f051 (sorted boxed slice per document) against fbd9ff3 under rule 3521c4ba: live heap -3.7 % to -38.4 % in 8 of 8 shapes, all 24 pooled p95 cost limits held (largest 1.086). Not accepted: the pooled search limit was blind to short queries; the median of a one-term search rose by more than 10 % in 10 of 16 cells and of a 32-term search in 12 of 16 (up to 1.36). Two lookup micro-benchmarks followed (2026-11-30). Under the go criterion of rule 98cb835b (median at most 1.15 times BTreeMap::get in each of 70 cells) none of six flat lookup routines passed: 12 to 28 cells above the limit, largest ratios 2.78 to 10.45. Stage 2 is closed; the term table stays a BTreeMap.",
       "proposal": "Stage 3 starts with a micro study with a go criterion fixed before the first sample, which bounds the cost of short queries per case and not only pooled. A change of the core layout follows only on a go.",
-      "next": "Postings pre-study (rule 4f6b08be) paused: separate program starts cannot resolve its read limit of 1.05 on this host (MEAS1); redesign so that all forms run inside one process in alternation, then freeze anew."
+      "next": "Product design as text first: ordinal reuse and a bound under churn, a defined error instead of a panic at ordinal exhaustion, no silent narrowing of frequencies, every place where candidate order could show, shared-index clone cost, unchanged JSON and cache bytes. Then a differential test against the present structure and a product measurement inside one process against the previous version; read limit 1.05 per cell median, short queries included.",
+      "stage_3": "2026-12-02, lab pre-study inside one process under rule fe3477e7 (15 timing and 3 heap processes, 27,900 samples, control 0.9976 to 1.0020): a B-tree from 32-bit ordinal to 32-bit frequency per term (seq_tree) held all 39 cells against today's tree: append 0.413 to 0.459, middle insert/remove 0.353 to 0.379, replace 0.491 to 0.535, reads 0.268 to 0.965, postings heap on base 0.434 including ordinal table and register. A sorted vector (pairs) missed all 15 write cells. Lab structures on synthetic corpora, not a product gain."
     },
     {
       "id": "OPT02",
@@ -930,7 +932,7 @@
       ]
     }
   ],
-  "next_action": "0.6.5 to 0.6.11 are published and closed. OPT14 is closed; MEAS1 showed that separate program files of identical code differ by up to 8 % on this host, so comparisons run inside one process where possible. Next: the OPT03 postings pre-study inside one process (rule fe3477e7, about four hours, in a quiet window). SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.11 are published and closed. OPT14 is closed. The OPT03 postings pre-study gave a go for a product design of ordinal-keyed postings (seq_tree); the design is written as text and reviewed before any product code. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/measurements/optimization-2026-12-01/README.md",
   "current_release_receipt": "docs/validation-0.6.11/RELEASE.md",

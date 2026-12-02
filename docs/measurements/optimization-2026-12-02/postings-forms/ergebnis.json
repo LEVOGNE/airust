@@ -1,0 +1,963 @@
+{
+  "urteil": "Go",
+  "formen": {
+    "pairs": {
+      "umfang": "alle 39 Zeitzellen und Heap",
+      "urteil": "kein Go",
+      "verfehlt": [
+        "base/write_insert_remove",
+        "base/write_high_df",
+        "base/write_append",
+        "base/write_append_high_df",
+        "base/write_replace",
+        "long_documents/write_insert_remove",
+        "long_documents/write_high_df",
+        "long_documents/write_append",
+        "long_documents/write_append_high_df",
+        "long_documents/write_replace",
+        "more_documents/write_insert_remove",
+        "more_documents/write_high_df",
+        "more_documents/write_append",
+        "more_documents/write_append_high_df",
+        "more_documents/write_replace"
+      ],
+      "unklar": [],
+      "heap_base_ratio": 0.6451181868539229,
+      "langsamere_zellen": [
+        "base/write_insert_remove",
+        "base/write_high_df",
+        "base/write_append",
+        "base/write_append_high_df",
+        "base/write_replace",
+        "long_documents/write_insert_remove",
+        "long_documents/write_high_df",
+        "long_documents/write_append",
+        "long_documents/write_replace",
+        "more_documents/write_insert_remove",
+        "more_documents/write_high_df",
+        "more_documents/write_append",
+        "more_documents/write_append_high_df",
+        "more_documents/write_replace"
+      ]
+    },
+    "seq_tree": {
+      "umfang": "alle 39 Zeitzellen und Heap",
+      "urteil": "Go",
+      "verfehlt": [],
+      "unklar": [],
+      "heap_base_ratio": 0.43383986857597895,
+      "langsamere_zellen": []
+    },
+    "ordinal_pairs": {
+      "umfang": "Lesen und Heap",
+      "urteil": "kein Go",
+      "verfehlt": [
+        "more_documents/iterate_df100"
+      ],
+      "unklar": [],
+      "heap_base_ratio": 0.17410544601603903,
+      "langsamere_zellen": [
+        "more_documents/iterate_df100",
+        "more_documents/collect_w1"
+      ]
+    }
+  },
+  "zellen": {
+    "base/write_insert_remove": {
+      "tree2_over_tree": 0.9997249081702129,
+      "control_ok": true,
+      "limit": 1.1,
+      "forms": {
+        "pairs": {
+          "ratio": 1.6519250270729686,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.37904789828618457,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/write_high_df": {
+      "tree2_over_tree": 1.0001058232903322,
+      "control_ok": true,
+      "limit": 1.1,
+      "forms": {
+        "pairs": {
+          "ratio": 1.818075024313389,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.37269890656474713,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/write_append": {
+      "tree2_over_tree": 1.0006834929473876,
+      "control_ok": true,
+      "limit": 0.85,
+      "forms": {
+        "pairs": {
+          "ratio": 1.040260020933175,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.4449749670708019,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/write_append_high_df": {
+      "tree2_over_tree": 1.0003815295934522,
+      "control_ok": true,
+      "limit": 0.85,
+      "forms": {
+        "pairs": {
+          "ratio": 1.0361472633319482,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.43496475711510163,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/write_replace": {
+      "tree2_over_tree": 1.000194886324615,
+      "control_ok": true,
+      "limit": 1.1,
+      "forms": {
+        "pairs": {
+          "ratio": 1.803359995443407,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.4909476451176479,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/iterate_df1": {
+      "tree2_over_tree": 1.0018248190908394,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.7570721739559882,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.7311343437416246,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.77969370616233,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/iterate_df10": {
+      "tree2_over_tree": 0.999746469311968,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.7454676889249569,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.6938959560090858,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.8094009834805086,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/iterate_df100": {
+      "tree2_over_tree": 0.9990513984443234,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.7747496689370607,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.7580148951457567,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.897012185419093,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/iterate_df1000": {
+      "tree2_over_tree": 1.0007661195881388,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.7498554716025342,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.6561285488608778,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.8411785864775775,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/iterate_df10000": {
+      "tree2_over_tree": 0.9987094197743674,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.585739194571233,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.6153225657870808,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.6711744196724077,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/collect_w1": {
+      "tree2_over_tree": 1.0000699012334602,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.6901219013642399,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.8518405025705137,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.9156779635553168,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/collect_w3": {
+      "tree2_over_tree": 0.999377332248307,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.8108717463580389,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.6322666970288858,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.9209438166621738,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "base/collect_w32": {
+      "tree2_over_tree": 0.9994841539201259,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.795556624668757,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.29078376333791495,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.8006446359212082,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/write_insert_remove": {
+      "tree2_over_tree": 1.0005472408158451,
+      "control_ok": true,
+      "limit": 1.1,
+      "forms": {
+        "pairs": {
+          "ratio": 1.5398790554733,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.37692716260973774,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/write_high_df": {
+      "tree2_over_tree": 1.0000352466636877,
+      "control_ok": true,
+      "limit": 1.1,
+      "forms": {
+        "pairs": {
+          "ratio": 1.6283898639915027,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.37705379268319983,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/write_append": {
+      "tree2_over_tree": 0.9998979148140832,
+      "control_ok": true,
+      "limit": 0.85,
+      "forms": {
+        "pairs": {
+          "ratio": 1.0017167826114068,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.4590027011681343,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/write_append_high_df": {
+      "tree2_over_tree": 1.000402517295843,
+      "control_ok": true,
+      "limit": 0.85,
+      "forms": {
+        "pairs": {
+          "ratio": 0.9993592773058072,
+          "above_one": false,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.45088181147857886,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/write_replace": {
+      "tree2_over_tree": 0.9998587679833305,
+      "control_ok": true,
+      "limit": 1.1,
+      "forms": {
+        "pairs": {
+          "ratio": 1.6888653354502499,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.5351450425194415,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/iterate_df1": {
+      "tree2_over_tree": 0.9976300875837197,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.7544041657446705,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.732103414250562,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.7834158761544497,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/iterate_df10": {
+      "tree2_over_tree": 0.9991980050470569,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.7714213776253176,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.713240147981372,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.838935277581951,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/iterate_df100": {
+      "tree2_over_tree": 0.9999816221236244,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.768788504643872,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.7115225197672839,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.8642924158824097,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/iterate_df1000": {
+      "tree2_over_tree": 1.0001806703657508,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.750870718289305,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.6605046439719215,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.829623299867579,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/iterate_df10000": {
+      "tree2_over_tree": 1.001529214403139,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.6596849459479356,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.6219289322452431,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.7406824432316488,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/collect_w1": {
+      "tree2_over_tree": 0.9998419621142111,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.6278138491835987,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.7455864166589891,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.7778037812085464,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/collect_w3": {
+      "tree2_over_tree": 1.0002992016281846,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.8230069961435398,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.6276589636586828,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.8344864245457252,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "long_documents/collect_w32": {
+      "tree2_over_tree": 0.9990994289173105,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.7683429839389423,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.33211900830904323,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.7689280069853609,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/write_insert_remove": {
+      "tree2_over_tree": 1.0000114381604297,
+      "control_ok": true,
+      "limit": 1.1,
+      "forms": {
+        "pairs": {
+          "ratio": 1.8563621286865353,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.3688015889868067,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/write_high_df": {
+      "tree2_over_tree": 0.999901066145131,
+      "control_ok": true,
+      "limit": 1.1,
+      "forms": {
+        "pairs": {
+          "ratio": 3.325713103998667,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.35317159549474947,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/write_append": {
+      "tree2_over_tree": 1.0005391446118614,
+      "control_ok": true,
+      "limit": 0.85,
+      "forms": {
+        "pairs": {
+          "ratio": 1.0279419185408147,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.42021221487802835,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/write_append_high_df": {
+      "tree2_over_tree": 1.0000578235352262,
+      "control_ok": true,
+      "limit": 0.85,
+      "forms": {
+        "pairs": {
+          "ratio": 1.0219894176384476,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.41347790288657194,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/write_replace": {
+      "tree2_over_tree": 0.9998363938882415,
+      "control_ok": true,
+      "limit": 1.1,
+      "forms": {
+        "pairs": {
+          "ratio": 2.917205703250376,
+          "above_one": true,
+          "verdict": "verfehlt"
+        },
+        "seq_tree": {
+          "ratio": 0.521253402904306,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/iterate_df1": {
+      "tree2_over_tree": 1.0013122006529993,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.7581507823091957,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.734355506155097,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.7791607947120126,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/iterate_df10": {
+      "tree2_over_tree": 1.0003847627146423,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.7583811912399758,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.7070437509998385,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.8262566665558955,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/iterate_df100": {
+      "tree2_over_tree": 0.9997906843386236,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.785933928701011,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.8534073686715941,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 1.0547652649707797,
+          "above_one": true,
+          "verdict": "verfehlt"
+        }
+      }
+    },
+    "more_documents/iterate_df1000": {
+      "tree2_over_tree": 1.000208339320863,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.750403124280407,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.6468008562001334,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.8542039036040484,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/iterate_df10000": {
+      "tree2_over_tree": 1.001979906303184,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.5846597495078197,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.5886248136564232,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.710361553876191,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/collect_w1": {
+      "tree2_over_tree": 1.000415065322454,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.7151670850741622,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.9650699761451482,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 1.0137484842135174,
+          "above_one": true,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/collect_w3": {
+      "tree2_over_tree": 1.0005843369457303,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.8008420610764543,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.6576126428061362,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.9526161786879787,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    },
+    "more_documents/collect_w32": {
+      "tree2_over_tree": 0.9995813648588348,
+      "control_ok": true,
+      "limit": 1.05,
+      "forms": {
+        "pairs": {
+          "ratio": 0.8097783324750951,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "seq_tree": {
+          "ratio": 0.267933743874321,
+          "above_one": false,
+          "verdict": "bestanden"
+        },
+        "ordinal_pairs": {
+          "ratio": 0.8818265983002191,
+          "above_one": false,
+          "verdict": "bestanden"
+        }
+      }
+    }
+  },
+  "heap": {
+    "base": {
+      "tree": {
+        "ordinal_table_bytes": 0,
+        "postings": 803290,
+        "postings_heap_bytes": 38748472,
+        "postings_heap_bytes_after_shrink": 38748472,
+        "registered_documents": 0
+      },
+      "tree2": {
+        "ordinal_table_bytes": 0,
+        "postings": 803290,
+        "postings_heap_bytes": 38748472,
+        "postings_heap_bytes_after_shrink": 38748472,
+        "registered_documents": 0
+      },
+      "pairs": {
+        "ordinal_table_bytes": 0,
+        "postings": 803290,
+        "postings_heap_bytes": 24997344,
+        "postings_heap_bytes_after_shrink": 19278960,
+        "registered_documents": 0
+      },
+      "seq_tree": {
+        "ordinal_table_bytes": 0,
+        "postings": 803290,
+        "postings_heap_bytes": 16810632,
+        "postings_heap_bytes_after_shrink": 16810632,
+        "registered_documents": 20000
+      },
+      "ordinal_pairs": {
+        "ordinal_table_bytes": 320000,
+        "postings": 803290,
+        "postings_heap_bytes": 6746320,
+        "postings_heap_bytes_after_shrink": 6746320,
+        "registered_documents": 0
+      }
+    },
+    "long_documents": {
+      "tree2": {
+        "ordinal_table_bytes": 0,
+        "postings": 774945,
+        "postings_heap_bytes": 37394680,
+        "postings_heap_bytes_after_shrink": 37394680,
+        "registered_documents": 0
+      },
+      "pairs": {
+        "ordinal_table_bytes": 0,
+        "postings": 774945,
+        "postings_heap_bytes": 24800736,
+        "postings_heap_bytes_after_shrink": 18598680,
+        "registered_documents": 0
+      },
+      "seq_tree": {
+        "ordinal_table_bytes": 0,
+        "postings": 774945,
+        "postings_heap_bytes": 15264912,
+        "postings_heap_bytes_after_shrink": 15264912,
+        "registered_documents": 5000
+      },
+      "ordinal_pairs": {
+        "ordinal_table_bytes": 80000,
+        "postings": 774945,
+        "postings_heap_bytes": 6279560,
+        "postings_heap_bytes_after_shrink": 6279560,
+        "registered_documents": 0
+      },
+      "tree": {
+        "ordinal_table_bytes": 0,
+        "postings": 774945,
+        "postings_heap_bytes": 37394680,
+        "postings_heap_bytes_after_shrink": 37394680,
+        "registered_documents": 0
+      }
+    },
+    "more_documents": {
+      "pairs": {
+        "ordinal_table_bytes": 0,
+        "postings": 889320,
+        "postings_heap_bytes": 28143072,
+        "postings_heap_bytes_after_shrink": 21343680,
+        "registered_documents": 0
+      },
+      "seq_tree": {
+        "ordinal_table_bytes": 0,
+        "postings": 889320,
+        "postings_heap_bytes": 22529200,
+        "postings_heap_bytes_after_shrink": 22529200,
+        "registered_documents": 80000
+      },
+      "ordinal_pairs": {
+        "ordinal_table_bytes": 1280000,
+        "postings": 889320,
+        "postings_heap_bytes": 8394560,
+        "postings_heap_bytes_after_shrink": 8394560,
+        "registered_documents": 0
+      },
+      "tree": {
+        "ordinal_table_bytes": 0,
+        "postings": 889320,
+        "postings_heap_bytes": 42963624,
+        "postings_heap_bytes_after_shrink": 42963624,
+        "registered_documents": 0
+      },
+      "tree2": {
+        "ordinal_table_bytes": 0,
+        "postings": 889320,
+        "postings_heap_bytes": 42963624,
+        "postings_heap_bytes_after_shrink": 42963624,
+        "registered_documents": 0
+      }
+    }
+  }
+}

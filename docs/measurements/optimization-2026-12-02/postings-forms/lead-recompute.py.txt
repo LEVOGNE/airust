@@ -1,0 +1,87 @@
+import json
+import sys
+from fractions import Fraction
+from pathlib import Path
+
+
+class Check:
+    SHAPES = ["base", "long_documents", "more_documents"]
+    ARMS = ["tree2", "pairs", "seq_tree", "ordinal_pairs"]
+    APPEND = {"write_append", "write_append_high_df"}
+    WRITE = {"write_insert_remove", "write_high_df", "write_replace"}
+
+    def __init__(self, root):
+        self.root = Path(root)
+
+    @staticmethod
+    def median(values):
+        ordered = sorted(values)
+        n = len(ordered)
+        return ordered[n // 2] if n % 2 else (ordered[n // 2 - 1] + ordered[n // 2]) / 2
+
+    def limit(self, case):
+        if case in self.APPEND:
+            return Fraction(85, 100)
+        if case in self.WRITE:
+            return Fraction(110, 100)
+        return Fraction(105, 100)
+
+    def process(self, shape, number):
+        cells = {}
+        for line in (self.root / f"series-{shape}-{number}.jsonl").read_text().splitlines():
+            row = json.loads(line)
+            per_op = Fraction(row["ns"], row["units"] * row["repeats"])
+            cells.setdefault(row["case"], {}).setdefault(row["arm"], []).append(per_op)
+        return cells
+
+    def timing(self):
+        ratios = {}
+        counts = set()
+        for shape in self.SHAPES:
+            per_process = [self.process(shape, n) for n in range(5)]
+            for case in per_process[0]:
+                for arm in self.ARMS:
+                    values = []
+                    for cells in per_process:
+                        if arm not in cells[case]:
+                            continue
+                        counts.add(len(cells[case][arm]))
+                        values.append(self.median(cells[case][arm]) / self.median(cells[case]["tree"]))
+                    if values:
+                        ratios[(shape, case, arm)] = self.median(values)
+        return ratios, counts
+
+    def heap(self):
+        out = {}
+        for shape in self.SHAPES:
+            rows = [json.loads(l) for l in (self.root / f"heap-{shape}-0.jsonl").read_text().splitlines()]
+            base = next(r for r in rows if r["arm"] == "tree")["heap"]["postings_heap_bytes"]
+            for row in rows:
+                h = row["heap"]
+                total = h["postings_heap_bytes"]
+                shrunk = h["postings_heap_bytes_after_shrink"]
+                out[(shape, row["arm"])] = (total, round(total / base, 4), round(shrunk / base, 4), h["ordinal_table_bytes"])
+        return out
+
+    def report(self):
+        ratios, counts = self.timing()
+        print("samples per arm, cell and process:", counts, "cells:", len({(s, c) for s, c, _ in ratios}))
+        control = [float(v) for (s, c, a), v in ratios.items() if a == "tree2"]
+        print(f"control tree2/tree {min(control):.4f} .. {max(control):.4f}")
+        for arm in ("pairs", "seq_tree", "ordinal_pairs"):
+            misses = []
+            groups = {"read": [], "write": [], "append": []}
+            for (s, c, a), v in ratios.items():
+                if a != arm:
+                    continue
+                kind = "append" if c in self.APPEND else "write" if c in self.WRITE else "read"
+                groups[kind].append(float(v))
+                if v > self.limit(c):
+                    misses.append((s, c, round(float(v), 4)))
+            print(arm, {k: (round(min(v), 3), round(max(v), 3), len(v)) for k, v in groups.items() if v}, "misses", len(misses), misses[:4])
+        for key, value in sorted(self.heap().items()):
+            print("heap", key, value)
+
+
+if __name__ == "__main__":
+    Check(sys.argv[1]).report()

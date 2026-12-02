@@ -1,6 +1,6 @@
 # Optimization measurements of 2026-12-02
 
-`OPT14`: scoring long queries from the posting merge. Two candidates, each measured once under a rule frozen before its first sample, with a control arm. Neither is adopted. The series also showed a measurement artifact of the method itself, which a third series without candidates examined (`MEAS1`).
+`OPT14`: scoring long queries from the posting merge, and `OPT03` stage 3: storage forms for postings. For `OPT14` two candidates, each measured once under a rule frozen before its first sample, with a control arm. Neither is adopted. The series also showed a measurement artifact of the method itself, which a third series without candidates examined (`MEAS1`).
 
 The candidates and measuring programs were written by a second automated agent. The lead developer and a review thread read and confirmed each rule before its run and recomputed the deciding figures from the raw samples. This is the project's own work, not independent review.
 
@@ -61,3 +61,32 @@ Directory: [measurement-placement](measurement-placement/). Rule `61b8a0be…`, 
 - **M1 confirms the bias** (criterion fixed before the run: a ratio outside [1/1.05, 1.05]). Copies of one program, started from fixed files, differ by up to 8 % in this program, in a direction that stays the same across rounds.
 - **M2 fails its criterion** (every ratio within [0.97, 1.03]). Randomizing the start removes most of the shift in `long_documents`, but not in `base`. The study does not separate file placement, path length and environment.
 - **Consequence, fixed before the run:** `OPT14` stays closed; candidate B2 gets no further series. For future comparisons of separate program files on this host, a cost limit of 1.10 per cell is close to what the method can resolve in such cells; rules must keep the per-cell control band and, where possible, compare the forms inside one process.
+
+## Storage forms for postings, compared inside one process (`OPT03` stage 3, go for a design)
+
+Directory: [postings-forms](postings-forms/). Rule `fe3477e7…`, frozen at 2026-12-02T08:42:57Z, before the first sample of the main series; cells and limits come from the earlier rule text kept as [rule-cells-and-limits.de.md](postings-forms/rule-cells-and-limits.de.md). This is a lab study of data structures on synthetic corpora. It decides whether a product design is worth writing; it measures no product code and proves no product gain.
+
+**Why inside one process.** After `MEAS1`, forms are no longer compared across program starts. One lab program builds every form from the same inputs and times them in rotation; each sample builds a fresh index of its form. Ratios are formed only within a process, against the present tree of the same process. The control is the same tree code run a second time in that process. A pilot of 97 seconds on nine control cells, whose values were not used for any limit, showed the control within 0.994 to 1.010. The main rule had been written before the pilot; afterwards, and before the first main sample, only the time limit per process and the waiting between processes were changed.
+
+**Forms.** `tree` is today's postings list per term, a B-tree from document ID (`Arc<str>`) to frequency. `pairs` is a sorted vector of ID and frequency. `seq_tree` is a B-tree from a 32-bit ordinal to a 32-bit frequency, with one table from ordinal to document ID and a register from ID to ordinal for the whole index. `ordinal_pairs` is a read-only sorted array of ordinal and frequency.
+
+**Run.** 15 timing processes (three corpora, five each) and three heap-counting processes, one at a time, 13:20 to 16:06 Berlin time on 2026-12-02; 31 samples per form, cell and process, 27,900 timed samples; every sample matched the oracle; 1-minute load before a process 0.16 to 1.06, no waiting.
+
+| Cell (three corpora each) | Limit | `seq_tree` / `tree` | `pairs` / `tree` |
+| --- | ---: | ---: | ---: |
+| Append documents (2 cells) | 0.85 | 0.413 to 0.459 | 0.999 to 1.040 |
+| Insert and remove in the middle, frequent terms (2 cells) | 1.10 | 0.353 to 0.379 | 1.540 to 3.326 |
+| Replace documents | 1.10 | 0.491 to 0.535 | 1.689 to 2.917 |
+| Walk one postings list, 1 to 10,000 documents (5 cells) | 1.05 | 0.589 to 0.853 | 0.585 to 0.786 |
+| Collect candidates for 1 word | 1.05 | 0.746 to 0.965 | 0.628 to 0.715 |
+| Collect candidates for 3 words | 1.05 | 0.628 to 0.658 | 0.801 to 0.823 |
+| Collect candidates for 32 words | 1.05 | 0.268 to 0.332 | 0.768 to 0.810 |
+| Live heap of the postings, `base` corpus | 0.70 | 0.434 | 0.645 |
+
+- **Control:** the second run of the tree code lay between 0.9976 and 1.0020 of the first in all 39 cells (band 0.97 to 1.03), far tighter than between separate program files.
+- **`seq_tree`: go.** All 39 timing cells and the heap limit hold; no cell was slower than the tree. Its heap figure includes the ordinal table and the register (38.7 MB for the tree, 16.8 MB for `seq_tree` on 803,290 postings of 20,000 documents; 0.408 and 0.524 on the two other corpora).
+- **`pairs`: no go.** It misses all 15 write cells; appending is not faster than the tree and changes in the middle cost 1.5 to 3.3 times as much.
+- **`ordinal_pairs`:** one read cell at 1.0548 against the limit of 1.05; as a read-only form it carries no design on its own.
+- Recomputed from the raw samples by the lead developer ([script](postings-forms/lead-recompute.py.txt)) and by the review thread; both match the frozen evaluation ([result](postings-forms/ergebnis.json)).
+
+**What the lab form leaves open, read from its code.** Ordinals are never reused: deleting and creating documents lets the ordinal table grow without bound, running out of 32-bit ordinals is a panic, and frequencies are narrowed to 32 bits without a check. The lab's read cells collect candidates and frequencies; they do not include looking up documents, scoring or the tie-break by ID. Candidates arrive in ordinal order instead of ID order; the product's top-k selection already breaks ties by ID, but every other place where that order could show has to be listed and tested. A product design, as text first, has to answer these points; product code and a product measurement, again inside one process with the previous version as its reference, follow only after that.

@@ -1,0 +1,81 @@
+import argparse
+import json
+import os
+import subprocess
+import time
+from collections import defaultdict
+from datetime import datetime, timezone
+
+from auswerten import ROOT, Study
+
+PROCESS_TIMEOUT_SECONDS = 2_700
+WAIT_POLL_SECONDS = 15
+WAIT_LIMIT_SECONDS = 3_600
+
+
+class Campaign:
+    def __init__(self, mode):
+        self.mode = mode
+        self.out = ROOT / ("pilotlauf" if mode == "pilot" else "hauptreihe")
+        self.study = Study()
+        self.locks = [ROOT.parents[3] / project / ".testctl/lock" for project in ("airust", "airust-opt", "<other-project>")]
+
+    def busy(self):
+        for lock in self.locks:
+            if lock.exists():
+                return f"Teststeuerung aktiv: {lock}"
+        check = subprocess.run([ROOT / "preflight.sh", "--work"], capture_output=True, text=True,
+                               env=dict(os.environ, OPT14_DRIVER_PID=str(os.getpid())))
+        return None if check.returncode == 0 else f"fremder Lauf aktiv: {check.stdout.strip()}"
+
+    def idle(self, wait=False):
+        waited, reasons = 0, []
+        while (reason := self.busy()) is not None:
+            if not wait:
+                raise RuntimeError(reason)
+            if waited >= WAIT_LIMIT_SECONDS:
+                raise RuntimeError(f"nach {waited} s Warten weiter belegt: {reason}")
+            if not reasons or reasons[-1] != reason:
+                reasons.append(reason)
+            time.sleep(WAIT_POLL_SECONDS)
+            waited += WAIT_POLL_SECONDS
+        return {"utc": datetime.now(timezone.utc).isoformat(), "last": os.getloadavg(), "gewartet_s": waited, "wartegruende": reasons}
+
+    def run(self, approval):
+        if self.mode == "series":
+            subprocess.run(["sha256sum", "--quiet", "-c", "frozen.sha256"], cwd=ROOT, check=True)
+        self.idle()
+        self.out.mkdir()
+        (self.out / "freigabe.txt").write_text(approval + "\n")
+        times, heaps = defaultdict(list), {}
+        with (self.out / "prozesse.jsonl").open("x") as journal:
+            for kind, shape, run in self.study.plan(self.mode):
+                raw = self.out / f"{kind}-{shape}-{run}.jsonl"
+                binary = ROOT / "bin" / ("heap" if kind == "heap" else "paired")
+                record = {"modus": kind, "shape": shape, "runde": run, "datei": raw.name, "vor": self.idle(wait=True)}
+                try:
+                    with raw.open("x") as out, raw.with_suffix(".stderr").open("x") as err:
+                        process = subprocess.run([binary, kind, shape, str(run)], stdout=out, stderr=err, timeout=PROCESS_TIMEOUT_SECONDS)
+                    record["exit"] = process.returncode
+                    process.check_returncode()
+                    rows = self.study.rows(raw)
+                    if kind == "heap":
+                        heaps[shape] = self.study.heap(rows, shape)
+                    else:
+                        times[shape].append(self.study.process(rows, kind, shape, run))
+                finally:
+                    record.update(ende=datetime.now(timezone.utc).isoformat(), last=os.getloadavg())
+                    print(json.dumps(record), file=journal, flush=True)
+        result = self.study.report(self.mode, times, heaps)
+        (self.out / "ergebnis.json").write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("modus", choices=("pilot", "series"))
+    parser.add_argument("--freigabe", required=True)
+    args = parser.parse_args()
+    if not args.freigabe.strip():
+        parser.error("Die ausdrückliche Freigabe mit Uhrzeit fehlt.")
+    Campaign(args.modus).run(args.freigabe)
+

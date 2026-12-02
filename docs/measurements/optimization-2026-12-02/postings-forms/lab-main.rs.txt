@@ -1,0 +1,1007 @@
+#![forbid(unsafe_code)]
+#![cfg_attr(feature = "heap", allow(dead_code))]
+use serde_json::json;
+#[cfg(feature = "heap")]
+use serde_json::Value;
+use std::collections::{BTreeMap, BinaryHeap, HashMap};
+use std::hint::black_box;
+use std::sync::Arc;
+use std::time::Instant;
+
+#[cfg(feature = "heap")]
+#[global_allocator]
+static ALLOC: dhat::Alloc = dhat::Alloc;
+
+const SAMPLES: usize = 31;
+
+#[derive(Clone, Copy)]
+enum Write {
+    Middle(bool),
+    Append(bool),
+    Replace,
+}
+
+const WRITES: [(&str, Write); 5] = [
+    ("write_insert_remove", Write::Middle(false)),
+    ("write_high_df", Write::Middle(true)),
+    ("write_append", Write::Append(false)),
+    ("write_append_high_df", Write::Append(true)),
+    ("write_replace", Write::Replace),
+];
+
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Insert,
+    Update,
+    Remove,
+}
+
+struct DocumentOperation {
+    id: Arc<str>,
+    mode: Mode,
+    terms: Vec<(String, Option<usize>)>,
+}
+
+struct WriteCase {
+    timed: Vec<DocumentOperation>,
+    restore: Vec<DocumentOperation>,
+    units: usize,
+    unit: &'static str,
+}
+
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
+        (self.0 >> 33) as usize
+    }
+}
+
+struct Corpus {
+    hash_state: std::collections::hash_map::RandomState,
+    ids: Vec<Arc<str>>,
+    terms: BTreeMap<String, Vec<(usize, usize)>>,
+    names: Vec<String>,
+    documents: Vec<Vec<(usize, usize)>>,
+    high: Vec<String>,
+}
+
+impl Corpus {
+    fn new(shape: &str) -> Self {
+        let (docs, words) = match shape {
+            "base" => (20_000, 40),
+            "long_documents" => (5_000, 160),
+            "more_documents" => (80_000, 10),
+            _ => panic!("shape must be base | long_documents | more_documents"),
+        };
+        let vocab: Vec<String> = (0..2_000)
+            .map(|n| {
+                let mut word = format!("w{n:x}");
+                word.push_str(&"q".repeat(6 - word.len()));
+                word
+            })
+            .collect();
+        let mut rng = Rng(0x0003_5eed ^ 2_000);
+        let ids: Vec<Arc<str>> = (0..docs)
+            .map(|i| Arc::from(format!("doc-{i:07}")))
+            .collect();
+        let mut terms: BTreeMap<String, BTreeMap<usize, usize>> = BTreeMap::new();
+        for doc in 0..docs {
+            for _ in 0..words {
+                *terms
+                    .entry(vocab[rng.next() % vocab.len()].clone())
+                    .or_default()
+                    .entry(doc)
+                    .or_default() += 1;
+            }
+        }
+        let mut high = Vec::new();
+        for df in [1usize, 10, 100, 1_000, 10_000] {
+            let df = df.min(docs);
+            let step = docs / df;
+            terms.insert(
+                format!("df{df:05}"),
+                (0..df).map(|k| (k * step, 1)).collect(),
+            );
+            high = vec![format!("df{df:05}")];
+        }
+        if shape == "more_documents" {
+            terms.insert("dfall".to_owned(), (0..docs).map(|doc| (doc, 1)).collect());
+            high.push("dfall".to_owned());
+        }
+        let terms: BTreeMap<String, Vec<(usize, usize)>> = terms
+            .into_iter()
+            .map(|(term, docs)| (term, docs.into_iter().collect()))
+            .collect();
+        let names: Vec<String> = terms.keys().cloned().collect();
+        let mut documents = vec![Vec::new(); docs];
+        for (index, postings) in terms.values().enumerate() {
+            for &(doc, count) in postings {
+                documents[doc].push((index, count));
+            }
+        }
+        Self {
+            hash_state: std::collections::hash_map::RandomState::new(),
+            ids,
+            terms,
+            names,
+            documents,
+            high,
+        }
+    }
+}
+
+trait Postings: Sized {
+    type Key<'a>: Ord + Copy
+    where
+        Self: 'a;
+    type Keys<'a>: Iterator<Item = Self::Key<'a>>
+    where
+        Self: 'a;
+    fn empty() -> Self;
+    fn collected(_: &[(usize, usize)]) -> Option<Self> {
+        None
+    }
+    #[cfg_attr(not(feature = "heap"), allow(dead_code))]
+    fn shrink(&mut self) {}
+    fn len(&self) -> usize;
+    fn keys<'a>(&'a self, ids: &'a Ordinals) -> Self::Keys<'a>;
+    fn frequencies<'a>(&'a self, ids: &'a Ordinals, candidates: &[Self::Key<'a>]) -> usize;
+    fn id<'a>(ids: &'a Ordinals, key: Self::Key<'a>) -> &'a Arc<str>;
+    fn ordinal(_: &mut Ordinals, _: &Arc<str>, _: Mode) -> u32 {
+        0
+    }
+    fn retire(_: &mut Ordinals, _: &Arc<str>) {}
+    fn write(&mut self, id: &Arc<str>, ordinal: u32, count: Option<usize>) -> bool;
+}
+
+struct Ordinals {
+    ids: Vec<Arc<str>>,
+    sequence: Vec<Arc<str>>,
+    registry: BTreeMap<Arc<str>, u32>,
+}
+
+struct Tree(BTreeMap<Arc<str>, usize>);
+
+impl Postings for Tree {
+    type Key<'a> = &'a Arc<str>;
+    type Keys<'a> = std::collections::btree_map::Keys<'a, Arc<str>, usize>;
+    fn write(&mut self, id: &Arc<str>, _: u32, count: Option<usize>) -> bool {
+        match count {
+            Some(count) => self.0.insert(Arc::clone(id), count).is_none(),
+            None => self.0.remove(id.as_ref()).is_some(),
+        }
+    }
+    fn empty() -> Self {
+        Self(BTreeMap::new())
+    }
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+    fn keys<'a>(&'a self, _: &'a Ordinals) -> Self::Keys<'a> {
+        self.0.keys()
+    }
+    fn id<'a>(_: &'a Ordinals, key: Self::Key<'a>) -> &'a Arc<str> {
+        key
+    }
+    fn frequencies<'a>(&'a self, _: &'a Ordinals, candidates: &[&'a Arc<str>]) -> usize {
+        let mut sum = 0;
+        let Some(first) = candidates.first() else {
+            return 0;
+        };
+        let mut rest = self.0.range::<str, _>((
+            std::ops::Bound::Included(first.as_ref()),
+            std::ops::Bound::Unbounded,
+        ));
+        let mut next = rest.next();
+        for id in candidates {
+            let mut skipped = 0;
+            while let Some((key, count)) = next {
+                match key.as_ref().cmp(id.as_ref()) {
+                    std::cmp::Ordering::Equal => {
+                        sum += *count;
+                        next = rest.next();
+                        break;
+                    }
+                    std::cmp::Ordering::Greater => break,
+                    std::cmp::Ordering::Less => {
+                        skipped += 1;
+                        if skipped == 32 {
+                            rest = self.0.range::<str, _>((
+                                std::ops::Bound::Included(id.as_ref()),
+                                std::ops::Bound::Unbounded,
+                            ));
+                            next = rest.next();
+                            skipped = 0;
+                        } else {
+                            next = rest.next();
+                        }
+                    }
+                }
+            }
+        }
+        sum
+    }
+}
+
+struct Pairs(Vec<(Arc<str>, u32)>);
+
+impl Postings for Pairs {
+    type Key<'a> = &'a Arc<str>;
+    type Keys<'a> =
+        std::iter::Map<std::slice::Iter<'a, (Arc<str>, u32)>, fn(&(Arc<str>, u32)) -> &Arc<str>>;
+    fn write(&mut self, id: &Arc<str>, _: u32, count: Option<usize>) -> bool {
+        let at = self
+            .0
+            .partition_point(|(key, _)| key.as_ref() < id.as_ref());
+        let present = self
+            .0
+            .get(at)
+            .is_some_and(|(key, _)| key.as_ref() == id.as_ref());
+        match (count, present) {
+            (Some(count), false) => {
+                self.0.insert(at, (Arc::clone(id), count as u32));
+                true
+            }
+            (None, true) => {
+                self.0.remove(at);
+                true
+            }
+            _ => false,
+        }
+    }
+    fn empty() -> Self {
+        Self(Vec::new())
+    }
+    fn shrink(&mut self) {
+        self.0.shrink_to_fit();
+    }
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+    fn keys<'a>(&'a self, _: &'a Ordinals) -> Self::Keys<'a> {
+        self.0.iter().map(|(id, _)| id)
+    }
+    fn id<'a>(_: &'a Ordinals, key: Self::Key<'a>) -> &'a Arc<str> {
+        key
+    }
+    fn frequencies<'a>(&'a self, _: &'a Ordinals, candidates: &[&'a Arc<str>]) -> usize {
+        let mut sum = 0;
+        let mut at = 0;
+        for id in candidates {
+            let mut skipped = 0;
+            while let Some((key, count)) = self.0.get(at) {
+                match key.as_ref().cmp(id.as_ref()) {
+                    std::cmp::Ordering::Equal => {
+                        sum += *count as usize;
+                        at += 1;
+                        break;
+                    }
+                    std::cmp::Ordering::Greater => break,
+                    std::cmp::Ordering::Less => {
+                        skipped += 1;
+                        if skipped == 32 {
+                            at +=
+                                self.0[at..].partition_point(|(key, _)| key.as_ref() < id.as_ref());
+                            skipped = 0;
+                        } else {
+                            at += 1;
+                        }
+                    }
+                }
+            }
+        }
+        sum
+    }
+}
+
+struct SeqTree(BTreeMap<u32, u32>);
+
+impl Postings for SeqTree {
+    type Key<'a> = u32;
+    type Keys<'a> = std::iter::Copied<std::collections::btree_map::Keys<'a, u32, u32>>;
+    fn write(&mut self, _: &Arc<str>, ordinal: u32, count: Option<usize>) -> bool {
+        match count {
+            Some(count) => self.0.insert(ordinal, count as u32).is_none(),
+            None => self.0.remove(&ordinal).is_some(),
+        }
+    }
+    fn empty() -> Self {
+        Self(BTreeMap::new())
+    }
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+    fn keys<'a>(&'a self, _: &'a Ordinals) -> Self::Keys<'a> {
+        self.0.keys().copied()
+    }
+    fn id<'a>(ids: &'a Ordinals, key: u32) -> &'a Arc<str> {
+        &ids.sequence[key as usize]
+    }
+    fn ordinal(ids: &mut Ordinals, id: &Arc<str>, mode: Mode) -> u32 {
+        if let Some(&ordinal) = ids.registry.get(id.as_ref()) {
+            return ordinal;
+        }
+        assert!(
+            mode == Mode::Insert,
+            "unregistered document outside an insert"
+        );
+        let ordinal = u32::try_from(ids.sequence.len()).expect("ordinal space");
+        ids.sequence.push(Arc::clone(id));
+        ids.registry.insert(Arc::clone(id), ordinal);
+        ordinal
+    }
+    fn retire(ids: &mut Ordinals, id: &Arc<str>) {
+        ids.registry.remove(id.as_ref());
+    }
+    fn frequencies<'a>(&'a self, _: &'a Ordinals, candidates: &[u32]) -> usize {
+        let mut sum = 0;
+        let Some(&first) = candidates.first() else {
+            return 0;
+        };
+        let mut rest = self.0.range(first..);
+        let mut next = rest.next();
+        for &id in candidates {
+            let mut skipped = 0;
+            while let Some((&key, &count)) = next {
+                match key.cmp(&id) {
+                    std::cmp::Ordering::Equal => {
+                        sum += count as usize;
+                        next = rest.next();
+                        break;
+                    }
+                    std::cmp::Ordering::Greater => break,
+                    std::cmp::Ordering::Less => {
+                        skipped += 1;
+                        if skipped == 32 {
+                            rest = self.0.range(id..);
+                            next = rest.next();
+                            skipped = 0;
+                        } else {
+                            next = rest.next();
+                        }
+                    }
+                }
+            }
+        }
+        sum
+    }
+}
+
+struct OrdinalPairs(Box<[(u32, u32)]>);
+
+impl Postings for OrdinalPairs {
+    type Key<'a> = &'a Arc<str>;
+    type Keys<'a> = OrdinalKeys<'a>;
+    fn write(&mut self, _: &Arc<str>, _: u32, _: Option<usize>) -> bool {
+        false
+    }
+    fn empty() -> Self {
+        Self(Box::new([]))
+    }
+    fn collected(docs: &[(usize, usize)]) -> Option<Self> {
+        Some(Self(
+            docs.iter()
+                .map(|&(doc, count)| (doc as u32, count as u32))
+                .collect(),
+        ))
+    }
+    fn len(&self) -> usize {
+        self.0.len()
+    }
+    fn keys<'a>(&'a self, ids: &'a Ordinals) -> Self::Keys<'a> {
+        OrdinalKeys {
+            pairs: self.0.iter(),
+            ids,
+        }
+    }
+    fn id<'a>(_: &'a Ordinals, key: Self::Key<'a>) -> &'a Arc<str> {
+        key
+    }
+    fn frequencies<'a>(&'a self, ids: &'a Ordinals, candidates: &[&'a Arc<str>]) -> usize {
+        let mut sum = 0;
+        let mut at = 0;
+        for id in candidates {
+            let mut skipped = 0;
+            while let Some((ordinal, count)) = self.0.get(at) {
+                match ids.ids[*ordinal as usize].as_ref().cmp(id.as_ref()) {
+                    std::cmp::Ordering::Equal => {
+                        sum += *count as usize;
+                        at += 1;
+                        break;
+                    }
+                    std::cmp::Ordering::Greater => break,
+                    std::cmp::Ordering::Less => {
+                        skipped += 1;
+                        if skipped == 32 {
+                            at += self.0[at..].partition_point(|(ordinal, _)| {
+                                ids.ids[*ordinal as usize].as_ref() < id.as_ref()
+                            });
+                            skipped = 0;
+                        } else {
+                            at += 1;
+                        }
+                    }
+                }
+            }
+        }
+        sum
+    }
+}
+
+struct OrdinalKeys<'a> {
+    pairs: std::slice::Iter<'a, (u32, u32)>,
+    ids: &'a Ordinals,
+}
+
+impl<'a> Iterator for OrdinalKeys<'a> {
+    type Item = &'a Arc<str>;
+    fn next(&mut self) -> Option<Self::Item> {
+        self.pairs
+            .next()
+            .map(|(ordinal, _)| &self.ids.ids[*ordinal as usize])
+    }
+}
+
+struct Cursor<K: Ord, I: Iterator<Item = K>> {
+    id: K,
+    rest: I,
+}
+
+impl<K: Ord, I: Iterator<Item = K>> PartialEq for Cursor<K, I> {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+impl<K: Ord, I: Iterator<Item = K>> Eq for Cursor<K, I> {}
+impl<K: Ord, I: Iterator<Item = K>> PartialOrd for Cursor<K, I> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+impl<K: Ord, I: Iterator<Item = K>> Ord for Cursor<K, I> {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        other.id.cmp(&self.id)
+    }
+}
+
+struct Fnv;
+
+impl Fnv {
+    fn hash(text: &str) -> u64 {
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
+        for byte in text.bytes() {
+            hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+        hash
+    }
+}
+
+struct Index<P: Postings> {
+    ordinals: Ordinals,
+    postings: HashMap<Arc<str>, P>,
+}
+
+impl<P: Postings> Index<P> {
+    fn empty(corpus: &Corpus) -> Self {
+        let ordinals = Ordinals {
+            ids: corpus.ids.clone(),
+            sequence: Vec::new(),
+            registry: BTreeMap::new(),
+        };
+        let mut postings =
+            HashMap::with_capacity_and_hasher(corpus.names.len(), corpus.hash_state.clone());
+        postings.extend(
+            corpus
+                .names
+                .iter()
+                .map(|term| (Arc::from(term.as_str()), P::empty())),
+        );
+        Self { ordinals, postings }
+    }
+
+    fn fill(&mut self, corpus: &Corpus) {
+        if P::collected(&[]).is_some() {
+            for (term, docs) in &corpus.terms {
+                *self.postings.get_mut(term.as_str()).expect("term") =
+                    P::collected(docs).expect("collected form");
+            }
+            return;
+        }
+        for (doc, terms) in corpus.documents.iter().enumerate() {
+            let id = &corpus.ids[doc];
+            let ordinal = P::ordinal(&mut self.ordinals, id, Mode::Insert);
+            for &(term, count) in terms {
+                self.postings
+                    .get_mut(corpus.names[term].as_str())
+                    .expect("term")
+                    .write(id, ordinal, Some(count));
+            }
+        }
+    }
+
+    fn build(corpus: &Corpus) -> Self {
+        let mut index = Self::empty(corpus);
+        index.fill(corpus);
+        index
+    }
+
+    fn candidates<'a>(&'a self, query: &[&str]) -> Vec<P::Key<'a>> {
+        let prepared: Vec<&P> = query
+            .iter()
+            .filter_map(|term| self.postings.get(*term))
+            .collect();
+        let mut merged = Vec::new();
+        if let [term] = prepared.as_slice() {
+            merged.reserve(term.len().min(32));
+            merged.extend(term.keys(&self.ordinals));
+        } else if let [left, right] = prepared.as_slice() {
+            let mut left = left.keys(&self.ordinals);
+            let mut right = right.keys(&self.ordinals);
+            let (mut first, mut second) = (left.next(), right.next());
+            while let (Some(a), Some(b)) = (first, second) {
+                match a.cmp(&b) {
+                    std::cmp::Ordering::Less => {
+                        merged.push(a);
+                        first = left.next();
+                    }
+                    std::cmp::Ordering::Greater => {
+                        merged.push(b);
+                        second = right.next();
+                    }
+                    std::cmp::Ordering::Equal => {
+                        merged.push(a);
+                        first = left.next();
+                        second = right.next();
+                    }
+                }
+            }
+            merged.extend(first.into_iter().chain(left).chain(second).chain(right));
+        } else {
+            let mut pending = BinaryHeap::with_capacity(prepared.len());
+            for term in &prepared {
+                let mut rest = term.keys(&self.ordinals);
+                if let Some(id) = rest.next() {
+                    pending.push(Cursor { id, rest });
+                }
+            }
+            while let Some(mut cursor) = pending.pop() {
+                if merged.last() != Some(&cursor.id) {
+                    merged.push(cursor.id);
+                }
+                if let Some(id) = cursor.rest.next() {
+                    cursor.id = id;
+                    pending.push(cursor);
+                }
+            }
+        }
+        merged
+    }
+
+    fn writes(corpus: &Corpus, high: bool) -> Vec<(Arc<str>, Vec<(String, usize)>)> {
+        let vocab: Vec<&String> = corpus
+            .terms
+            .keys()
+            .filter(|term| term.starts_with('w'))
+            .collect();
+        let mut rng = Rng(0x0303);
+        let step = corpus.ids.len() / 1_000;
+        (0..1_000)
+            .map(|k| {
+                let mut terms: BTreeMap<String, usize> = BTreeMap::new();
+                for _ in 0..40 {
+                    *terms
+                        .entry(vocab[rng.next() % vocab.len()].clone())
+                        .or_default() += 1;
+                }
+                if high {
+                    for term in &corpus.high {
+                        terms.insert(term.clone(), 1);
+                    }
+                }
+                (
+                    Arc::from(format!("doc-{:07}a", k * step)),
+                    terms.into_iter().collect(),
+                )
+            })
+            .collect()
+    }
+
+    fn words(corpus: &Corpus, rng: &mut Rng, high: bool) -> Vec<(String, usize)> {
+        let vocab: Vec<&String> = corpus
+            .terms
+            .keys()
+            .filter(|term| term.starts_with('w'))
+            .collect();
+        let mut terms: BTreeMap<String, usize> = BTreeMap::new();
+        for _ in 0..40 {
+            *terms
+                .entry(vocab[rng.next() % vocab.len()].clone())
+                .or_default() += 1;
+        }
+        if high {
+            for term in &corpus.high {
+                terms.insert(term.clone(), 1);
+            }
+        }
+        terms.into_iter().collect()
+    }
+
+    fn operation(
+        id: &Arc<str>,
+        mode: Mode,
+        terms: impl Iterator<Item = (String, Option<usize>)>,
+    ) -> DocumentOperation {
+        DocumentOperation {
+            id: Arc::clone(id),
+            mode,
+            terms: terms.collect(),
+        }
+    }
+
+    fn case(corpus: &Corpus, write: Write) -> WriteCase {
+        let mut timed = Vec::new();
+        let mut restore = Vec::new();
+        match write {
+            Write::Middle(high) => {
+                let documents = Self::writes(corpus, high);
+                for (id, terms) in &documents {
+                    timed.push(Self::operation(
+                        id,
+                        Mode::Insert,
+                        terms
+                            .iter()
+                            .map(|(term, count)| (term.clone(), Some(*count))),
+                    ));
+                }
+                for (id, terms) in &documents {
+                    timed.push(Self::operation(
+                        id,
+                        Mode::Remove,
+                        terms.iter().map(|(term, _)| (term.clone(), None)),
+                    ));
+                }
+                WriteCase {
+                    timed,
+                    restore,
+                    units: documents.len(),
+                    unit: "document",
+                }
+            }
+            Write::Append(high) => {
+                let mut rng = Rng(0x0404);
+                let documents: Vec<(Arc<str>, Vec<(String, usize)>)> = (0..1_000)
+                    .map(|k| {
+                        (
+                            Arc::from(format!("doc-z{k:06}")),
+                            Self::words(corpus, &mut rng, high),
+                        )
+                    })
+                    .collect();
+                for (id, terms) in &documents {
+                    timed.push(Self::operation(
+                        id,
+                        Mode::Insert,
+                        terms
+                            .iter()
+                            .map(|(term, count)| (term.clone(), Some(*count))),
+                    ));
+                }
+                for (id, terms) in documents.iter().rev() {
+                    restore.push(Self::operation(
+                        id,
+                        Mode::Remove,
+                        terms.iter().rev().map(|(term, _)| (term.clone(), None)),
+                    ));
+                }
+                WriteCase {
+                    timed,
+                    restore,
+                    units: documents.len(),
+                    unit: "document",
+                }
+            }
+            Write::Replace => {
+                let mut rng = Rng(0x0505);
+                let step = corpus.ids.len() / 1_000;
+                let mut back = Vec::new();
+                for k in 0..1_000 {
+                    let doc = k * step;
+                    let id = &corpus.ids[doc];
+                    let old: Vec<(String, usize)> = corpus.documents[doc]
+                        .iter()
+                        .map(|&(term, count)| (corpus.names[term].clone(), count))
+                        .collect();
+                    let new = Self::words(corpus, &mut rng, false);
+                    let forward = old
+                        .iter()
+                        .map(|(term, _)| (term.clone(), None))
+                        .chain(new.iter().map(|(term, count)| (term.clone(), Some(*count))));
+                    timed.push(Self::operation(id, Mode::Update, forward));
+                    let backward = new
+                        .iter()
+                        .map(|(term, _)| (term.clone(), None))
+                        .chain(old.iter().map(|(term, count)| (term.clone(), Some(*count))));
+                    back.push(Self::operation(id, Mode::Update, backward));
+                }
+                timed.extend(back);
+                WriteCase {
+                    timed,
+                    restore,
+                    units: 2_000,
+                    unit: "replacement",
+                }
+            }
+        }
+    }
+
+    fn apply(&mut self, operations: &[DocumentOperation]) -> u64 {
+        let mut changed = 0u64;
+        for operation in operations {
+            let ordinal = P::ordinal(&mut self.ordinals, &operation.id, operation.mode);
+            for (term, count) in &operation.terms {
+                changed += u64::from(
+                    self.postings
+                        .get_mut(term.as_str())
+                        .expect("vocabulary term")
+                        .write(&operation.id, ordinal, *count),
+                );
+            }
+            if operation.mode == Mode::Remove {
+                P::retire(&mut self.ordinals, &operation.id);
+            }
+        }
+        changed
+    }
+
+    fn checksum(&self, query: &[&str]) -> u64 {
+        let candidates = self.candidates(query);
+        let mut sum = candidates.len() as u64;
+        let mut ids = 0u64;
+        for &key in &candidates {
+            ids ^= Fnv::hash(P::id(&self.ordinals, key));
+        }
+        for term in query {
+            if let Some(postings) = self.postings.get(*term) {
+                sum = sum.wrapping_add(postings.frequencies(&self.ordinals, &candidates) as u64);
+            }
+        }
+        sum ^ ids.rotate_left(17)
+    }
+}
+
+struct Cases;
+
+impl Cases {
+    fn queries(corpus: &Corpus) -> Vec<(String, Vec<Vec<String>>)> {
+        let vocab: Vec<&String> = corpus
+            .terms
+            .keys()
+            .filter(|term| term.starts_with('w'))
+            .collect();
+        let mut cases = Vec::new();
+        for nominal in [1usize, 10, 100, 1_000, 10_000] {
+            let df = nominal.min(corpus.ids.len());
+            cases.push((
+                format!("iterate_df{nominal}"),
+                vec![vec![format!("df{df:05}")]],
+            ));
+        }
+        for words in [1usize, 3, 32] {
+            let mut rng = Rng(0x0300 ^ words as u64);
+            let queries = (0..64)
+                .map(|_| {
+                    let mut query: Vec<String> = (0..words)
+                        .map(|_| vocab[rng.next() % vocab.len()].clone())
+                        .collect();
+                    query.sort();
+                    query.dedup();
+                    query
+                })
+                .collect();
+            cases.push((format!("collect_w{words}"), queries));
+        }
+        cases
+    }
+}
+
+#[cfg(feature = "heap")]
+struct Bench;
+#[cfg(feature = "heap")]
+impl Bench {
+    #[cfg(feature = "heap")]
+    fn heap<P: Postings>(corpus: &Corpus) -> Value {
+        let mut index = Index::<P>::empty(corpus);
+        let before = dhat::HeapStats::get().curr_bytes;
+        index.fill(corpus);
+        let filled = dhat::HeapStats::get().curr_bytes;
+        for postings in index.postings.values_mut() {
+            postings.shrink();
+        }
+        let shrunk = dhat::HeapStats::get().curr_bytes;
+        let ordinals = if P::collected(&[]).is_some() {
+            std::mem::size_of_val(index.ordinals.ids.as_slice())
+        } else {
+            0
+        };
+        let postings: u64 = index
+            .postings
+            .values()
+            .map(|postings| postings.len() as u64)
+            .sum();
+        let registered = index.ordinals.registry.len();
+        black_box(&index);
+        json!({"postings_heap_bytes": filled - before + ordinals, "postings_heap_bytes_after_shrink": shrunk - before + ordinals,
+               "ordinal_table_bytes": ordinals, "registered_documents": registered, "postings": postings})
+    }
+}
+
+enum Input<'a> {
+    Read(Vec<Vec<&'a str>>),
+    Write(&'a WriteCase),
+}
+
+impl Input<'_> {
+    fn passes<P: Postings>(
+        &self,
+        corpus: &Corpus,
+        history: &[(&str, WriteCase)],
+        repeats: usize,
+        timed: bool,
+    ) -> (u128, u64, usize) {
+        let mut index = Index::<P>::build(corpus);
+        if P::collected(&[]).is_none() {
+            for (_, case) in history {
+                for _ in 0..2 {
+                    index.apply(&case.timed);
+                    index.apply(&case.restore);
+                }
+            }
+        }
+        match self {
+            Self::Read(queries) => {
+                let mut checksum = 0u64;
+                for q in queries {
+                    checksum = checksum
+                        .wrapping_mul(1_000_003)
+                        .wrapping_add(index.checksum(q));
+                }
+                let start = timed.then(Instant::now);
+                for _ in 0..repeats {
+                    for q in queries {
+                        black_box(index.checksum(black_box(q)));
+                    }
+                }
+                (
+                    start.map_or(0, |t| t.elapsed().as_nanos()),
+                    checksum,
+                    repeats * queries.len(),
+                )
+            }
+            Self::Write(case) => {
+                index.apply(&case.timed);
+                index.apply(&case.restore);
+                let start = timed.then(Instant::now);
+                let changed = black_box(index.apply(black_box(&case.timed)));
+                let ns = start.map_or(0, |t| t.elapsed().as_nanos());
+                index.apply(&case.restore);
+                (ns, changed, case.units)
+            }
+        }
+    }
+
+    fn sample(
+        &self,
+        arm: &str,
+        corpus: &Corpus,
+        history: &[(&str, WriteCase)],
+        repeats: usize,
+        timed: bool,
+    ) -> (u128, u64, usize) {
+        match arm {
+            "tree" | "tree2" => self.passes::<Tree>(corpus, history, repeats, timed),
+            "pairs" => self.passes::<Pairs>(corpus, history, repeats, timed),
+            "seq_tree" => self.passes::<SeqTree>(corpus, history, repeats, timed),
+            "ordinal_pairs" => self.passes::<OrdinalPairs>(corpus, history, repeats, timed),
+            _ => panic!("unknown arm"),
+        }
+    }
+}
+
+struct Campaign;
+impl Campaign {
+    fn run(mode: &str, shape: &str, round: usize) {
+        let corpus = Corpus::new(shape);
+        let write: Vec<_> = WRITES
+            .iter()
+            .map(|(name, w)| (*name, Index::<Tree>::case(&corpus, *w)))
+            .collect();
+        let reads = Cases::queries(&corpus);
+        let cells = write
+            .iter()
+            .map(|(name, case)| (*name, Input::Write(case)))
+            .chain(reads.iter().map(|(name, qs)| {
+                (
+                    name.as_str(),
+                    Input::Read(
+                        qs.iter()
+                            .map(|q| q.iter().map(String::as_str).collect())
+                            .collect(),
+                    ),
+                )
+            }));
+        let pilot = mode == "pilot";
+        let timed = mode != "oracle";
+        let count = if pilot {
+            5
+        } else if timed {
+            SAMPLES
+        } else {
+            1
+        };
+        for (c, (name, input)) in cells.enumerate() {
+            if pilot && !matches!(name, "write_append" | "iterate_df1" | "collect_w32") {
+                continue;
+            }
+            let history = &write[..c.min(write.len())];
+            let arms: &[&str] = if matches!(input, Input::Write(_)) {
+                &["tree", "tree2", "pairs", "seq_tree"]
+            } else {
+                &["tree", "tree2", "pairs", "seq_tree", "ordinal_pairs"]
+            };
+            let repeats = if timed && matches!(input, Input::Read(_)) {
+                let (ns, _, _) = input.sample("tree", &corpus, history, 1, true);
+                (20_000_000 / ns.max(1)).clamp(1, 100_000) as usize
+            } else {
+                1
+            };
+            for s in 0..count {
+                for pos in 0..arms.len() {
+                    let arm = arms[(pos + s + c + round) % arms.len()];
+                    let (ns, checksum, units) = input.sample(arm, &corpus, history, repeats, timed);
+                    let recorded_ns = (!pilot || matches!(arm, "tree" | "tree2")).then_some(ns);
+                    println!(
+                        "{}",
+                        json!({"shape":shape,"round":round,"case":name,"sample":s,"position":pos,"arm":arm,"repeats":repeats,"unit":match &input { Input::Write(case)=>case.unit,Input::Read(_)=>"query" },"units":units,"ns":recorded_ns,"checksum":checksum})
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn main() {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let mode = args[0].as_str();
+    let shape = args[1].as_str();
+    #[cfg(not(feature = "heap"))]
+    {
+        assert!(matches!(mode, "pilot" | "series" | "oracle"));
+        Campaign::run(mode, shape, args[2].parse().unwrap());
+    }
+    #[cfg(feature = "heap")]
+    {
+        assert_eq!(mode, "heap");
+        let corpus = Corpus::new(shape);
+        let _profiler = dhat::Profiler::builder().testing().build();
+        let arms = ["tree", "tree2", "pairs", "seq_tree", "ordinal_pairs"];
+        let offset = ["base", "long_documents", "more_documents"]
+            .iter()
+            .position(|name| *name == shape)
+            .unwrap();
+        for pos in 0..arms.len() {
+            let arm = arms[(pos + offset) % arms.len()];
+            let value = match arm {
+                "tree" | "tree2" => Bench::heap::<Tree>(&corpus),
+                "pairs" => Bench::heap::<Pairs>(&corpus),
+                "seq_tree" => Bench::heap::<SeqTree>(&corpus),
+                _ => Bench::heap::<OrdinalPairs>(&corpus),
+            };
+            println!("{}", json!({"shape":shape,"arm":arm,"heap":value}));
+        }
+    }
+}
