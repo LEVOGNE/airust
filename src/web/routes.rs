@@ -1363,7 +1363,7 @@ pub async fn add_vector_entry(
     let s = state.read().await;
 
     let existing =
-        s.db.list_vector_entries(req.collection_id)
+        s.db.vector_entries_for_scoring(req.collection_id)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let embedding = crate::web::vectordb::compute_embedding_for_storage(&req.content, &existing);
     let id =
@@ -1405,7 +1405,7 @@ pub async fn vector_search(
 ) -> Result<Json<Vec<crate::web::vectordb::SearchResult>>, (StatusCode, String)> {
     let s = state.read().await;
     let entries =
-        s.db.list_vector_entries(req.collection_id)
+        s.db.vector_entries_for_scoring(req.collection_id)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let results = crate::web::vectordb::similarity_search(&req.query, &entries, req.top_k);
     Ok(Json(results))
@@ -2083,5 +2083,116 @@ mod persistence_tests {
             .unwrap();
         assert_eq!(kept, 1, "the deletion is rolled back");
         assert_eq!(Session::snapshot(&session.state, &queries).await, before);
+    }
+}
+
+#[cfg(test)]
+mod vector_route_tests {
+    use super::*;
+    use crate::web::state::AppState;
+    use crate::web::vectordb::{compute_embedding_for_storage, similarity_search, SearchResult};
+
+    type Signature = Vec<(i64, u64, String, String)>;
+
+    fn signature(results: &[SearchResult]) -> Signature {
+        results
+            .iter()
+            .map(|r| {
+                (
+                    r.entry_id,
+                    r.score.to_bits(),
+                    r.content.clone(),
+                    r.metadata_json.clone(),
+                )
+            })
+            .collect()
+    }
+
+    async fn add(state: &SharedState, collection_id: i64, content: &str, n: usize) {
+        let Json(_) = add_vector_entry(
+            State(state.clone()),
+            Json(AddVectorEntryRequest {
+                collection_id,
+                content: content.to_owned(),
+                metadata_json: format!("{{\"n\":{n}}}"),
+            }),
+        )
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn search_and_insert_without_stored_vectors_match_the_full_rows() {
+        let (_directory, state) = AppState::for_tests(&[]);
+        let db = state.read().await.db.clone();
+        let collection = db.create_vector_collection("probe", "").unwrap();
+        let other = db.create_vector_collection("other", "").unwrap();
+        let contents = [
+            "Rust ownership and borrowing",
+            "",
+            "Ownership moves values; borrowing lends them",
+            "Straße Größe Übermaß straße",
+            "lifetimes tie borrows to scopes",
+            "rust rust rust",
+            "zero cost abstractions in Rust",
+            "!!! ???",
+            "borrowing borrowing ownership",
+            "Rust ownership and borrowing",
+        ];
+        for (n, content) in contents.iter().enumerate() {
+            let before = db.list_vector_entries(collection).unwrap();
+            add(&state, collection, content, n).await;
+            add(&state, other, "rust ownership elsewhere", n).await;
+            let stored = db.list_vector_entries(collection).unwrap();
+            assert_eq!(
+                stored[0].embedding_json,
+                compute_embedding_for_storage(content, &before),
+                "stored vector of entry {n} equals the one computed from full rows"
+            );
+        }
+
+        let full = db.list_vector_entries(collection).unwrap();
+        let scoring = db.vector_entries_for_scoring(collection).unwrap();
+        assert_eq!(full.len(), contents.len());
+        assert!(full.iter().all(|row| row.embedding_json.len() > 2));
+        assert_eq!(
+            full.iter()
+                .map(|r| (r.id, r.collection_id, &r.content, &r.metadata_json))
+                .collect::<Vec<_>>(),
+            scoring
+                .iter()
+                .map(|r| (r.id, r.collection_id, &r.content, &r.metadata_json))
+                .collect::<Vec<_>>()
+        );
+        assert!(scoring
+            .iter()
+            .all(|row| row.embedding_json.is_empty() && row.created_at.is_empty()));
+
+        for query in [
+            "rust ownership",
+            "borrowing",
+            "straße",
+            "unknown words only",
+            "",
+            "Rust",
+        ] {
+            for top_k in [0, 1, 3, 20] {
+                let Json(results) = vector_search(
+                    State(state.clone()),
+                    Json(VectorSearchRequest {
+                        collection_id: collection,
+                        query: query.to_owned(),
+                        top_k,
+                    }),
+                )
+                .await
+                .unwrap();
+                assert_eq!(
+                    signature(&results),
+                    signature(&similarity_search(query, &full, top_k)),
+                    "query {query:?}, top_k {top_k}"
+                );
+            }
+        }
     }
 }

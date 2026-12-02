@@ -1078,6 +1078,30 @@ impl Database {
         Ok(result)
     }
 
+    pub(crate) fn vector_entries_for_scoring(
+        &self,
+        collection_id: i64,
+    ) -> Result<Vec<VectorEntryRow>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let mut stmt = conn
+            .prepare("SELECT id, collection_id, content, metadata_json FROM vector_entries WHERE collection_id = ?1 ORDER BY id DESC")
+            .map_err(|e| format!("Query error: {}", e))?;
+        let rows = stmt
+            .query_map(params![collection_id], |row| {
+                Ok(VectorEntryRow {
+                    id: row.get(0)?,
+                    collection_id: row.get(1)?,
+                    content: row.get(2)?,
+                    metadata_json: row.get(3)?,
+                    embedding_json: String::new(),
+                    created_at: String::new(),
+                })
+            })
+            .map_err(|e| format!("Query error: {}", e))?;
+        rows.map(|r| r.map_err(|e| format!("Row error: {}", e)))
+            .collect()
+    }
+
     pub fn add_vector_entry(
         &self,
         collection_id: i64,
