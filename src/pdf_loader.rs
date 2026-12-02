@@ -2,6 +2,7 @@ use crate::agent::{ResponseFormat, TrainingExample};
 use crate::knowledge::KnowledgeBase;
 use once_cell::sync::Lazy;
 use regex::Regex;
+use std::borrow::Cow;
 use std::error::Error;
 use std::fmt;
 use std::io::Read;
@@ -583,9 +584,12 @@ impl PdfLoader {
 
         text = text.replace('\t', " ").replace("\r\n", "\n");
 
-        text = SPACES.replace_all(&text, " ").to_string();
-
-        text = NEWLINES.replace_all(&text, "\n\n").to_string();
+        if let Cow::Owned(replaced) = SPACES.replace_all(&text, " ") {
+            text = replaced;
+        }
+        if let Cow::Owned(replaced) = NEWLINES.replace_all(&text, "\n\n") {
+            text = replaced;
+        }
 
         if self.config.remove_page_numbers {
             let lines: Vec<_> = text.lines().collect();
@@ -1201,6 +1205,34 @@ mod tests {
         assert!(!result.contains("\r"));
 
         assert!(!result.contains("\n\n\n"));
+    }
+
+    #[test]
+    fn cleaned_pages_and_chunked_examples_preserve_whitespace_boundaries() {
+        let loader = PdfLoader::with_config(PdfLoaderConfig {
+            min_chunk_size: 1,
+            max_chunk_size: 6,
+            chunk_overlap: 2,
+            ..Default::default()
+        });
+        for (input, expected) in [
+            ("Plain text.", "Plain text."),
+            ("One   two.", "One two."),
+            ("One\n\n\ntwo.", "One\n\ntwo."),
+            (
+                "42\r\nA\u{301}  ﬁ\tco-\noperate\r\n\n\nEnd\r\n43",
+                "Á fi cooperate\n\nEnd",
+            ),
+        ] {
+            let cleaned = loader.clean_text(input);
+            assert_eq!(cleaned.as_bytes(), expected.as_bytes());
+            let examples = |text| {
+                let chunks = loader.split_text_into_chunks(text);
+                serde_json::to_vec(&loader.chunks_to_training_examples(chunks, "source.pdf"))
+                    .unwrap()
+            };
+            assert_eq!(examples(&cleaned), examples(expected));
+        }
     }
 
     #[test]
