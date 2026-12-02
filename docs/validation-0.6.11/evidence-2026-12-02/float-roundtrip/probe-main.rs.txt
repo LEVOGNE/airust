@@ -1,0 +1,67 @@
+struct Probe {
+    state: u64,
+}
+
+impl Probe {
+    fn next(&mut self) -> u64 {
+        self.state ^= self.state << 13;
+        self.state ^= self.state >> 7;
+        self.state ^= self.state << 17;
+        self.state
+    }
+
+    fn value(&mut self) -> f64 {
+        loop {
+            let v = f64::from_bits(self.next());
+            if v.is_finite() {
+                return v;
+            }
+        }
+    }
+
+    fn realistic(&mut self, kind: u64) -> f64 {
+        let unit = (self.next() >> 11) as f64 / (1u64 << 53) as f64;
+        match kind {
+            0 => unit,
+            1 => unit * 1000.0,
+            2 => (self.next() % 100_000) as f64 / 7.0,
+            _ => 1.0 / (1.0 + (-(unit * 20.0 - 10.0)).exp()),
+        }
+    }
+
+    fn run_realistic(&mut self, count: usize) {
+        for kind in 0..4 {
+            let mut changed = 0usize;
+            for _ in 0..count {
+                let v = self.realistic(kind);
+                let text = serde_json::to_string(&serde_json::json!({"x": v})).unwrap();
+                let back: serde_json::Value = serde_json::from_str(&text).unwrap();
+                if back["x"].as_f64().unwrap().to_bits() != v.to_bits() {
+                    changed += 1;
+                }
+            }
+            println!("feature exact={} kind={kind} values={count} changed={changed}", cfg!(feature = "exact"));
+        }
+    }
+
+    fn run(mut self, count: usize) {
+        self.run_realistic(count);
+        let mut changed = 0usize;
+        let mut first = None;
+        for _ in 0..count {
+            let v = self.value();
+            let text = serde_json::to_string(&serde_json::json!({"x": v})).unwrap();
+            let back: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let w = back["x"].as_f64().unwrap();
+            if w.to_bits() != v.to_bits() {
+                changed += 1;
+                first.get_or_insert((v, w, text));
+            }
+        }
+        println!("feature exact={} values={count} changed={changed} first={first:?}", cfg!(feature = "exact"));
+    }
+}
+
+fn main() {
+    Probe { state: 0x9e3779b97f4a7c15 }.run(1_000_000);
+}

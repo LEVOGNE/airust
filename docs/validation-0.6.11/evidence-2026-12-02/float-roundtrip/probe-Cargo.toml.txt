@@ -1,0 +1,10 @@
+[package]
+name = "float-roundtrip-probe"
+version = "0.0.0"
+edition = "2021"
+publish = false
+[dependencies]
+serde_json = { version = "=1.0.154" }
+[features]
+exact = ["serde_json/float_roundtrip"]
+[workspace]

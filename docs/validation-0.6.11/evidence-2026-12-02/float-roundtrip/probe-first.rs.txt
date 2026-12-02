@@ -1,0 +1,21 @@
+struct First;
+
+impl First {
+    fn run(&self) {
+        let mut found = 0;
+        for i in 1..2_000_000u64 {
+            for v in [i as f64 / 1000.0 + 0.0001, (i as f64).sqrt(), 1.0 / i as f64] {
+                let text = serde_json::to_string(&v).unwrap();
+                let back: f64 = serde_json::from_str(&text).unwrap();
+                if back.to_bits() != v.to_bits() && found < 6 {
+                    println!("{text} -> {}", serde_json::to_string(&back).unwrap());
+                    found += 1;
+                }
+            }
+        }
+    }
+}
+
+fn main() {
+    First.run();
+}

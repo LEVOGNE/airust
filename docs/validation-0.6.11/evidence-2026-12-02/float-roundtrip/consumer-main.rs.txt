@@ -1,0 +1,52 @@
+use airust::{
+    memory::MemoryStore,
+    versioning::{ChangeMetadata, ExpectedRevision},
+    Engine, KnowledgeEntry,
+};
+
+struct Check {
+    values: [f64; 3],
+}
+
+impl Check {
+    fn entries(&self) -> Vec<KnowledgeEntry> {
+        self.values
+            .iter()
+            .enumerate()
+            .map(|(i, v)| KnowledgeEntry::new(format!("f{i}"), "float metadata").with_metadata(serde_json::json!({"x": v})))
+            .collect()
+    }
+
+    fn report(&self, label: &str, loaded: impl Fn(usize) -> f64, same_bytes: bool) -> usize {
+        let mut changed = 0;
+        for (i, v) in self.values.iter().enumerate() {
+            let w = loaded(i);
+            if w.to_bits() != v.to_bits() {
+                changed += 1;
+                println!("{label}: {v:?} became {w:?}");
+            }
+        }
+        println!("{label}: {changed} of {} changed, snapshot bytes equal after reload: {same_bytes}", self.values.len());
+        changed
+    }
+
+    fn run(&self) -> Result<usize, Box<dyn std::error::Error>> {
+        let engine = Engine::from_entries(self.entries())?;
+        let saved = engine.to_json()?;
+        let restored = Engine::from_json(&saved)?;
+        let a = self.report("Engine", |i| restored.get(&format!("f{i}")).unwrap().metadata.as_ref().unwrap()["x"].as_f64().unwrap(), restored.to_json()? == saved);
+        let mut store = MemoryStore::new();
+        for (now, entry) in self.entries().into_iter().enumerate() {
+            store.remember(entry, vec![], vec![], ExpectedRevision::Absent, ChangeMetadata::default(), now as u64)?;
+        }
+        let saved = store.to_json()?;
+        let restored = MemoryStore::from_json(&saved)?;
+        let b = self.report("MemoryStore", |i| restored.versioned().index().get(&format!("f{i}")).unwrap().metadata.as_ref().unwrap()["x"].as_f64().unwrap(), restored.to_json()? == saved);
+        Ok(a + b)
+    }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let changed = Check { values: [1.0 / 11.0, 14f64.sqrt(), 0.009099999999999999] }.run()?;
+    std::process::exit(if changed == 0 { 0 } else { 1 });
+}
