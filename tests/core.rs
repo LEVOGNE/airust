@@ -620,6 +620,23 @@ fn invalid_replacement_leaves_previous_data_intact() {
 }
 
 #[test]
+fn metadata_floats_survive_a_snapshot_round_trip_bit_for_bit() {
+    let values = [1.0 / 11.0, 14f64.sqrt(), 0.009099999999999999, 0.1 + 0.2];
+    let entries = values.iter().enumerate().map(|(i, value)| {
+        KnowledgeEntry::new(format!("f{i}"), "float metadata").with_metadata(json!({"x": value}))
+    });
+    let index = Engine::from_entries(entries).unwrap();
+    let saved = index.to_json().unwrap();
+    let restored = Engine::from_json(&saved).unwrap();
+    for (i, value) in values.iter().enumerate() {
+        let entry = restored.get(&format!("f{i}")).unwrap();
+        let loaded = entry.metadata.as_ref().unwrap()["x"].as_f64().unwrap();
+        assert_eq!(loaded.to_bits(), value.to_bits(), "{value:?} became {loaded:?}");
+    }
+    assert_eq!(restored.to_json().unwrap(), saved);
+}
+
+#[test]
 fn import_validates_ids_and_preserves_metadata() {
     let original = engine();
     let restored = Engine::from_json(&original.to_json().unwrap()).unwrap();

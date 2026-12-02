@@ -1156,3 +1156,30 @@ impl ThreadBounds {
 fn a_memory_store_can_be_shared_between_threads() {
     ThreadBounds::require::<MemoryStore>();
 }
+
+#[test]
+fn memory_snapshots_keep_metadata_floats_bit_for_bit() {
+    let values = [1.0 / 11.0, 14f64.sqrt(), 0.009099999999999999];
+    let mut store = MemoryStore::new();
+    for (now, value) in values.iter().enumerate() {
+        store
+            .remember(
+                KnowledgeEntry::new(format!("f{now}"), "float metadata")
+                    .with_metadata(serde_json::json!({"x": value})),
+                vec![],
+                vec![],
+                ExpectedRevision::Absent,
+                ChangeMetadata::default(),
+                now as u64,
+            )
+            .unwrap();
+    }
+    let saved = store.to_json().unwrap();
+    let restored = MemoryStore::from_json(&saved).unwrap();
+    for (i, value) in values.iter().enumerate() {
+        let entry = restored.versioned().index().get(&format!("f{i}")).unwrap();
+        let loaded = entry.metadata.as_ref().unwrap()["x"].as_f64().unwrap();
+        assert_eq!(loaded.to_bits(), value.to_bits(), "{value:?} became {loaded:?}");
+    }
+    assert_eq!(restored.to_json().unwrap(), saved);
+}

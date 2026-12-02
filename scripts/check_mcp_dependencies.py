@@ -14,4 +14,9 @@ for feature in [None, "mcp"]:
     assert not names & forbidden, (feature, names & forbidden)
     if feature:
         assert "rmcp" in names and "tokio" in names
-print("Default and MCP dependency boundaries verified.")
+features = subprocess.check_output(
+    ["cargo", "tree", "--locked", "--no-default-features", "--edges", "normal,features",
+     "--invert", "serde_json", "--prefix", "none"], cwd=root, text=True)
+assert 'serde_json feature "float_roundtrip"' in features, \
+    "serde_json must parse floats exactly in normal builds; dev-dependencies hide this from cargo test"
+print("Default and MCP dependency boundaries verified; serde_json parses floats exactly.")

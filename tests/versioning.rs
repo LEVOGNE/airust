@@ -779,3 +779,27 @@ fn purging_through_the_safe_horizon_keeps_every_journal_view() {
         }
     }
 }
+
+#[test]
+fn versioned_snapshots_keep_metadata_floats_bit_for_bit() {
+    let values = [1.0 / 11.0, 14f64.sqrt(), 0.009099999999999999];
+    let mut index = VersionedIndex::new().with_history_limit(4);
+    for (i, value) in values.iter().enumerate() {
+        index
+            .upsert(
+                KnowledgeEntry::new(format!("f{i}"), "float metadata")
+                    .with_metadata(json!({"x": value})),
+                Expected::Absent,
+                change("float"),
+            )
+            .unwrap();
+    }
+    let saved = index.to_json().unwrap();
+    let restored = VersionedIndex::from_json(&saved).unwrap();
+    for (i, value) in values.iter().enumerate() {
+        let entry = restored.index().get(&format!("f{i}")).unwrap();
+        let loaded = entry.metadata.as_ref().unwrap()["x"].as_f64().unwrap();
+        assert_eq!(loaded.to_bits(), value.to_bits(), "{value:?} became {loaded:?}");
+    }
+    assert_eq!(restored.to_json().unwrap(), saved);
+}

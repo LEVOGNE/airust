@@ -16,7 +16,7 @@ include = ["/Cargo.toml", "/Cargo.lock", "src/**", "/build.rs", "knowledge/train
  
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
 once_cell = "1.18"
 strsim = "0.10"
 chrono = { version = "0.4", optional = true }
@@ -58,7 +58,7 @@ evidence-freshness = ["reasoning"]
 memory = ["versioning", "evidence-freshness"]
 quality-gates = ["quality", "dep:sha2"]
 reasoning = ["dep:sha2"]
-learned-ranking = ["reranking", "dep:sha2", "serde_json/float_roundtrip"]
+learned-ranking = ["reranking", "dep:sha2"]
 feedback = ["reranking","dep:sha2"]
 adaptive = ["retrieval"]
 shared-index = []
