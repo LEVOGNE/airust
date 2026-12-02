@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+import argparse
+import datetime
+import json
+import os
+import subprocess
+from pathlib import Path
+from evaluate import Evaluation, POLICY, ROOT
+
+class Series:
+    locks = [Path("<host>/projekte")/name/".testctl/lock" for name in ("airust","airust-opt","rusterpret")]
+    def __init__(self, approval):
+        self.approval=approval
+        self.out=ROOT/"run"
+        self.checks=Evaluation(self.out)
+
+    def guard(self):
+        if any(p.exists() for p in self.locks):
+            raise RuntimeError("testctl lock")
+
+    def launch(self, mode, arm, shape, label, journal):
+        self.idle()
+        self.guard()
+        target=self.out/f"{label}-{arm}-{shape}.json"
+        binary=ROOT/"bin"/(arm+("-heap" if mode=="heap" else ""))
+        print(json.dumps({"utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),"file":target.name,"load":Path("/proc/loadavg").read_text().split()[:3]}),file=journal,flush=True)
+        with target.open("x") as output, target.with_suffix(".stderr").open("x") as errors:
+            child=subprocess.Popen([binary,mode,shape],stdout=output,stderr=errors)
+            try:
+                while True:
+                    self.guard()
+                    try:
+                        status=child.wait(timeout=1)
+                        break
+                    except subprocess.TimeoutExpired:
+                        pass
+                if status:
+                    raise RuntimeError(f"{target.name}: exit {status}")
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+        oracle=json.loads((ROOT/"oracle"/f"A-{shape}.json").read_text())
+        self.checks.read(target.name,shape,mode,oracle)
+
+    def idle(self):
+        subprocess.run([ROOT/"preflight.sh","--work"],env=dict(os.environ,OPT14_DRIVER_PID=str(os.getpid())),check=True)
+
+    def run(self):
+        subprocess.run(["sha256sum","--quiet","-c","frozen.sha256"],cwd=ROOT,check=True)
+        self.guard()
+        self.idle()
+        self.out.mkdir()
+        (self.out/"approval.txt").write_text(self.approval+"\n")
+        with (self.out/"sequence.jsonl").open("x") as journal:
+            for r in range(POLICY["rounds"]):
+                shapes=POLICY["shapes"] if r%2==0 else POLICY["shapes"][::-1]
+                for shape in shapes:
+                    for arm in POLICY["rotation"][r%3]:
+                        self.launch("time",arm,shape,r,journal)
+            for shape in POLICY["shapes"]:
+                for arm in ("A","B"):
+                    self.launch("heap",arm,shape,"heap",journal)
+        report=self.checks.run()
+        (self.out/"result.json").write_text(json.dumps(report,indent=2))
+        print(report["decision"])
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--freigabe",required=True,help="AIRust-Freigabe im Release-Thread mit Uhrzeit")
+    args=parser.parse_args()
+    if not args.freigabe.strip():
+        parser.error("Freigabe fehlt")
+    Series(args.freigabe).run()

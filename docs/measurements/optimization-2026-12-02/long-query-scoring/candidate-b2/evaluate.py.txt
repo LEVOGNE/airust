@@ -1,0 +1,73 @@
+import json
+from fractions import Fraction
+from pathlib import Path
+from statistics import median
+
+ROOT = Path(__file__).resolve().parent
+POLICY = json.loads((ROOT / "policy.json").read_text())
+
+class Evaluation:
+    def __init__(self, path):
+        self.path = path
+        self.summary = {}
+        self.control_ok = True
+        self.gates_ok = True
+
+    @staticmethod
+    def cells():
+        return {f"{kind}-{alg}-{limit}":kind for kind in POLICY["kinds"]
+                for alg in POLICY["algorithms"] for limit in POLICY["limits"]}
+
+    def read(self, file, shape, mode, oracle):
+        row=json.loads((self.path / file).read_text())
+        if row["shape"]!=shape or row["mode"]!=mode or row["corpora"]!=oracle["corpora"] or set(row["cases"])!=set(self.cells()):
+            raise ValueError(f"{file}: identity")
+        for key,data in row["cases"].items():
+            if data["signature"]!=oracle["cases"][key]["signature"] or len(data["signature"])!=POLICY["queries"]:
+                raise ValueError(f"{file}: oracle {key}")
+            samples,heap=data["samples"],data["heap"]
+            if mode=="time":
+                if heap or len(samples)!=POLICY["queries"] or not all(type(v) is int and v>0 for v in samples):
+                    raise ValueError(f"{file}: timing samples {key}")
+            elif samples or len(heap)!=POLICY["queries"] or not all(isinstance(pair,list) and len(pair)==2 and all(type(v) is int for v in pair) and 0<pair[0]<=pair[1] for pair in heap):
+                raise ValueError(f"{file}: heap samples {key}")
+        return row["cases"]
+
+    @staticmethod
+    def distribution(samples):
+        ordered=sorted(map(Fraction,samples))
+        return [median(ordered),ordered[(95*len(ordered)+99)//100-1]]
+
+    def cell(self, key, kind, rounds, heaps):
+        arms={arm:[self.distribution(row[arm][key]["samples"]) for row in rounds] for arm in ("A","A2","B")}
+        pairs={arm:[median(col) for col in zip(*values)] for arm,values in arms.items()}
+        control=[v/a for v,a in zip(pairs["A2"],pairs["A"])]
+        ratio=[v/a for v,a in zip(pairs["B"],pairs["A"])]
+        band=Fraction(POLICY["control_upper"])
+        valid=all(1/band<=x<=band for x in control)
+        wins=sum(b[0]<a[0] for a,b in zip(arms["A"],arms["B"]))
+        gain=ratio[0]<=Fraction(POLICY["gain_upper"]) and wins>=POLICY["wins_required"]
+        memory={arm:heaps[arm][key]["heap"] for arm in heaps}
+        peak_ratio=max(Fraction(b[0],a[0]) for a,b in zip(memory["A"],memory["B"]))
+        extra=POLICY["heap_extra_bytes"].get(kind)
+        peak_ok=kind not in POLICY["heap_upper"] or all(
+            Fraction(b[0],a[0])<=Fraction(POLICY["heap_upper"][kind]) or (extra is not None and b[0]-a[0]<=extra)
+            for a,b in zip(memory["A"],memory["B"]))
+        cost_ok=kind not in POLICY["cost_kinds"] or max(ratio)<=Fraction(POLICY["cost_upper"])
+        self.control_ok &= valid
+        self.gates_ok &= peak_ok and cost_ok and (kind not in POLICY["gain_required_kinds"] or gain)
+        return {"process_summary_ns":{arm:list(map(str,pair)) for arm,pair in pairs.items()},
+                "control_ratios":list(map(str,control)),"control_ok":valid,
+                "time_ratios":list(map(str,ratio)),"slower":[k for k,r in zip(["median","p95"],ratio) if r>1],
+                "wins":wins,"gain":gain if kind in POLICY["gain_report_kinds"] else None,
+                "cost_ok":cost_ok,"heap_peak_and_cumulative_bytes_per_query":memory,
+                "largest_paired_peak_ratio":str(peak_ratio),"heap_ok":peak_ok}
+
+    def run(self):
+        for shape in POLICY["shapes"]:
+            oracle=json.loads((ROOT/"oracle"/f"A-{shape}.json").read_text())
+            rounds=[{a:self.read(f"{r}-{a}-{shape}.json",shape,"time",oracle) for a in ("A","A2","B")} for r in range(POLICY["rounds"])]
+            heaps={a:self.read(f"heap-{a}-{shape}.json",shape,"heap",oracle) for a in ("A","B")}
+            for key,kind in self.cells().items():
+                self.summary[shape+"/"+key]=self.cell(key,kind,rounds,heaps)
+        return {"decision":"indeterminate" if not self.control_ok else "go" if self.gates_ok else "no go","cells":self.summary}

@@ -7,7 +7,7 @@ from pathlib import Path
 class Series:
     CELLS = ["engine-none", "engine-two", "engine-many", "memory-two"]
     ARMS = ["a", "a2", "b"]
-    LOCKS = [Path("/srv/az5-runner/projekte/airust/.testctl/lock"), Path("/srv/az5-runner/projekte/airust-opt/.testctl/lock")]
+    LOCKS = [Path("<repository>/.testctl/lock"), Path("<lab-repository>/.testctl/lock")]
 
     def __init__(self, root):
         self.root = Path(root)

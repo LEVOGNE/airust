@@ -1,0 +1,219 @@
+diff --git a/src/index.rs b/src/index.rs
+index 0e54319..a2e7393 100644
+--- a/src/index.rs
++++ b/src/index.rs
+@@ -194,6 +194,7 @@ fn matching_terms_checked<E>(
+     document: &IndexedEntry,
+     id: &Arc<str>,
+     cursors: Option<&mut [TermCursor<'_>]>,
++    posting_matches: Option<(u32, &[u32])>,
+     checkpoint: &mut impl FnMut() -> Result<(), E>,
+     mut matched: impl FnMut(&QueryTerm<'_>, usize),
+ ) -> Result<(), E> {
+@@ -204,6 +205,13 @@ fn matching_terms_checked<E>(
+                 matched(term, frequency);
+             }
+         }
++    } else if let Some((mut mask, frequencies)) = posting_matches {
++        checkpoint()?;
++        for &frequency in frequencies {
++            let index = mask.trailing_zeros() as usize;
++            matched(&prepared[index], frequency as usize);
++            mask &= mask - 1;
++        }
+     } else {
+         dictionary_terms_checked(prepared, document, checkpoint, matched)?;
+     }
+@@ -271,6 +279,32 @@ impl Ord for PostingCursor<'_> {
+     }
+ }
+ 
++struct FrequencyCursor<'a> {
++    id: &'a Arc<str>,
++    frequency: usize,
++    term_index: usize,
++    rest: std::collections::btree_map::Iter<'a, Arc<str>, usize>,
++}
++impl PartialEq for FrequencyCursor<'_> {
++    fn eq(&self, other: &Self) -> bool {
++        self.id == other.id && self.term_index == other.term_index
++    }
++}
++impl Eq for FrequencyCursor<'_> {}
++impl PartialOrd for FrequencyCursor<'_> {
++    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
++        Some(self.cmp(other))
++    }
++}
++impl Ord for FrequencyCursor<'_> {
++    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
++        other
++            .id
++            .cmp(self.id)
++            .then_with(|| other.term_index.cmp(&self.term_index))
++    }
++}
++
+ #[inline(never)]
+ fn merge_pair_checked<'a, E>(
+     left: &'a BTreeMap<Arc<str>, usize>,
+@@ -817,6 +851,8 @@ impl KnowledgeIndex {
+         };
+         let mut merged = Vec::new();
+         let mut wide = BTreeSet::new();
++        let mut masks = Vec::<u32>::new();
++        let mut frequencies = Vec::<u32>::new();
+         if let [term] = prepared.as_slice() {
+             merged.reserve(term.postings.len().min(32));
+             for id in term.postings.keys() {
+@@ -825,7 +861,7 @@ impl KnowledgeIndex {
+             }
+         } else if let [left, right] = prepared.as_slice() {
+             merge_pair_checked(left.postings, right.postings, &mut merged, &mut visit)?;
+-        } else if prepared.len() <= 32 {
++        } else if prepared.len() <= 4 {
+             let mut pending = BinaryHeap::with_capacity(prepared.len());
+             for term in &prepared {
+                 let mut rest = term.postings.keys();
+@@ -843,6 +879,44 @@ impl KnowledgeIndex {
+                     pending.push(cursor);
+                 }
+             }
++        } else if prepared.len() <= 32 {
++            let mut pending = BinaryHeap::with_capacity(prepared.len());
++            for (term_index, term) in prepared.iter().enumerate() {
++                let mut rest = term.postings.iter();
++                if let Some((id, &frequency)) = rest.next() {
++                    pending.push(FrequencyCursor {
++                        id,
++                        frequency,
++                        term_index,
++                        rest,
++                    });
++                }
++            }
++            let mut collect_matches = true;
++            while let Some(mut cursor) = pending.pop() {
++                visit()?;
++                if merged.last().copied() != Some(cursor.id) {
++                    merged.push(cursor.id);
++                    if collect_matches {
++                        masks.push(0);
++                    }
++                }
++                if collect_matches {
++                    if let Ok(tf) = u32::try_from(cursor.frequency) {
++                        *masks.last_mut().expect("current posting group") |= 1 << cursor.term_index;
++                        frequencies.push(tf);
++                    } else {
++                        collect_matches = false;
++                        masks = Vec::new();
++                        frequencies = Vec::new();
++                    }
++                }
++                if let Some((id, &frequency)) = cursor.rest.next() {
++                    cursor.id = id;
++                    cursor.frequency = frequency;
++                    pending.push(cursor);
++                }
++            }
+         } else {
+             for term in &prepared {
+                 for id in term.postings.keys() {
+@@ -886,6 +960,8 @@ impl KnowledgeIndex {
+         let mut admitted = 0usize;
+         let mut cursors = None;
+         let mut documents = None;
++        let mut masks = masks.into_iter();
++        let mut remaining = frequencies.as_slice();
+         for (position, id) in merged.into_iter().chain(wide).enumerate() {
+             #[cfg(not(feature = "execution"))]
+             let _ = position;
+@@ -914,6 +990,11 @@ impl KnowledgeIndex {
+                     .map(|(key, document)| (key, shared_ref(document)))
+             }
+             .expect("indexed candidate ID");
++            let posting_matches = masks.next().map(|mask| {
++                let (group, rest) = remaining.split_at(mask.count_ones() as usize);
++                remaining = rest;
++                (mask, group)
++            });
+             if options
+                 .context
+                 .as_ref()
+@@ -942,6 +1023,7 @@ impl KnowledgeIndex {
+                         document,
+                         key,
+                         cursors.as_deref_mut(),
++                        posting_matches,
+                         &mut checkpoint,
+                         |term, tf| {
+                             score += options.bm25.term_score(tf, term.idf, norm);
+@@ -956,6 +1038,7 @@ impl KnowledgeIndex {
+                         document,
+                         key,
+                         cursors.as_deref_mut(),
++                        posting_matches,
+                         &mut checkpoint,
+                         |term, tf| {
+                             dot += term.frequency * tf as f64 * term.idf * term.idf;
+@@ -1859,6 +1942,51 @@ fn checked_distance<E>(
+ #[cfg(test)]
+ mod optimization_tests {
+     use super::*;
++    #[test]
++    fn merged_postings_keep_large_frequencies_and_term_order() {
++        let frequencies = [Some(u32::MAX as usize), (u32::MAX as usize).checked_add(1)];
++        for frequency in frequencies.into_iter().flatten() {
++            let mut index = KnowledgeIndex::from_entries([
++                KnowledgeEntry::new("a", "alpha beta"),
++                KnowledgeEntry::new("b", "alpha beta beta gamma gamma gamma delta epsilon"),
++            ])
++            .unwrap();
++            let document = shared_mut(index.documents.get_mut("b").unwrap());
++            *document.terms.get_mut("beta").unwrap() = frequency;
++            *shared_mut(index.postings.get_mut("beta").unwrap())
++                .get_mut("b")
++                .unwrap() = frequency;
++            let options = SearchOptions::default();
++            for (query, all) in [
++                ("alpha beta gamma delta", false),
++                ("alpha beta gamma delta epsilon", true),
++            ] {
++                let hits = index.search_with_options(query, &options);
++                let hit = hits.iter().find(|hit| hit.entry.id == "b").unwrap();
++                let norm = options.bm25.length_norm(8, 5.0);
++                let common = crate::search::bm25_idf(2, 2);
++                let rare = crate::search::bm25_idf(2, 1);
++                let expected = options.bm25.term_score(1, common, norm)
++                    + options.bm25.term_score(frequency, common, norm)
++                    + options.bm25.term_score(1, rare, norm);
++                let expected = if all {
++                    expected + options.bm25.term_score(1, rare, norm)
++                } else {
++                    expected
++                };
++                let expected = expected + options.bm25.term_score(3, rare, norm);
++                assert_eq!(hit.score.to_bits(), expected.to_bits());
++                assert_eq!(
++                    hit.matched_terms,
++                    if all {
++                        vec!["alpha", "beta", "delta", "epsilon", "gamma"]
++                    } else {
++                        vec!["alpha", "beta", "delta", "gamma"]
++                    }
++                );
++            }
++        }
++    }
+ 
+     #[test]
+     fn repeated_query_guard_matches_independent_normalization() {
+@@ -3391,6 +3519,7 @@ mod wide_scoring_tests {
+             &index.documents["sparse"],
+             index.documents.get_key_value("sparse").unwrap().0,
+             None,
++            None,
+             &mut || {
+                 checks += 1;
+                 if checks == 2 {

@@ -459,7 +459,8 @@
         "docs/measurements/optimization-2026-11-30/term-lookup-microbenchmark/"
       ],
       "result": "Stage 2 candidate 009f051 (sorted boxed slice per document) against fbd9ff3 under rule 3521c4ba: live heap -3.7 % to -38.4 % in 8 of 8 shapes, all 24 pooled p95 cost limits held (largest 1.086). Not accepted: the pooled search limit was blind to short queries; the median of a one-term search rose by more than 10 % in 10 of 16 cells and of a 32-term search in 12 of 16 (up to 1.36). Two lookup micro-benchmarks followed (2026-11-30). Under the go criterion of rule 98cb835b (median at most 1.15 times BTreeMap::get in each of 70 cells) none of six flat lookup routines passed: 12 to 28 cells above the limit, largest ratios 2.78 to 10.45. Stage 2 is closed; the term table stays a BTreeMap.",
-      "proposal": "Stage 3 starts with a micro study with a go criterion fixed before the first sample, which bounds the cost of short queries per case and not only pooled. A change of the core layout follows only on a go."
+      "proposal": "Stage 3 starts with a micro study with a go criterion fixed before the first sample, which bounds the cost of short queries per case and not only pooled. A change of the core layout follows only on a go.",
+      "next": "Postings pre-study (rule 4f6b08be) waits for MEAS1: its arms differ in argument length, which the tree2 control cannot detect; refreeze with the MEAS1 start method, cells and limits unchanged."
     },
     {
       "id": "OPT02",
@@ -887,6 +888,42 @@
         "docs/validation-0.6.11/evidence-2026-12-02/float-load-cost/"
       ],
       "cost": "2026-12-02, rule ea3c2519, 108 processes: Engine::from_json and MemoryStore::from_json B/A 1.030 (no floats), 1.037 (two floats), 1.004 (32 floats), 0.991 (memory, two floats); control 0.988 to 1.043; not distinguishable from noise."
+    },
+    {
+      "id": "OPT14",
+      "priority": "P2",
+      "category": 8,
+      "name": "Long queries look up every term per candidate after the posting merge",
+      "status": "step_1_not_adopted_b_rejected_b2_indeterminate_awaiting_MEAS1",
+      "observed": "OPT12 data: the search took 0.41 ms for one word and 21.4 ms for 32 words on 20,000 records; for 3 to 32 terms the heap merge keeps only IDs and scoring looks up every query term in every candidate's term table.",
+      "source": "Lead developer, 2026-12-01, from the OPT12 raw data.",
+      "result": "Candidate B 16301c4 under rule 34c7ca70: w32 B/A 0.118 to 0.136, but 16 cells with a context rejecting every candidate 1.142 to 1.255 > 1.10: rejected. Candidate B2 ff21778 (collect only without context or filter) under rule a2b13ace: w32 0.121 to 0.129 in 9/9 rounds, every cost and heap limit held (largest 1.056), but the byte-identical control arm left its band in 11 of 104 cells (up to 1.154): not decidable, not adopted, not repeated.",
+      "next": "MEAS1 first. Only if MEAS1's method removes the control shift does B2 get one series under unchanged limits with a binding result; otherwise OPT14 stays closed.",
+      "evidence": [
+        "docs/measurements/optimization-2026-12-02/"
+      ]
+    },
+    {
+      "id": "MEAS1",
+      "priority": "P1",
+      "category": 8,
+      "name": "Byte-identical control arms are shifted by program placement",
+      "status": "design_requested_2026-12-02",
+      "observed": "In both OPT14 series the copy A2 of program A was slower than A in the base corpus in 32 of 36 and 52 of 52 cells (up to 1.154) and faster in long_documents (down to 0.938), in every rotation position; earlier series with fixed binary names may carry the same bias.",
+      "plan": "Control-only study, three byte-identical copies, 104 OPT14 cells: M1 starts from fixed files as before; M2 starts every process from a fresh copy under one name with a seeded random environment pad of 0 to 4,095 bytes. Fixed before building: M2 passes if every control ratio lies in [0.97, 1.03]; M1 confirms the cause if a cell lies outside [1/1.05, 1.05]. If M2 passes, it becomes the standard start method.",
+      "source": "Lead developer and review thread, 2026-12-02, from the OPT14 control arms."
+    },
+    {
+      "id": "SOAK1",
+      "priority": "P2",
+      "category": 2,
+      "name": "Long-running memory store with restarts and claim-index heap cost",
+      "status": "done_no_finding",
+      "result": "2026-12-02, 122 processes in 4.2 h, 0.6.9 vs 0.6.10 side by side: no divergence, no leak (drift <= 0.16 %, residual heap 0 B); claim index heap +41 B per record with shared pairs, +349 B with new pairs, -15 B without claims.",
+      "evidence": [
+        "docs/validation-0.6.11/README.md",
+        "docs/validation-0.6.11/evidence-2026-12-02/soak/"
+      ]
     }
   ],
   "next_action": "0.6.5 to 0.6.10 are published and closed. OPT12 and the UPSERT1 block form are closed with recorded results. DOC1 ran and its four findings are fixed on master; the README on crates.io changes with the next release. SCHED1: the first scheduled nightly run on 2026-12-01 skipped because of an orphaned controller lock; the next is due 2026-12-02 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",

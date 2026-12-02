@@ -1,0 +1,493 @@
+diff --git a/src/index.rs b/src/index.rs
+index 0e54319..439bdb2 100644
+--- a/src/index.rs
++++ b/src/index.rs
+@@ -14,6 +14,8 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap};
+ use std::sync::{Arc, OnceLock, RwLock, RwLockReadGuard};
+ use thiserror::Error;
+ 
++const ALL_CANDIDATES: Option<fn(&str) -> bool> = None;
++
+ #[cfg(feature = "shared-index")]
+ pub(crate) type Shared<T> = std::sync::Arc<T>;
+ #[cfg(not(feature = "shared-index"))]
+@@ -194,6 +196,7 @@ fn matching_terms_checked<E>(
+     document: &IndexedEntry,
+     id: &Arc<str>,
+     cursors: Option<&mut [TermCursor<'_>]>,
++    posting_matches: Option<(u32, &[u32])>,
+     checkpoint: &mut impl FnMut() -> Result<(), E>,
+     mut matched: impl FnMut(&QueryTerm<'_>, usize),
+ ) -> Result<(), E> {
+@@ -204,6 +207,13 @@ fn matching_terms_checked<E>(
+                 matched(term, frequency);
+             }
+         }
++    } else if let Some((mut mask, frequencies)) = posting_matches {
++        checkpoint()?;
++        for &frequency in frequencies {
++            let index = mask.trailing_zeros() as usize;
++            matched(&prepared[index], frequency as usize);
++            mask &= mask - 1;
++        }
+     } else {
+         dictionary_terms_checked(prepared, document, checkpoint, matched)?;
+     }
+@@ -271,6 +281,32 @@ impl Ord for PostingCursor<'_> {
+     }
+ }
+ 
++struct FrequencyCursor<'a> {
++    id: &'a Arc<str>,
++    frequency: usize,
++    term_index: usize,
++    rest: std::collections::btree_map::Iter<'a, Arc<str>, usize>,
++}
++impl PartialEq for FrequencyCursor<'_> {
++    fn eq(&self, other: &Self) -> bool {
++        self.id == other.id && self.term_index == other.term_index
++    }
++}
++impl Eq for FrequencyCursor<'_> {}
++impl PartialOrd for FrequencyCursor<'_> {
++    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
++        Some(self.cmp(other))
++    }
++}
++impl Ord for FrequencyCursor<'_> {
++    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
++        other
++            .id
++            .cmp(self.id)
++            .then_with(|| other.term_index.cmp(&self.term_index))
++    }
++}
++
+ #[inline(never)]
+ fn merge_pair_checked<'a, E>(
+     left: &'a BTreeMap<Arc<str>, usize>,
+@@ -665,20 +701,20 @@ impl KnowledgeIndex {
+             return Vec::new();
+         }
+         if is_borrowed_query_word(query) {
+-            return self.search_terms(QueryTerms::One(Some(query)), options, |_| true);
++            return self.search_terms(QueryTerms::One(Some(query)), options, ALL_CANDIDATES);
+         }
+         if let Some(term) = borrowed_repeated_query(query) {
+-            return self.search_terms(QueryTerms::Repeated(Some(term)), options, |_| true);
++            return self.search_terms(QueryTerms::Repeated(Some(term)), options, ALL_CANDIDATES);
+         }
+         let query_terms = text::term_frequencies(query);
+-        self.search_analyzed(&query_terms, options, |_| true)
++        self.search_analyzed(&query_terms, options, ALL_CANDIDATES)
+     }
+ 
+     pub(crate) fn search_analyzed(
+         &self,
+         query_terms: &BTreeMap<String, usize>,
+         options: &SearchOptions,
+-        includes: impl Fn(&str) -> bool,
++        includes: Option<impl Fn(&str) -> bool>,
+     ) -> Vec<SearchResult<'_>> {
+         match self.search_analyzed_checked(
+             query_terms,
+@@ -697,7 +733,7 @@ impl KnowledgeIndex {
+         &self,
+         query_terms: QueryTerms<'_>,
+         options: &SearchOptions,
+-        includes: impl Fn(&str) -> bool,
++        includes: Option<impl Fn(&str) -> bool>,
+     ) -> Vec<SearchResult<'_>> {
+         match self.search_terms_checked(
+             query_terms,
+@@ -723,7 +759,7 @@ impl KnowledgeIndex {
+             return self.search_terms_checked(
+                 QueryTerms::One(Some(query)),
+                 options,
+-                |_| true,
++                ALL_CANDIDATES,
+                 || control.checkpoint(),
+                 Some(control),
+             );
+@@ -732,7 +768,7 @@ impl KnowledgeIndex {
+             return self.search_terms_checked(
+                 QueryTerms::Repeated(Some(term)),
+                 options,
+-                |_| true,
++                ALL_CANDIDATES,
+                 || control.checkpoint(),
+                 Some(control),
+             );
+@@ -741,7 +777,7 @@ impl KnowledgeIndex {
+         self.search_analyzed_checked(
+             &terms,
+             options,
+-            |_| true,
++            ALL_CANDIDATES,
+             || control.checkpoint(),
+             Some(control),
+         )
+@@ -750,7 +786,7 @@ impl KnowledgeIndex {
+         &self,
+         query_terms: &BTreeMap<String, usize>,
+         options: &SearchOptions,
+-        includes: impl Fn(&str) -> bool,
++        includes: Option<impl Fn(&str) -> bool>,
+         checkpoint: impl FnMut() -> Result<(), E>,
+         #[cfg(feature = "execution")] control: Option<&crate::execution::WorkControl>,
+     ) -> Result<Vec<SearchResult<'_>>, E> {
+@@ -768,7 +804,7 @@ impl KnowledgeIndex {
+         &self,
+         query_terms: QueryTerms<'_>,
+         options: &SearchOptions,
+-        includes: impl Fn(&str) -> bool,
++        includes: Option<impl Fn(&str) -> bool>,
+         mut checkpoint: impl FnMut() -> Result<(), E>,
+         #[cfg(feature = "execution")] control: Option<&crate::execution::WorkControl>,
+     ) -> Result<Vec<SearchResult<'_>>, E> {
+@@ -817,6 +853,8 @@ impl KnowledgeIndex {
+         };
+         let mut merged = Vec::new();
+         let mut wide = BTreeSet::new();
++        let mut masks = Vec::<u32>::new();
++        let mut frequencies = Vec::<u32>::new();
+         if let [term] = prepared.as_slice() {
+             merged.reserve(term.postings.len().min(32));
+             for id in term.postings.keys() {
+@@ -825,7 +863,9 @@ impl KnowledgeIndex {
+             }
+         } else if let [left, right] = prepared.as_slice() {
+             merge_pair_checked(left.postings, right.postings, &mut merged, &mut visit)?;
+-        } else if prepared.len() <= 32 {
++        } else if prepared.len() <= 4
++            || (prepared.len() <= 32 && (options.context.is_some() || includes.is_some()))
++        {
+             let mut pending = BinaryHeap::with_capacity(prepared.len());
+             for term in &prepared {
+                 let mut rest = term.postings.keys();
+@@ -843,6 +883,44 @@ impl KnowledgeIndex {
+                     pending.push(cursor);
+                 }
+             }
++        } else if prepared.len() <= 32 {
++            let mut pending = BinaryHeap::with_capacity(prepared.len());
++            for (term_index, term) in prepared.iter().enumerate() {
++                let mut rest = term.postings.iter();
++                if let Some((id, &frequency)) = rest.next() {
++                    pending.push(FrequencyCursor {
++                        id,
++                        frequency,
++                        term_index,
++                        rest,
++                    });
++                }
++            }
++            let mut collect_matches = true;
++            while let Some(mut cursor) = pending.pop() {
++                visit()?;
++                if merged.last().copied() != Some(cursor.id) {
++                    merged.push(cursor.id);
++                    if collect_matches {
++                        masks.push(0);
++                    }
++                }
++                if collect_matches {
++                    if let Ok(tf) = u32::try_from(cursor.frequency) {
++                        *masks.last_mut().expect("current posting group") |= 1 << cursor.term_index;
++                        frequencies.push(tf);
++                    } else {
++                        collect_matches = false;
++                        masks = Vec::new();
++                        frequencies = Vec::new();
++                    }
++                }
++                if let Some((id, &frequency)) = cursor.rest.next() {
++                    cursor.id = id;
++                    cursor.frequency = frequency;
++                    pending.push(cursor);
++                }
++            }
+         } else {
+             for term in &prepared {
+                 for id in term.postings.keys() {
+@@ -886,6 +964,8 @@ impl KnowledgeIndex {
+         let mut admitted = 0usize;
+         let mut cursors = None;
+         let mut documents = None;
++        let mut masks = masks.into_iter();
++        let mut remaining = frequencies.as_slice();
+         for (position, id) in merged.into_iter().chain(wide).enumerate() {
+             #[cfg(not(feature = "execution"))]
+             let _ = position;
+@@ -914,6 +994,11 @@ impl KnowledgeIndex {
+                     .map(|(key, document)| (key, shared_ref(document)))
+             }
+             .expect("indexed candidate ID");
++            let posting_matches = masks.next().map(|mask| {
++                let (group, rest) = remaining.split_at(mask.count_ones() as usize);
++                remaining = rest;
++                (mask, group)
++            });
+             if options
+                 .context
+                 .as_ref()
+@@ -921,7 +1006,7 @@ impl KnowledgeIndex {
+             {
+                 continue;
+             }
+-            if !includes(id.as_ref()) {
++            if includes.as_ref().is_some_and(|allow| !allow(id.as_ref())) {
+                 continue;
+             }
+             if admitted == 128 && candidate_count >= 1024 && (1..=4).contains(&prepared.len()) {
+@@ -942,6 +1027,7 @@ impl KnowledgeIndex {
+                         document,
+                         key,
+                         cursors.as_deref_mut(),
++                        posting_matches,
+                         &mut checkpoint,
+                         |term, tf| {
+                             score += options.bm25.term_score(tf, term.idf, norm);
+@@ -956,6 +1042,7 @@ impl KnowledgeIndex {
+                         document,
+                         key,
+                         cursors.as_deref_mut(),
++                        posting_matches,
+                         &mut checkpoint,
+                         |term, tf| {
+                             dot += term.frequency * tf as f64 * term.idf * term.idf;
+@@ -1760,7 +1847,7 @@ mod execution_tests {
+         let result = index.search_analyzed_checked(
+             &terms,
+             &SearchOptions::default(),
+-            |_| true,
++            ALL_CANDIDATES,
+             || {
+                 checkpoints += 1;
+                 if checkpoints == 30 {
+@@ -1859,6 +1946,51 @@ fn checked_distance<E>(
+ #[cfg(test)]
+ mod optimization_tests {
+     use super::*;
++    #[test]
++    fn merged_postings_keep_large_frequencies_and_term_order() {
++        let frequencies = [Some(u32::MAX as usize), (u32::MAX as usize).checked_add(1)];
++        for frequency in frequencies.into_iter().flatten() {
++            let mut index = KnowledgeIndex::from_entries([
++                KnowledgeEntry::new("a", "alpha beta"),
++                KnowledgeEntry::new("b", "alpha beta beta gamma gamma gamma delta epsilon"),
++            ])
++            .unwrap();
++            let document = shared_mut(index.documents.get_mut("b").unwrap());
++            *document.terms.get_mut("beta").unwrap() = frequency;
++            *shared_mut(index.postings.get_mut("beta").unwrap())
++                .get_mut("b")
++                .unwrap() = frequency;
++            let options = SearchOptions::default();
++            for (query, all) in [
++                ("alpha beta gamma delta", false),
++                ("alpha beta gamma delta epsilon", true),
++            ] {
++                let hits = index.search_with_options(query, &options);
++                let hit = hits.iter().find(|hit| hit.entry.id == "b").unwrap();
++                let norm = options.bm25.length_norm(8, 5.0);
++                let common = crate::search::bm25_idf(2, 2);
++                let rare = crate::search::bm25_idf(2, 1);
++                let expected = options.bm25.term_score(1, common, norm)
++                    + options.bm25.term_score(frequency, common, norm)
++                    + options.bm25.term_score(1, rare, norm);
++                let expected = if all {
++                    expected + options.bm25.term_score(1, rare, norm)
++                } else {
++                    expected
++                };
++                let expected = expected + options.bm25.term_score(3, rare, norm);
++                assert_eq!(hit.score.to_bits(), expected.to_bits());
++                assert_eq!(
++                    hit.matched_terms,
++                    if all {
++                        vec!["alpha", "beta", "delta", "epsilon", "gamma"]
++                    } else {
++                        vec!["alpha", "beta", "delta", "gamma"]
++                    }
++                );
++            }
++        }
++    }
+ 
+     #[test]
+     fn repeated_query_guard_matches_independent_normalization() {
+@@ -1948,7 +2080,7 @@ mod optimization_tests {
+                                         borrowed_repeated_query(query).unwrap(),
+                                     )),
+                                     &options,
+-                                    |_| true,
++                                    ALL_CANDIDATES,
+                                     || Ok::<_, ()>(()),
+                                     #[cfg(feature = "execution")]
+                                     None,
+@@ -1958,7 +2090,7 @@ mod optimization_tests {
+                                 .search_analyzed_checked(
+                                     &terms,
+                                     &options,
+-                                    |_| true,
++                                    ALL_CANDIDATES,
+                                     || Ok::<_, ()>(()),
+                                     #[cfg(feature = "execution")]
+                                     None,
+@@ -2050,7 +2182,7 @@ mod optimization_tests {
+                     fresh.search_analyzed_checked(
+                         &terms,
+                         &options,
+-                        |_| true,
++                        ALL_CANDIDATES,
+                         checkpoint,
+                         #[cfg(feature = "execution")]
+                         None,
+@@ -2059,7 +2191,7 @@ mod optimization_tests {
+                     fresh.search_terms_checked(
+                         QueryTerms::Repeated(Some(("shared", 2))),
+                         &options,
+-                        |_| true,
++                        ALL_CANDIDATES,
+                         checkpoint,
+                         #[cfg(feature = "execution")]
+                         None,
+@@ -2087,7 +2219,7 @@ mod optimization_tests {
+                         fresh.search_analyzed_checked(
+                             &terms,
+                             &options,
+-                            |_| true,
++                            ALL_CANDIDATES,
+                             checkpoint,
+                             #[cfg(feature = "execution")]
+                             None,
+@@ -2096,7 +2228,7 @@ mod optimization_tests {
+                         fresh.search_terms_checked(
+                             QueryTerms::Repeated(Some(("shared", 2))),
+                             &options,
+-                            |_| true,
++                            ALL_CANDIDATES,
+                             checkpoint,
+                             #[cfg(feature = "execution")]
+                             None,
+@@ -2185,7 +2317,7 @@ mod optimization_tests {
+                                 .search_terms_checked(
+                                     QueryTerms::One(Some("shared")),
+                                     &options,
+-                                    |_| true,
++                                    ALL_CANDIDATES,
+                                     || Ok::<_, ()>(()),
+                                     #[cfg(feature = "execution")]
+                                     None,
+@@ -2195,7 +2327,7 @@ mod optimization_tests {
+                                 .search_analyzed_checked(
+                                     &terms,
+                                     &options,
+-                                    |_| true,
++                                    ALL_CANDIDATES,
+                                     || Ok::<_, ()>(()),
+                                     #[cfg(feature = "execution")]
+                                     None,
+@@ -2276,7 +2408,7 @@ mod optimization_tests {
+                     fresh.search_analyzed_checked(
+                         &terms,
+                         &options,
+-                        |_| true,
++                        ALL_CANDIDATES,
+                         checkpoint,
+                         #[cfg(feature = "execution")]
+                         None,
+@@ -2285,7 +2417,7 @@ mod optimization_tests {
+                     fresh.search_terms_checked(
+                         QueryTerms::One(Some("shared")),
+                         &options,
+-                        |_| true,
++                        ALL_CANDIDATES,
+                         checkpoint,
+                         #[cfg(feature = "execution")]
+                         None,
+@@ -2313,7 +2445,7 @@ mod optimization_tests {
+                         fresh.search_analyzed_checked(
+                             &terms,
+                             &options,
+-                            |_| true,
++                            ALL_CANDIDATES,
+                             checkpoint,
+                             #[cfg(feature = "execution")]
+                             None,
+@@ -2322,7 +2454,7 @@ mod optimization_tests {
+                         fresh.search_terms_checked(
+                             QueryTerms::One(Some("shared")),
+                             &options,
+-                            |_| true,
++                            ALL_CANDIDATES,
+                             checkpoint,
+                             #[cfg(feature = "execution")]
+                             None,
+@@ -2367,7 +2499,7 @@ mod optimization_tests {
+                         .search_analyzed_checked(
+                             &terms,
+                             &options,
+-                            |id| !id.ends_with('3'),
++                            Some(|id: &str| !id.ends_with('3')),
+                             || Ok::<_, ()>(()),
+                             #[cfg(feature = "execution")]
+                             None,
+@@ -2409,10 +2541,10 @@ mod optimization_tests {
+                     limit: 1024,
+                     ..Default::default()
+                 },
+-                |_| {
++                Some(|_: &str| {
+                     seen.set(seen.get() + 1);
+                     true
+-                },
++                }),
+                 || {
+                     if seen.get() == 512 {
+                         Err("interrupted")
+@@ -2710,7 +2842,7 @@ mod optimization_tests {
+         let result = index.search_analyzed_checked(
+             &terms,
+             &SearchOptions::default(),
+-            |_| panic!("candidate collection must finish before filtering"),
++            Some(|_: &str| panic!("candidate collection must finish before filtering")),
+             || {
+                 calls += 1;
+                 if calls == 10 {
+@@ -2740,7 +2872,7 @@ mod optimization_tests {
+         let result = index.search_analyzed_checked(
+             &terms,
+             &SearchOptions::default(),
+-            |_| panic!("candidate collection must finish before filtering"),
++            Some(|_: &str| panic!("candidate collection must finish before filtering")),
+             || {
+                 calls += 1;
+                 if calls == 10 {
+@@ -3391,6 +3523,7 @@ mod wide_scoring_tests {
+             &index.documents["sparse"],
+             index.documents.get_key_value("sparse").unwrap().0,
+             None,
++            None,
+             &mut || {
+                 checks += 1;
+                 if checks == 2 {
+diff --git a/src/text_search.rs b/src/text_search.rs
+index e62f85d..f5b2121 100644
+--- a/src/text_search.rs
++++ b/src/text_search.rs
+@@ -667,11 +667,11 @@ impl TextIndex {
+         let results = self.index.search_analyzed_checked(
+             &plan.terms,
+             &options.search,
+-            |id| {
++            Some(|id: &str| {
+                 self.tokens
+                     .get(id)
+                     .is_some_and(|tokens| plan.includes(tokens, options.operator))
+-            },
++            }),
+             checkpoint,
+             #[cfg(feature = "execution")]
+             control,

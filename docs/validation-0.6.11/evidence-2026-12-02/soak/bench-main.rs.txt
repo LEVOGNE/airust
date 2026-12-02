@@ -1,0 +1,1407 @@
+#![forbid(unsafe_code)]
+use serde_json::{json, Map, Value};
+use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::fs::{self, File};
+use std::io::{BufWriter, Write};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+#[global_allocator]
+static ALLOC: dhat::Alloc = dhat::Alloc;
+
+struct Settings;
+
+impl Settings {
+    const TARGET: usize = 20_000;
+    const HISTORY: usize = 256;
+    const TRACKED: usize = 80_000;
+    const SNAPSHOT_BYTES: usize = 64 * 1024 * 1024;
+    const COST_SNAPSHOT_BYTES: usize = 512 * 1024 * 1024;
+    const LONG_FACTOR: u64 = 5;
+    const LONG_EVERY: u64 = 5;
+    const RETENTION_EVERY: u64 = 500;
+    const MAX_AGE: u64 = 50_000;
+    const FORGOTTEN_RING: usize = 1_000;
+    const PIN_CAP: usize = Self::TARGET / 50;
+    const COST_RECORDS: usize = 100_000;
+    const FIRST_SEED: u64 = 0x50A1_2026_1201_0001;
+    const POLICIES: [&'static str; 3] = ["report", "reject", "supersede"];
+}
+
+#[derive(Clone, Copy)]
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        z ^ (z >> 31)
+    }
+
+    fn below(&mut self, bound: u64) -> u64 {
+        self.next() % bound
+    }
+
+    fn chance(&mut self, per_mille: u64) -> bool {
+        self.below(1000) < per_mille
+    }
+}
+
+struct Fnv(u64);
+
+impl Fnv {
+    fn of(text: &str) -> String {
+        let mut hash = Self(0xcbf2_9ce4_8422_2325);
+        for byte in text.bytes() {
+            hash.0 = (hash.0 ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+        }
+        format!("{:016x}", hash.0)
+    }
+}
+
+struct Heap;
+
+impl Heap {
+    fn current() -> u64 {
+        dhat::HeapStats::get().curr_bytes as u64
+    }
+
+    fn peak() -> u64 {
+        dhat::HeapStats::get().max_bytes as u64
+    }
+
+    fn release<T>(value: T) -> u64 {
+        let before = Self::current();
+        drop(value);
+        before.saturating_sub(Self::current())
+    }
+
+    fn since(before: u64) -> i64 {
+        Self::current() as i64 - before as i64
+    }
+
+    fn strings(items: &Vec<String>) -> i64 {
+        (items.capacity() * std::mem::size_of::<String>() + items.iter().map(String::capacity).sum::<usize>()) as i64
+    }
+}
+
+struct Host;
+
+impl Host {
+    fn status() -> Value {
+        let mut found = Map::new();
+        if let Ok(text) = fs::read_to_string("/proc/self/status") {
+            for line in text.lines() {
+                for key in ["VmRSS", "VmHWM"] {
+                    if let Some(rest) = line.strip_prefix(&format!("{key}:")) {
+                        let kib = rest.trim().trim_end_matches("kB").trim().parse::<u64>().unwrap_or(0);
+                        found.insert(format!("{key}_bytes"), json!(kib * 1024));
+                    }
+                }
+            }
+        }
+        Value::Object(found)
+    }
+}
+
+struct Files;
+
+impl Files {
+    fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), Failure> {
+        let tmp = path.with_extension("tmp");
+        {
+            let mut file = File::create(&tmp)?;
+            file.write_all(bytes)?;
+            file.sync_all()?;
+        }
+        fs::rename(&tmp, path)?;
+        if let Some(parent) = path.parent() {
+            File::open(parent)?.sync_all()?;
+        }
+        Ok(())
+    }
+
+    fn generation(run: &Path, number: u64) -> PathBuf {
+        run.join(format!("gen-{number:05}"))
+    }
+}
+
+#[derive(Debug)]
+enum Failure {
+    Divergence(Value),
+    Error(String),
+}
+
+impl From<String> for Failure {
+    fn from(text: String) -> Self {
+        Self::Error(text)
+    }
+}
+
+impl From<std::io::Error> for Failure {
+    fn from(error: std::io::Error) -> Self {
+        Self::Error(format!("io: {error}"))
+    }
+}
+
+impl From<serde_json::Error> for Failure {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Error(format!("json: {error}"))
+    }
+}
+
+#[derive(Debug, Clone)]
+struct Claim {
+    subject: String,
+    predicate: String,
+    object: String,
+    negative: bool,
+}
+
+impl Claim {
+    fn new(subject: String, predicate: String, object: String, negative: bool) -> Self {
+        Self {
+            subject,
+            predicate,
+            object,
+            negative,
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+enum Op {
+    Remember {
+        id: String,
+        text: String,
+        sources: Vec<(String, String)>,
+        claims: Vec<Claim>,
+        expected: Option<u64>,
+        now: u64,
+        reason: Option<String>,
+    },
+    Forget {
+        id: String,
+        expected: Option<u64>,
+    },
+    Pin {
+        id: String,
+        pinned: bool,
+    },
+    Search {
+        query: String,
+        limit: usize,
+    },
+    Conflicts {
+        claims: Vec<Claim>,
+        excluding: String,
+    },
+    Inspect {
+        id: String,
+    },
+    Retention {
+        max_records: Option<usize>,
+        max_age: Option<u64>,
+        now: u64,
+        dry_run: bool,
+    },
+    Purge {
+        through: u64,
+    },
+}
+
+impl Op {
+    fn kind(&self) -> &'static str {
+        match self {
+            Op::Remember { .. } => "remember",
+            Op::Forget { .. } => "forget",
+            Op::Pin { .. } => "pin",
+            Op::Search { .. } => "search",
+            Op::Conflicts { .. } => "conflicts",
+            Op::Inspect { .. } => "inspect",
+            Op::Retention { dry_run: true, .. } => "retention_dry",
+            Op::Retention { .. } => "retention",
+            Op::Purge { .. } => "purge",
+        }
+    }
+}
+
+struct Probes {
+    claims: Vec<Claim>,
+    queries: Vec<String>,
+}
+
+impl Probes {
+    fn fixed() -> Self {
+        let mut claims = Vec::new();
+        for subject in (0..200).step_by(7) {
+            for predicate in 0..2 {
+                claims.push(Claim::new(format!("h{subject}"), format!("p{predicate}"), "o0".into(), false));
+                claims.push(Claim::new(format!("h{subject}"), format!("p{predicate}"), "o1".into(), true));
+            }
+        }
+        for k in 0..50 {
+            claims.push(Claim::new(format!("s{}", k * 97 % (Settings::TARGET / 4)), "p2".into(), "o3".into(), false));
+        }
+        let mut queries: Vec<String> = (0..20).map(|k| format!("w{k}")).collect();
+        queries.extend((0..20).map(|k| format!("w{k} w{} w{}", k + 5, 2 * k + 40)));
+        Self { claims, queries }
+    }
+}
+
+macro_rules! side {
+    ($module:ident, $krate:ident) => {
+        mod $module {
+            use crate::{Claim, Heap, Op, Probes, Settings};
+            use $krate::evidence_freshness::SourceVersion;
+            use $krate::memory::{ConflictPolicy, MemoryLimits, MemoryStore, RetentionPolicy, SourceCatalog};
+            use $krate::reasoning::Statement;
+            use $krate::versioning::{ChangeMetadata, ExpectedRevision, Revision};
+            use $krate::KnowledgeEntry;
+
+            pub struct Side {
+                pub store: MemoryStore,
+                pub catalog: SourceCatalog,
+                pub tracked: i64,
+            }
+
+            impl Side {
+                fn policy(name: &str) -> ConflictPolicy {
+                    match name {
+                        "reject" => ConflictPolicy::Reject,
+                        "supersede" => ConflictPolicy::SupersedeOlder,
+                        _ => ConflictPolicy::Report,
+                    }
+                }
+
+                fn catalog(sources: &[(String, String)]) -> Result<SourceCatalog, String> {
+                    let versions = sources
+                        .iter()
+                        .map(|(id, version)| SourceVersion::new(id.as_str(), version.as_str()))
+                        .collect::<Result<Vec<_>, _>>()
+                        .map_err(|e| format!("{e:?}"))?;
+                    SourceCatalog::new(versions).map_err(|e| format!("{e:?}"))
+                }
+
+                pub fn empty(policy: &str, sources: &[(String, String)]) -> Result<Self, String> {
+                    let catalog = Self::catalog(sources)?;
+                    let before = Heap::current();
+                    let store = MemoryStore::new()
+                        .with_history_limit(Settings::HISTORY)
+                        .with_policy(Self::policy(policy))
+                        .with_single_valued(["p0", "p1"])
+                        .map_err(|e| format!("{e:?}"))?
+                        .with_tracked_id_limit(Settings::TRACKED);
+                    let tracked = Heap::since(before);
+                    Ok(Self { store, catalog, tracked })
+                }
+
+                pub fn load(json: &str, bytes: usize, limit: bool, sources: &[(String, String)]) -> Result<Self, String> {
+                    let catalog = Self::catalog(sources)?;
+                    let before = Heap::current();
+                    let mut store = MemoryStore::from_json_with_limits(json, bytes, MemoryLimits::default())
+                        .map_err(|e| format!("load: {e:?}"))?;
+                    if limit {
+                        store = store.with_tracked_id_limit(Settings::TRACKED);
+                    }
+                    let tracked = Heap::since(before);
+                    Ok(Self { store, catalog, tracked })
+                }
+
+                pub fn plain_json(&self) -> Result<String, String> {
+                    self.store.to_json().map_err(|e| format!("{e:?}"))
+                }
+
+                fn expected(value: Option<u64>) -> Result<ExpectedRevision, String> {
+                    match value {
+                        None => Ok(ExpectedRevision::Absent),
+                        Some(revision) => Revision::new(revision)
+                            .map(ExpectedRevision::Exact)
+                            .map_err(|e| format!("{e:?}")),
+                    }
+                }
+
+                fn statements(claims: &[Claim]) -> Result<Vec<Statement>, String> {
+                    claims
+                        .iter()
+                        .map(|c| {
+                            Statement::new(c.subject.as_str(), c.predicate.as_str(), c.object.as_str())
+                                .map(|s| s.with_negative(c.negative))
+                                .map_err(|e| format!("statement {e:?}"))
+                        })
+                        .collect()
+                }
+
+                pub fn apply(&mut self, op: &Op) -> (String, Vec<String>) {
+                    let before = Heap::current();
+                    let (text, removed) = match self.attempt(op) {
+                        Ok(done) => done,
+                        Err(text) => (format!("Input({text})"), Vec::new()),
+                    };
+                    self.tracked += Heap::since(before) - text.capacity() as i64 - Heap::strings(&removed);
+                    (text, removed)
+                }
+
+                fn attempt(&mut self, op: &Op) -> Result<(String, Vec<String>), String> {
+                    let text = match op {
+                        Op::Remember { id, text, sources, claims, expected, now, reason } => {
+                            let provenance = sources
+                                .iter()
+                                .map(|(s, v)| SourceVersion::new(s.as_str(), v.as_str()))
+                                .collect::<Result<Vec<_>, _>>()
+                                .map_err(|e| format!("source {e:?}"))?;
+                            let change = match reason {
+                                Some(reason) => ChangeMetadata::default()
+                                    .with_reason(reason.as_str())
+                                    .map_err(|e| format!("{e:?}"))?,
+                                None => ChangeMetadata::default(),
+                            };
+                            format!(
+                                "{:?}",
+                                self.store.remember(
+                                    KnowledgeEntry::new(id.as_str(), text.as_str()),
+                                    provenance,
+                                    Self::statements(claims)?,
+                                    Self::expected(*expected)?,
+                                    change,
+                                    *now,
+                                )
+                            )
+                        }
+                        Op::Forget { id, expected } => format!(
+                            "{:?}",
+                            self.store.forget(id, Self::expected(*expected)?, ChangeMetadata::default())
+                        ),
+                        Op::Pin { id, pinned } => format!("{:?}", self.store.pin(id, *pinned)),
+                        Op::Search { query, limit } => {
+                            format!("{:?}", self.store.search_with_status(query, *limit, &self.catalog))
+                        }
+                        Op::Conflicts { claims, excluding } => {
+                            format!("{:?}", self.store.conflicts_for(&Self::statements(claims)?, excluding))
+                        }
+                        Op::Inspect { id } => self.inspect(id),
+                        Op::Retention { max_records, max_age, now, dry_run } => {
+                            let policy = RetentionPolicy {
+                                max_records: *max_records,
+                                max_age_seconds: *max_age,
+                            };
+                            let report = self.store.apply_retention(&policy, *now, *dry_run);
+                            let removed = match (&report, *dry_run) {
+                                (Ok(report), false) => report.removed.iter().map(|(id, _)| id.clone()).collect(),
+                                _ => Vec::new(),
+                            };
+                            return Ok((format!("{report:?}"), removed));
+                        }
+                        Op::Purge { through } => format!(
+                            "{:?}",
+                            self.store
+                                .purge_forgotten(Revision::new(*through).map_err(|e| format!("{e:?}"))?)
+                        ),
+                    };
+                    Ok((text, Vec::new()))
+                }
+
+                fn inspect(&self, id: &str) -> String {
+                    format!(
+                        "{:?}|{:?}|{:?}|{:?}|{:?}",
+                        self.store.freshness(id, &self.catalog),
+                        self.store.superseded_by(id),
+                        self.store.is_pinned(id),
+                        self.store.superseded_records(id).collect::<Vec<_>>(),
+                        self.store.versioned().revision(id)
+                    )
+                }
+
+                pub fn revision(&self, id: &str) -> Option<u64> {
+                    self.store.versioned().revision(id).map(|r| r.get())
+                }
+
+                pub fn contains(&self, id: &str) -> bool {
+                    self.store.is_pinned(id).is_some()
+                }
+
+                pub fn pinned(&self, id: &str) -> bool {
+                    self.store.is_pinned(id) == Some(true)
+                }
+
+                pub fn len(&self) -> usize {
+                    self.store.len()
+                }
+
+                pub fn ids(&self) -> Vec<String> {
+                    self.store
+                        .freshness_report(&self.catalog)
+                        .into_iter()
+                        .map(|(id, _)| id)
+                        .collect()
+                }
+
+                pub fn horizon_independent(&self) -> Option<u64> {
+                    let versioned = self.store.versioned();
+                    let horizon = match versioned.history().next() {
+                        Some(record) => record.version().revision().get() - 1,
+                        None => versioned.sequence(),
+                    };
+                    (horizon > 0).then_some(horizon)
+                }
+
+                pub fn counters(&self) -> (usize, u64, usize, usize, usize) {
+                    let versioned = self.store.versioned();
+                    (
+                        self.store.len(),
+                        versioned.sequence(),
+                        versioned.tracked_ids(),
+                        versioned.history_len(),
+                        versioned.history_limit(),
+                    )
+                }
+
+                pub fn observe(&mut self, probes: &Probes) -> Vec<String> {
+                    let before = Heap::current();
+                    let lines = self.lines(probes);
+                    self.tracked += Heap::since(before) - Heap::strings(&lines);
+                    lines
+                }
+
+                fn lines(&self, probes: &Probes) -> Vec<String> {
+                    let versioned = self.store.versioned();
+                    let mut lines = vec![format!(
+                        "counts {:?} {:?} {:?}",
+                        self.counters(),
+                        self.horizon_independent(),
+                        self.store.policy()
+                    )];
+                    for (id, freshness) in self.store.freshness_report(&self.catalog) {
+                        lines.push(format!("record {id} {freshness:?} {}", self.inspect(&id)));
+                    }
+                    for claim in &probes.claims {
+                        lines.push(match Self::statements(std::slice::from_ref(claim)) {
+                            Ok(statements) => format!("conflicts {claim:?} {:?}", self.store.conflicts_for(&statements, "")),
+                            Err(error) => error,
+                        });
+                    }
+                    for query in &probes.queries {
+                        lines.push(format!(
+                            "search {query} {:?}",
+                            self.store.search_with_status(query, 10, &self.catalog)
+                        ));
+                    }
+                    for record in versioned.history() {
+                        lines.push(format!("journal {record:?}"));
+                    }
+                    lines
+                }
+
+                pub fn cost_build(mode: &str) -> Result<Self, String> {
+                    let policy = if mode == "memory4s" { ConflictPolicy::SupersedeOlder } else { ConflictPolicy::Report };
+                    let count = if mode == "memory0" { 0 } else { 4 };
+                    let space = if mode == "memory4u" { usize::MAX } else { 50_000 };
+                    let mut store = MemoryStore::new()
+                        .with_policy(policy)
+                        .with_single_valued(["p0", "p1"])
+                        .map_err(|e| format!("{e:?}"))?;
+                    for i in 0..Settings::COST_RECORDS {
+                        let entry = KnowledgeEntry::new(
+                            format!("r{i:06}"),
+                            format!("memory record {i} about topic {} and area {}", i % 97, i % 13),
+                        );
+                        let provenance = vec![SourceVersion::new(format!("s{}", i % 1000), "v1").map_err(|e| format!("{e:?}"))?];
+                        let claims = (0..count)
+                            .map(|k| Statement::new(format!("subject{}", (i * 4 + k) % space), format!("p{k}"), format!("o{}", i % 7)))
+                            .collect::<Result<Vec<_>, _>>()
+                            .map_err(|e| format!("{e:?}"))?;
+                        store
+                            .remember(entry, provenance, claims, ExpectedRevision::Absent, ChangeMetadata::default(), i as u64)
+                            .map_err(|e| format!("{e:?}"))?;
+                    }
+                    Ok(Self { store, catalog: Self::catalog(&[])?, tracked: 0 })
+                }
+            }
+        }
+    };
+}
+
+side!(old_side, airust_old);
+side!(new_side, airust_new);
+
+impl new_side::Side {
+    fn snapshot(&mut self) -> Result<String, String> {
+        let before = Heap::current();
+        let json = self
+            .store
+            .to_json_with_limit(airust_new::memory::MemoryStore::DEFAULT_SNAPSHOT_BYTES)
+            .map_err(|e| format!("snapshot: {e:?}"));
+        self.tracked += Heap::since(before) - json.as_ref().map_or_else(|e| e.capacity(), String::capacity) as i64;
+        json
+    }
+
+    fn safe_horizon(&self) -> Option<u64> {
+        self.store.versioned().safe_purge_horizon().map(|r| r.get())
+    }
+}
+
+impl old_side::Side {
+    fn snapshot(&mut self) -> Result<String, String> {
+        let before = Heap::current();
+        let json = self.plain_json().map_err(|e| format!("snapshot: {e}"));
+        self.tracked += Heap::since(before) - json.as_ref().map_or_else(|e| e.capacity(), String::capacity) as i64;
+        json
+    }
+}
+
+#[derive(Default)]
+struct IdSet {
+    items: Vec<String>,
+    positions: HashMap<String, usize>,
+}
+
+impl IdSet {
+    fn insert(&mut self, id: &str) {
+        if !self.positions.contains_key(id) {
+            self.positions.insert(id.to_owned(), self.items.len());
+            self.items.push(id.to_owned());
+        }
+    }
+
+    fn remove(&mut self, id: &str) -> bool {
+        let Some(position) = self.positions.remove(id) else {
+            return false;
+        };
+        self.items.swap_remove(position);
+        if position < self.items.len() {
+            let moved = self.items[position].clone();
+            self.positions.insert(moved, position);
+        }
+        true
+    }
+
+    fn pick(&self, rng: &mut Rng) -> Option<String> {
+        (!self.items.is_empty()).then(|| self.items[rng.below(self.items.len() as u64) as usize].clone())
+    }
+
+    fn len(&self) -> usize {
+        self.items.len()
+    }
+}
+
+struct Pair {
+    name: &'static str,
+    old: old_side::Side,
+    new: new_side::Side,
+    rng: Rng,
+    live: IdSet,
+    pinned: IdSet,
+    forgotten: VecDeque<String>,
+    next_id: u64,
+    clock: u64,
+    removed_total: u64,
+    removed_start: u64,
+    writes: u64,
+    counts: BTreeMap<String, u64>,
+}
+
+impl Pair {
+    fn tick(&mut self) -> u64 {
+        self.clock += 1;
+        self.clock
+    }
+
+    fn word(&mut self) -> String {
+        let a = self.rng.below(3000);
+        let b = self.rng.below(3000);
+        format!("w{}", a * b / 3000)
+    }
+
+    fn text(&mut self, number: u64) -> String {
+        let words = 5 + self.rng.below(36);
+        let mut text = (0..words).map(|_| self.word()).collect::<Vec<_>>().join(" ");
+        if self.rng.chance(500) {
+            text.push_str(&format!(" t{number}"));
+        }
+        text
+    }
+
+    fn sources(&mut self) -> Vec<(String, String)> {
+        let count = self.rng.below(4);
+        let mut sources: Vec<(String, String)> = Vec::new();
+        for _ in 0..count {
+            let id = format!("s{}", self.rng.below(100));
+            let version = if self.rng.chance(300) { "v2" } else { "v1" };
+            if sources.iter().any(|(s, _)| *s == id) && !self.rng.chance(50) {
+                continue;
+            }
+            sources.push((id, version.into()));
+        }
+        sources
+    }
+
+    fn claims(&mut self, id: &str) -> Vec<Claim> {
+        let form = self.rng.below(100);
+        if form < 20 {
+            Vec::new()
+        } else if form < 45 {
+            let count = 1 + self.rng.below(4);
+            (0..count)
+                .map(|k| Claim::new(format!("u-{id}-{k}"), format!("p{k}"), format!("o{}", self.rng.below(7)), false))
+                .collect()
+        } else if form < 75 {
+            let count = 1 + self.rng.below(4);
+            (0..count).map(|_| self.shared_claim()).collect()
+        } else {
+            let count = 1 + self.rng.below(2);
+            (0..count).map(|_| self.hot_claim()).collect()
+        }
+    }
+
+    fn shared_claim(&mut self) -> Claim {
+        Claim::new(
+            format!("s{}", self.rng.below((Settings::TARGET / 4) as u64)),
+            format!("p{}", self.rng.below(4)),
+            format!("o{}", self.rng.below(7)),
+            self.rng.chance(100),
+        )
+    }
+
+    fn hot_claim(&mut self) -> Claim {
+        Claim::new(
+            format!("h{}", self.rng.below(200)),
+            format!("p{}", self.rng.below(2)),
+            format!("o{}", self.rng.below(4)),
+            self.rng.chance(333),
+        )
+    }
+
+    fn reason(&mut self) -> Option<String> {
+        self.rng.chance(200).then(|| format!("soak-{}", self.rng.below(7)))
+    }
+
+    fn remember(&mut self, id: String, expected: Option<u64>, now: u64) -> Op {
+        let number = self.next_id;
+        Op::Remember {
+            text: self.text(number),
+            sources: self.sources(),
+            claims: self.claims(&id),
+            reason: self.reason(),
+            id,
+            expected,
+            now,
+        }
+    }
+
+    fn new_record(&mut self, now: u64) -> Op {
+        let id = format!("m{:09}", self.next_id);
+        self.next_id += 1;
+        self.remember(id, None, now)
+    }
+
+    fn replace(&mut self, now: u64) -> Option<Op> {
+        let id = self.live.pick(&mut self.rng)?;
+        let expected = if self.rng.chance(30) { None } else { self.new.revision(&id) };
+        Some(self.remember(id, expected, now))
+    }
+
+    fn reuse(&mut self, now: u64) -> Option<Op> {
+        if self.forgotten.is_empty() {
+            return None;
+        }
+        let position = self.rng.below(self.forgotten.len() as u64) as usize;
+        let id = self.forgotten.remove(position)?;
+        let expected = self.new.revision(&id);
+        Some(self.remember(id, expected, now))
+    }
+
+    fn forget(&mut self) -> Option<Op> {
+        if self.rng.chance(20) {
+            return Some(Op::Forget {
+                id: format!("z{}", self.rng.below(1_000_000)),
+                expected: None,
+            });
+        }
+        let id = self.live.pick(&mut self.rng)?;
+        let expected = if self.rng.chance(30) { None } else { self.new.revision(&id) };
+        Some(Op::Forget { id, expected })
+    }
+
+    fn pin(&mut self) -> Option<Op> {
+        if self.pinned.len() >= Settings::PIN_CAP || self.rng.chance(400) {
+            let id = self.pinned.pick(&mut self.rng)?;
+            return Some(Op::Pin { id, pinned: false });
+        }
+        let id = self.live.pick(&mut self.rng)?;
+        Some(Op::Pin { id, pinned: true })
+    }
+
+    fn search(&mut self) -> Op {
+        let words = 1 + self.rng.below(3);
+        let query = (0..words).map(|_| self.word()).collect::<Vec<_>>().join(" ");
+        let limit = match self.rng.below(10) {
+            0 => 1,
+            1 => 50,
+            _ => 10,
+        };
+        Op::Search { query, limit }
+    }
+
+    fn conflicts(&mut self) -> Op {
+        let count = 1 + self.rng.below(3);
+        let claims = (0..count)
+            .map(|_| if self.rng.chance(500) { self.hot_claim() } else { self.shared_claim() })
+            .collect();
+        let excluding = if self.rng.chance(500) { self.live.pick(&mut self.rng).unwrap_or_default() } else { String::new() };
+        Op::Conflicts { claims, excluding }
+    }
+
+    fn inspect(&mut self) -> Op {
+        let choice = self.rng.below(10);
+        let id = if choice < 7 {
+            self.live.pick(&mut self.rng)
+        } else if choice < 9 && !self.forgotten.is_empty() {
+            let position = self.rng.below(self.forgotten.len() as u64) as usize;
+            self.forgotten.get(position).cloned()
+        } else {
+            None
+        };
+        Op::Inspect {
+            id: id.unwrap_or_else(|| format!("z{}", self.rng.below(1_000_000))),
+        }
+    }
+
+    fn next_op(&mut self) -> Op {
+        let now = self.tick();
+        match self.rng.below(1000) {
+            0..=299 => self.new_record(now),
+            300..=449 => self.replace(now).unwrap_or_else(|| self.new_record(now)),
+            450..=499 => self.reuse(now).unwrap_or_else(|| self.new_record(now)),
+            500..=619 => self.forget().unwrap_or_else(|| self.search()),
+            620..=649 => self.pin().unwrap_or_else(|| self.search()),
+            650..=849 => self.search(),
+            850..=969 => self.conflicts(),
+            _ => self.inspect(),
+        }
+    }
+
+    fn remember_forgotten(&mut self, id: &str) {
+        if self.forgotten.len() == Settings::FORGOTTEN_RING {
+            self.forgotten.pop_front();
+        }
+        self.forgotten.push_back(id.to_owned());
+    }
+
+    fn account(&mut self, op: &Op, result: &str, removed: Vec<String>) {
+        let outcome = if result.starts_with("Ok(") || !result.starts_with("Err(") && !result.starts_with("Input(") { "ok" } else { "err" };
+        let detail = if result.starts_with("Err(Limit(\"tracked IDs\"))") { "_tracked_id_limit" } else { "" };
+        *self.counts.entry(format!("{}_{outcome}{detail}", op.kind())).or_default() += 1;
+        match op {
+            Op::Remember { id, .. } => {
+                if self.new.contains(id) {
+                    self.live.insert(id);
+                    if outcome == "ok" {
+                        self.writes += 1;
+                    }
+                }
+                if result.contains("superseded: [\"") {
+                    *self.counts.entry("remember_superseded_some".into()).or_default() += 1;
+                }
+                if result.contains("conflicts: [MemoryConflict") {
+                    *self.counts.entry("remember_with_conflicts".into()).or_default() += 1;
+                }
+            }
+            Op::Forget { id, .. } => {
+                if !self.new.contains(id) && self.live.remove(id) {
+                    self.pinned.remove(id);
+                    self.remember_forgotten(id);
+                    self.removed_total += 1;
+                    self.writes += 1;
+                }
+            }
+            Op::Pin { id, .. } => {
+                if self.new.pinned(id) {
+                    self.pinned.insert(id);
+                } else {
+                    self.pinned.remove(id);
+                }
+            }
+            Op::Retention { .. } => {
+                *self.counts.entry("retention_removed".into()).or_default() += removed.len() as u64;
+                for id in removed {
+                    if self.live.remove(&id) {
+                        self.pinned.remove(&id);
+                        self.remember_forgotten(&id);
+                        self.removed_total += 1;
+                        self.writes += 1;
+                    }
+                }
+            }
+            Op::Purge { .. } => {
+                *self.counts.entry("purged_ids".into()).or_default() += result.parse::<u64>().unwrap_or(0);
+            }
+            _ => {}
+        }
+    }
+}
+
+struct OpLog {
+    writer: BufWriter<File>,
+}
+
+impl OpLog {
+    fn write(&mut self, step: u64, pair: &str, op: &Op, result: &str) -> Result<(), Failure> {
+        let line = json!({"step": step, "pair": pair, "op": format!("{op:?}"), "result": Fnv::of(result)});
+        writeln!(self.writer, "{line}")?;
+        Ok(())
+    }
+
+    fn close(&mut self) -> Result<(), Failure> {
+        self.writer.flush()?;
+        self.writer.get_ref().sync_all()?;
+        Ok(())
+    }
+}
+
+struct PairCheck {
+    new_json: String,
+    old_json: String,
+    fresh_new: u64,
+    fresh_old: u64,
+    observed: usize,
+}
+
+struct Process {
+    run: PathBuf,
+    number: u64,
+    seed: u64,
+    short_steps: u64,
+    sources: Vec<(String, String)>,
+    log: OpLog,
+    pairs: Vec<Pair>,
+    probes: Probes,
+    started: Instant,
+    seconds: Map<String, Value>,
+    checkpoints: Vec<Value>,
+    inject: Option<u64>,
+}
+
+impl Process {
+    fn sources(number: u64) -> Vec<(String, String)> {
+        (0..95)
+            .map(|k| (format!("s{k}"), if (k + number) % 4 == 0 { "v2".into() } else { "v1".into() }))
+            .collect()
+    }
+
+    fn seed_after(seed: u64) -> u64 {
+        Rng(seed).next()
+    }
+
+    fn init(run: &Path, short_steps: u64) -> Result<Value, Failure> {
+        if short_steps == 0 || short_steps % Settings::RETENTION_EVERY != 0 {
+            return Err(Failure::Error("short steps must be a positive multiple of the retention interval".into()));
+        }
+        let generation = Files::generation(run, 0);
+        fs::create_dir_all(run)?;
+        fs::create_dir(&generation)?;
+        let mut pairs = Map::new();
+        for name in Settings::POLICIES {
+            let mut old = old_side::Side::empty(name, &[])?;
+            let mut new = new_side::Side::empty(name, &[])?;
+            let old_json = old.snapshot()?;
+            let new_json = new.snapshot()?;
+            if old_json != new_json {
+                return Err(Failure::Error(format!("empty snapshots differ for {name}")));
+            }
+            Files::write_atomic(&generation.join(format!("{name}-old.json")), old_json.as_bytes())?;
+            Files::write_atomic(&generation.join(format!("{name}-new.json")), new_json.as_bytes())?;
+            pairs.insert(name.into(), json!({"next_id": 0, "clock": 0, "forgotten": [], "removed_total": 0}));
+        }
+        let state = json!({"process": 0, "seed": Settings::FIRST_SEED, "short_steps": short_steps, "pairs": pairs});
+        Files::write_atomic(&generation.join("state.json"), state.to_string().as_bytes())?;
+        Files::write_atomic(&run.join("CURRENT"), b"0")?;
+        Ok(json!({"init": run.display().to_string(), "short_steps": short_steps}))
+    }
+
+    fn warm_ops() -> Vec<Op> {
+        let mut ops: Vec<Op> = (0..20u64)
+            .map(|i| Op::Remember {
+                id: format!("warm{i}"),
+                text: format!("w{i} w{} t{i}", i + 1),
+                sources: vec![("s1".into(), "v1".into())],
+                claims: vec![Claim::new(format!("h{}", i % 3), "p0".into(), format!("o{}", i % 2), i % 4 == 0)],
+                expected: None,
+                now: i + 1,
+                reason: Some("warm".into()),
+            })
+            .collect();
+        ops.push(Op::Search { query: "w1 w2".into(), limit: 10 });
+        ops.push(Op::Conflicts {
+            claims: vec![Claim::new("h1".into(), "p0".into(), "o0".into(), true)],
+            excluding: String::new(),
+        });
+        ops.push(Op::Forget { id: "warm3".into(), expected: Some(4) });
+        ops.push(Op::Retention { max_records: Some(10), max_age: Some(5), now: 30, dry_run: false });
+        ops.push(Op::Purge { through: 1 });
+        ops.push(Op::Pin { id: "warm19".into(), pinned: true });
+        ops.push(Op::Inspect { id: "warm19".into() });
+        ops
+    }
+
+    fn warm(number: u64) -> Result<u64, Failure> {
+        let sources = Self::sources(number);
+        let probes = Probes::fixed();
+        let ops = Self::warm_ops();
+        {
+            let mut side = new_side::Side::empty("supersede", &sources)?;
+            for op in &ops {
+                side.apply(op);
+            }
+            let json = side.snapshot()?;
+            let mut again = new_side::Side::load(&json, Settings::SNAPSHOT_BYTES, true, &sources)?;
+            drop((side.observe(&probes), again.observe(&probes)));
+        }
+        {
+            let mut side = old_side::Side::empty("supersede", &sources)?;
+            for op in &ops {
+                side.apply(op);
+            }
+            let json = side.snapshot()?;
+            let mut again = old_side::Side::load(&json, Settings::SNAPSHOT_BYTES, true, &sources)?;
+            drop((side.observe(&probes), again.observe(&probes)));
+        }
+        drop((sources, probes, ops));
+        Ok(Heap::current())
+    }
+
+    fn open(run: &Path, number: u64, inject: Option<u64>) -> Result<Self, Failure> {
+        let started = Instant::now();
+        let generation = Files::generation(run, number);
+        let state: Value = serde_json::from_str(&fs::read_to_string(generation.join("state.json"))?)?;
+        if state["process"].as_u64() != Some(number) {
+            return Err(Failure::Error("state does not belong to this process".into()));
+        }
+        let seed = state["seed"].as_u64().ok_or("seed")?;
+        let short_steps = state["short_steps"].as_u64().ok_or("short_steps")?;
+        let sources = Self::sources(number);
+        let next = Files::generation(run, number + 1);
+        fs::create_dir(&next)?;
+        let log = OpLog {
+            writer: BufWriter::new(File::create(next.join("oplog.jsonl"))?),
+        };
+        let mut pairs = Vec::new();
+        for (index, name) in Settings::POLICIES.into_iter().enumerate() {
+            let saved = &state["pairs"][name];
+            let old_json = fs::read_to_string(generation.join(format!("{name}-old.json")))?;
+            let new_json = fs::read_to_string(generation.join(format!("{name}-new.json")))?;
+            let old = old_side::Side::load(&old_json, Settings::SNAPSHOT_BYTES, true, &sources)?;
+            let new = new_side::Side::load(&new_json, Settings::SNAPSHOT_BYTES, true, &sources)?;
+            drop((old_json, new_json));
+            if new.counters().4 != Settings::HISTORY || old.counters().4 != Settings::HISTORY {
+                return Err(Failure::Error(format!("history limit not restored for {name}")));
+            }
+            let ids = new.ids();
+            if ids != old.ids() {
+                return Err(Failure::Divergence(json!({"process": number, "seed": seed, "pair": name, "stage": "load ids"})));
+            }
+            let mut live = IdSet::default();
+            let mut pinned = IdSet::default();
+            for id in &ids {
+                live.insert(id);
+                if new.pinned(id) {
+                    pinned.insert(id);
+                }
+            }
+            let forgotten = saved["forgotten"]
+                .as_array()
+                .ok_or("forgotten")?
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect();
+            let mut rng = Rng(seed ^ (index as u64 + 1).wrapping_mul(0xA076_1D64_78BD_642F));
+            rng.next();
+            pairs.push(Pair {
+                name,
+                old,
+                new,
+                rng,
+                live,
+                pinned,
+                forgotten,
+                next_id: saved["next_id"].as_u64().ok_or("next_id")?,
+                clock: saved["clock"].as_u64().ok_or("clock")?,
+                removed_total: saved["removed_total"].as_u64().ok_or("removed_total")?,
+                removed_start: saved["removed_total"].as_u64().ok_or("removed_total")?,
+                writes: 0,
+                counts: BTreeMap::new(),
+            });
+        }
+        let mut seconds = Map::new();
+        seconds.insert("load".into(), json!(started.elapsed().as_secs_f64()));
+        Ok(Self {
+            run: run.to_owned(),
+            number,
+            seed,
+            short_steps,
+            sources,
+            log,
+            pairs,
+            probes: Probes::fixed(),
+            started,
+            seconds,
+            checkpoints: Vec::new(),
+            inject,
+        })
+    }
+
+    fn is_long(&self) -> bool {
+        self.number % Settings::LONG_EVERY == Settings::LONG_EVERY - 1
+    }
+
+    fn steps(&self) -> u64 {
+        if self.is_long() {
+            self.short_steps * Settings::LONG_FACTOR
+        } else {
+            self.short_steps
+        }
+    }
+
+    fn diverge(&mut self, stage: &str, step: u64, index: usize, detail: Value) -> Failure {
+        let _ = self.log.close();
+        Failure::Divergence(json!({
+            "process": self.number,
+            "seed": self.seed,
+            "pair": self.pairs[index].name,
+            "step": step,
+            "stage": stage,
+            "detail": detail,
+        }))
+    }
+
+    fn execute(&mut self, index: usize, step: u64, op: &Op) -> Result<(), Failure> {
+        let (old_text, _) = self.pairs[index].old.apply(op);
+        let (mut new_text, removed) = self.pairs[index].new.apply(op);
+        if self.inject == Some(step) && index == 0 {
+            new_text.push_str(" injected");
+        }
+        self.log.write(step, self.pairs[index].name, op, &new_text)?;
+        if old_text != new_text {
+            let detail = json!({"op": format!("{op:?}"), "old": old_text, "new": new_text});
+            return Err(self.diverge("operation", step, index, detail));
+        }
+        self.pairs[index].account(op, &new_text, removed);
+        Ok(())
+    }
+
+    fn maintain(&mut self, index: usize, step: u64, max_records: Option<usize>, max_age: Option<u64>, dry_run: bool) -> Result<(), Failure> {
+        let now = self.pairs[index].clock;
+        self.execute(index, step, &Op::Retention { max_records, max_age, now, dry_run })?;
+        if dry_run {
+            return Ok(());
+        }
+        let pair = &self.pairs[index];
+        let safe = pair.new.safe_horizon();
+        let independent = (pair.new.horizon_independent(), pair.old.horizon_independent());
+        if (safe, safe) != independent {
+            let detail = json!({"safe": safe, "independent_new": independent.0, "independent_old": independent.1});
+            return Err(self.diverge("horizon", step, index, detail));
+        }
+        match safe {
+            Some(through) => self.execute(index, step, &Op::Purge { through }),
+            None => {
+                *self.pairs[index].counts.entry("purge_without_horizon".into()).or_default() += 1;
+                Ok(())
+            }
+        }
+    }
+
+    fn settle(&mut self, index: usize, step: u64) -> Result<(), Failure> {
+        let mut attempts = 0usize;
+        while self.pairs[index].new.len() < Settings::TARGET {
+            attempts += 1;
+            if attempts > 10 * Settings::TARGET {
+                return Err(Failure::Error(format!("could not reach target for {}", self.pairs[index].name)));
+            }
+            let pair = &mut self.pairs[index];
+            let now = pair.tick();
+            let op = pair.new_record(now);
+            self.execute(index, step, &op)?;
+        }
+        self.maintain(index, step, Some(Settings::TARGET), None, false)?;
+        let pair = &self.pairs[index];
+        if pair.new.len() != Settings::TARGET || pair.old.len() != Settings::TARGET || pair.live.len() != Settings::TARGET {
+            return Err(Failure::Error(format!("target missed for {}: {} {} {}", pair.name, pair.new.len(), pair.old.len(), pair.live.len())));
+        }
+        Ok(())
+    }
+
+    fn first_difference(left: &[String], right: &[String]) -> Option<Value> {
+        if left == right {
+            return None;
+        }
+        let position = left.iter().zip(right).position(|(a, b)| a != b).unwrap_or(left.len().min(right.len()));
+        Some(json!({
+            "line": position,
+            "left_lines": left.len(),
+            "right_lines": right.len(),
+            "left": left.get(position),
+            "right": right.get(position),
+        }))
+    }
+
+    fn compare(&mut self, index: usize, step: u64) -> Result<PairCheck, Failure> {
+        let new_json = self.pairs[index].new.snapshot()?;
+        let old_json = self.pairs[index].old.snapshot()?;
+        if new_json != old_json {
+            let position = new_json.bytes().zip(old_json.bytes()).position(|(a, b)| a != b).unwrap_or(new_json.len().min(old_json.len()));
+            let from = position.saturating_sub(200);
+            let detail = json!({
+                "position": position,
+                "new": new_json.get(from..(position + 200).min(new_json.len())),
+                "old": old_json.get(from..(position + 200).min(old_json.len())),
+            });
+            return Err(self.diverge("snapshot bytes", step, index, detail));
+        }
+        let mut reloaded = new_side::Side::load(&new_json, Settings::SNAPSHOT_BYTES, true, &self.sources)?;
+        let live_lines = self.pairs[index].new.observe(&self.probes);
+        let reload_lines = reloaded.observe(&self.probes);
+        if let Some(detail) = Self::first_difference(&live_lines, &reload_lines) {
+            return Err(self.diverge("live against reloaded", step, index, detail));
+        }
+        drop(reload_lines);
+        let old_lines = self.pairs[index].old.observe(&self.probes);
+        if let Some(detail) = Self::first_difference(&live_lines, &old_lines) {
+            return Err(self.diverge("new against old", step, index, detail));
+        }
+        let observed = live_lines.len();
+        drop(live_lines);
+        let mut old_reloaded = old_side::Side::load(&old_json, Settings::SNAPSHOT_BYTES, true, &self.sources)?;
+        let old_reload_lines = old_reloaded.observe(&self.probes);
+        if let Some(detail) = Self::first_difference(&old_lines, &old_reload_lines) {
+            return Err(self.diverge("old live against old reloaded", step, index, detail));
+        }
+        drop((old_lines, old_reload_lines));
+        let fresh_new = Heap::release(reloaded.store);
+        let fresh_old = Heap::release(old_reloaded.store);
+        Ok(PairCheck { new_json, old_json, fresh_new, fresh_old, observed })
+    }
+
+    fn checkpoint(&mut self, step: u64) -> Result<(), Failure> {
+        let started = Instant::now();
+        let mut stores = Vec::new();
+        for index in 0..self.pairs.len() {
+            let check = self.compare(index, step)?;
+            let pair = &self.pairs[index];
+            for (version, tracked, fresh) in [("new", pair.new.tracked, check.fresh_new), ("old", pair.old.tracked, check.fresh_old)] {
+                stores.push(json!({
+                    "pair": pair.name, "version": version, "records": pair.new.len(), "tracked_heap": tracked,
+                    "fresh_heap": fresh, "tracked_over_fresh": tracked as f64 / fresh as f64,
+                    "removed_in_process": pair.removed_total - pair.removed_start,
+                }));
+            }
+        }
+        self.checkpoints.push(json!({"step": step, "stores": stores, "seconds": started.elapsed().as_secs_f64()}));
+        Ok(())
+    }
+
+    fn work(&mut self) -> Result<(), Failure> {
+        let started = Instant::now();
+        let steps = self.steps();
+        for step in 0..steps {
+            for index in 0..self.pairs.len() {
+                let op = self.pairs[index].next_op();
+                self.execute(index, step, &op)?;
+            }
+            if (step + 1) % Settings::RETENTION_EVERY == 0 {
+                let dry_run = ((step + 1) / Settings::RETENTION_EVERY) % 5 == 0;
+                for index in 0..self.pairs.len() {
+                    self.maintain(index, step, Some(Settings::TARGET), Some(Settings::MAX_AGE), dry_run)?;
+                }
+            }
+            if self.is_long() && (step + 1) % self.short_steps == 0 {
+                self.checkpoint(step + 1)?;
+            }
+        }
+        for index in 0..self.pairs.len() {
+            self.settle(index, steps)?;
+        }
+        self.seconds.insert("work".into(), json!(started.elapsed().as_secs_f64()));
+        Ok(())
+    }
+
+    fn finish(mut self) -> Result<Value, Failure> {
+        let started = Instant::now();
+        let status = Host::status();
+        let steps = self.steps();
+        let mut checks = Vec::new();
+        for index in 0..self.pairs.len() {
+            checks.push(self.compare(index, steps)?);
+        }
+        self.log.close()?;
+        let next = Files::generation(&self.run, self.number + 1);
+        let mut stores = Vec::new();
+        let mut states = Map::new();
+        let mut pairs_out = Map::new();
+        let pairs = std::mem::take(&mut self.pairs);
+        for (pair, check) in pairs.into_iter().zip(checks) {
+            let name = pair.name;
+            let (records, sequence, tracked_ids, history_len, _) = pair.new.counters();
+            let horizon = pair.new.safe_horizon();
+            let (tracked_new, tracked_old) = (pair.new.tracked, pair.old.tracked);
+            let live_new = Heap::release(pair.new.store);
+            let live_old = Heap::release(pair.old.store);
+            Files::write_atomic(&next.join(format!("{name}-new.json")), check.new_json.as_bytes())?;
+            Files::write_atomic(&next.join(format!("{name}-old.json")), check.old_json.as_bytes())?;
+            for (version, live, fresh, tracked) in [("new", live_new, check.fresh_new, tracked_new), ("old", live_old, check.fresh_old, tracked_old)] {
+                stores.push(json!({
+                    "pair": name, "version": version, "records": records, "sequence": sequence,
+                    "tracked_ids": tracked_ids, "history_len": history_len, "safe_horizon": horizon,
+                    "snapshot_bytes": check.new_json.len(), "live_heap": live, "fresh_heap": fresh,
+                    "tracked_heap": tracked, "tracked_matches_live": tracked == live as i64,
+                    "live_over_fresh": live as f64 / fresh as f64, "fresh_heap_per_record": fresh as f64 / records as f64,
+                }));
+            }
+            states.insert(name.into(), json!({
+                "next_id": pair.next_id, "clock": pair.clock, "forgotten": pair.forgotten, "removed_total": pair.removed_total,
+            }));
+            pairs_out.insert(name.into(), json!({
+                "counts": pair.counts, "removed_total": pair.removed_total, "writes": pair.writes,
+                "pinned": pair.pinned.len(), "forgotten_ring": pair.forgotten.len(), "observed_lines": check.observed,
+            }));
+        }
+        let state = json!({"process": self.number + 1, "seed": Self::seed_after(self.seed), "short_steps": self.short_steps, "pairs": states});
+        Files::write_atomic(&next.join("state.json"), state.to_string().as_bytes())?;
+        Files::write_atomic(&self.run.join("CURRENT"), (self.number + 1).to_string().as_bytes())?;
+        self.seconds.insert("finish".into(), json!(started.elapsed().as_secs_f64()));
+        self.seconds.insert("total".into(), json!(self.started.elapsed().as_secs_f64()));
+        Ok(json!({
+            "mode": "work", "process": self.number, "seed": self.seed,
+            "kind": if self.is_long() { "long" } else { "short" }, "steps": steps, "short_steps": self.short_steps,
+            "stores": stores, "pairs": pairs_out, "checkpoints": self.checkpoints, "heap_peak": Heap::peak(),
+            "status_before_finish": status, "status_end": Host::status(), "seconds": self.seconds,
+        }))
+    }
+}
+
+struct Cost;
+
+impl Cost {
+    fn claims(json: &str) -> Result<(usize, usize), Failure> {
+        let snapshot: Value = serde_json::from_str(json)?;
+        let meta = snapshot["meta"].as_object().ok_or("meta")?;
+        let claims = meta.values().map(|m| m["claims"].as_array().map_or(0, Vec::len)).sum();
+        Ok((meta.len(), claims))
+    }
+
+    fn report(version: &str, label: &str, built: Option<u64>, fresh: u64, json: &str) -> Result<Value, Failure> {
+        let (records, claims) = Self::claims(json)?;
+        Ok(json!({
+            "mode": "cost", "version": version, "label": label, "records": records, "claims": claims,
+            "built_heap": built, "fresh_heap": fresh, "fresh_heap_per_record": fresh as f64 / records as f64,
+            "snapshot_bytes": json.len(), "snapshot_fnv": Fnv::of(json), "heap_peak": Heap::peak(), "status": Host::status(),
+        }))
+    }
+
+    fn generated(version: &str, mode: &str) -> Result<Value, Failure> {
+        if !["memory0", "memory4", "memory4u", "memory4s"].contains(&mode) {
+            return Err(Failure::Error("unknown cost mode".into()));
+        }
+        let (built, fresh, json) = if version == "new" {
+            let side = new_side::Side::cost_build(mode)?;
+            let json = side.plain_json()?;
+            let built = Heap::release(side.store);
+            let fresh = Heap::release(new_side::Side::load(&json, Settings::COST_SNAPSHOT_BYTES, false, &[])?.store);
+            (built, fresh, json)
+        } else {
+            let side = old_side::Side::cost_build(mode)?;
+            let json = side.plain_json()?;
+            let built = Heap::release(side.store);
+            let fresh = Heap::release(old_side::Side::load(&json, Settings::COST_SNAPSHOT_BYTES, false, &[])?.store);
+            (built, fresh, json)
+        };
+        Self::report(version, mode, Some(built), fresh, &json)
+    }
+
+    fn file(version: &str, path: &Path) -> Result<Value, Failure> {
+        let json = fs::read_to_string(path)?;
+        let fresh = if version == "new" {
+            Heap::release(new_side::Side::load(&json, Settings::COST_SNAPSHOT_BYTES, false, &[])?.store)
+        } else {
+            Heap::release(old_side::Side::load(&json, Settings::COST_SNAPSHOT_BYTES, false, &[])?.store)
+        };
+        Self::report(version, &path.display().to_string(), None, fresh, &json)
+    }
+}
+
+struct App;
+
+impl App {
+    fn work(args: &[String]) -> Result<String, Failure> {
+        let run = Path::new(args.get(2).ok_or("run directory")?);
+        let number = args.get(3).ok_or("process number")?.parse::<u64>().map_err(|e| format!("{e}"))?;
+        let inject = match args.get(4) {
+            Some(text) => Some(text.strip_prefix("inject=").ok_or("inject=STEP")?.parse::<u64>().map_err(|e| format!("{e}"))?),
+            None => None,
+        };
+        let baseline = Process::warm(number)?;
+        let value = {
+            let mut process = Process::open(run, number, inject)?;
+            process.work()?;
+            process.finish()?
+        };
+        let text = value.to_string();
+        drop(value);
+        let residue = Heap::current() as i64 - baseline as i64 - text.capacity() as i64;
+        Ok(format!("{},\"baseline_heap\":{baseline},\"leak_residue_bytes\":{residue}}}", &text[..text.len() - 1]))
+    }
+
+    fn run(args: &[String]) -> Result<String, Failure> {
+        let value = match args.get(1).map(String::as_str) {
+            Some("init") => {
+                let steps = args.get(3).ok_or("short steps")?.parse::<u64>().map_err(|e| format!("{e}"))?;
+                Process::init(Path::new(args.get(2).ok_or("run directory")?), steps)?
+            }
+            Some("work") => return Self::work(args),
+            Some("cost") => Cost::generated(args.get(2).ok_or("version")?, args.get(3).ok_or("mode")?)?,
+            Some("costfile") => Cost::file(args.get(2).ok_or("version")?, Path::new(args.get(3).ok_or("path")?))?,
+            _ => {
+                return Err(Failure::Error(
+                    "usage: soak1 init RUN SHORT_STEPS | work RUN N [inject=STEP] | cost old|new MODE | costfile old|new PATH".into(),
+                ))
+            }
+        };
+        Ok(value.to_string())
+    }
+
+    fn record_divergence(args: &[String], detail: &Value) {
+        if let (Some("work"), Some(run), Some(number)) = (args.get(1).map(String::as_str), args.get(2), args.get(3)) {
+            let path = Path::new(run).join(format!("divergence-{number}.json"));
+            let _ = Files::write_atomic(&path, detail.to_string().as_bytes());
+        }
+    }
+}
+
+impl From<&str> for Failure {
+    fn from(text: &str) -> Self {
+        Self::Error(text.into())
+    }
+}
+
+fn main() {
+    let profiler = dhat::Profiler::builder().testing().build();
+    let args: Vec<String> = std::env::args().collect();
+    let code = match App::run(&args) {
+        Ok(text) => {
+            println!("{text}");
+            0
+        }
+        Err(Failure::Divergence(detail)) => {
+            App::record_divergence(&args, &detail);
+            eprintln!("divergence: {}", detail.to_string().chars().take(2000).collect::<String>());
+            3
+        }
+        Err(Failure::Error(text)) => {
+            eprintln!("error: {text}");
+            4
+        }
+    };
+    drop(profiler);
+    std::process::exit(code);
+}

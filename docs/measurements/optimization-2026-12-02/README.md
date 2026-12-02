@@ -1,0 +1,50 @@
+# Optimization measurements of 2026-12-02
+
+`OPT14`: scoring long queries from the posting merge. Two candidates, each measured once under a rule frozen before its first sample, with a control arm. Neither is adopted. The series also showed a measurement artifact of the method itself, which is now examined on its own (`MEAS1`) before any further series.
+
+The candidates and measuring programs were written by a second automated agent. The lead developer and a review thread read and confirmed each rule before its run and recomputed the deciding figures from the raw samples. This is the project's own work, not independent review.
+
+Host: Linux x86_64 (Ubuntu 26.04, 32 logical CPUs), shared with other agents; both series ran in windows without other measurements, at a 1-minute load below 1.2. The frozen rule texts are in German and kept as frozen (`rule-frozen.de.md`); host paths and internal thread names in the copies are replaced by placeholders, and the checksum lists refer to the original files. Raw per-process files stay local, pinned by their SHA-256 sums.
+
+## The question
+
+In the MCP phase profile of 2026-12-01 the search itself took 0.41 ms for one query word and 21.4 ms for 32 words on 20,000 records. For 3 to 32 query terms the index merges the postings lists through a heap and keeps only the IDs; scoring then looks up every query term in every candidate's term table, 32 tree lookups per candidate for 32 terms, although the postings already hold each term frequency.
+
+## Candidate B (rejected)
+
+Directory: [candidate-b](long-query-scoring/candidate-b/). Rule `34c7ca70…`, version 2, frozen at 2026-12-02T01:41:14Z after the review thread asked for four changes before any sample; A = `1bfbdee`, A2 = a byte-identical copy of A's program, B = `16301c4`.
+
+In OPT12 the search itself took 0.41 ms for one word and 21.4 ms for 32 words on 20,000 records. For 3 to 32 query terms, the search merges the postings lists through a heap and keeps only the IDs; scoring then looked up every query term in every candidate's term table, 32 tree lookups per candidate for 32 terms. Candidate B collects the term frequencies, which the postings already hold, during the merge from five known terms on and sums them in the same term order, so scores keep their bits. With three or four terms the merge stays exactly as before.
+
+- Recomputed from the raw samples by the lead developer; the ranges match the frozen evaluation.
+- Equality before timing: 1,088 reference records, 72 oracle cells and 16 boundary cases equal between A and B; four deliberately wrong variants detected.
+- 54 timing and 4 heap processes, nine rounds, 05:27:19 to 05:31:39 Berlin time on 2026-12-02, on an idle host. Every cell passed the control band and the oracle.
+
+| Cell | B/A, median of process medians |
+| --- | ---: |
+| 32 words, no filter (8 cells) | 0.118 to 0.136 |
+| 16 words, no filter (8 cells) | 0.133 to 0.179 |
+| 8 words, no filter (8 cells) | 0.172 to 0.285 |
+| 1 and 3 words | 0.969 to 1.006 |
+| rare terms with disjoint postings / shared postings | 0.448 to 0.648 / 0.985 to 1.020 |
+| 8 words, context that rejects every candidate | 1.142 to 1.253 |
+| 32 words, context that rejects every candidate | 1.203 to 1.255 |
+
+- **Decision under the frozen rule: no go.** The 16 cells with a context that rejects every candidate exceeded the cost limit of 1.10. There the context is checked only in the scoring loop, so B paid for collecting frequencies of candidates that were then rejected; this is the least favourable path, which the review thread added to the rule before freezing. Peak heap per query stayed within its limits (32 words: at most ×2.39, up to 268,992 bytes).
+- Not repeated. The result led to candidate B2, which collects frequencies only when no filter is active.
+
+## Candidate B2 (not decidable)
+
+Directory: [candidate-b2](long-query-scoring/candidate-b2/). Rule `a2b13ace…`, version 3, frozen at 2026-12-02T07:03:16Z (file time of its checksum list); A = `1bfbdee`, A2 = a byte-identical copy of A's program, B = `ff21778`.
+
+B2 collects frequencies only when the search has neither a context nor an internal filter, so filtered searches run the previous path unchanged. The rule kept every limit of version 2 and added 32 cost cells: a context that admits about a tenth of the candidates, and the filtered text search, each with 8 and 32 words. 58 processes ran once from 08:06:52 to 08:17:37 Berlin time; all 104 cells matched the oracle.
+
+- **Gain:** all eight unfiltered 32-word cells 0.121 to 0.129, faster in 9 of 9 rounds; 16 words 0.125 to 0.184; 8 words 0.159 to 0.285.
+- **Costs:** no cost or heap limit was missed; the largest cost figure was 1.056. In the filtered and text cells heap per query was unchanged (×1.000).
+- **Decision under the frozen rule: not decidable, not adopted, not repeated.** The byte-identical control arm left its band of 1/1.10 to 1.10 in 11 of 104 cells: all four 32-word cells with a rejecting context (1.10 to 1.12) and all four with a partial context (1.15) in the `base` corpus, two 8-word partial-context cells (1.11 to 1.12), and one 10-µs p95 cell in `long_documents` (0.886).
+
+## What the control arm showed
+
+The control arm is the same program file copied under another name. In both series it was shifted in the same direction, independent of its position in the rotated order: in `base` it was slower than A in 32 of 36 cells of version 2 and in 52 of 52 cells of version 3 (median 1.042, largest 1.154); in `long_documents` it tended to be faster (version 3: median 0.989, smallest 0.938). Such a shift of identical code points to the placement of the program in memory, for example through the length of the program path in the process arguments or the physical pages of the copy, rather than to noise. In the cells where it reached 15 %, this method cannot resolve a cost limit of 10 %; there B lay between A and A2.
+
+This finding concerns the measuring method, not the candidates. A separate study (`MEAS1`) compares the present start method with one that starts every process from a fresh copy under the same name and with a randomized environment size. Its pass criteria were fixed before it is built. Only if it removes the shift does B2 receive one further series under unchanged limits, with a binding result; otherwise `OPT14` stays closed. The decision on version 3 stands either way.

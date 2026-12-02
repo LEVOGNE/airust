@@ -1,0 +1,91 @@
+{
+  "base": "1bfbdee61a5cc3079f67289fcda553bb3026ef73",
+  "candidate": "16301c42a1f7d06ee967f591101f706c10c5de6c",
+  "shapes": [
+    "base",
+    "long_documents"
+  ],
+  "algorithms": [
+    "Bm25",
+    "Tfidf"
+  ],
+  "limits": [
+    5,
+    20
+  ],
+  "kinds": [
+    "w1",
+    "w3",
+    "w8",
+    "w16",
+    "w32",
+    "rare_shared",
+    "rare_disjoint",
+    "w8_reject",
+    "w32_reject"
+  ],
+  "rotation": [
+    [
+      "A",
+      "A2",
+      "B"
+    ],
+    [
+      "A2",
+      "B",
+      "A"
+    ],
+    [
+      "B",
+      "A",
+      "A2"
+    ]
+  ],
+  "rounds": 9,
+  "queries": 30,
+  "warmup": 5,
+  "control_upper": "1.10",
+  "cost_upper": "1.10",
+  "gain_upper": "0.90",
+  "wins_required": 7,
+  "gain_required_kinds": [
+    "w32"
+  ],
+  "gain_report_kinds": [
+    "w16",
+    "w32"
+  ],
+  "cost_kinds": [
+    "w1",
+    "w3",
+    "w8",
+    "rare_shared",
+    "rare_disjoint",
+    "w8_reject",
+    "w32_reject"
+  ],
+  "heap_upper": {
+    "w1": "1.10",
+    "w3": "1.10",
+    "rare_shared": "1.10",
+    "rare_disjoint": "1.10",
+    "w16": "3.0",
+    "w32": "3.0",
+    "w32_reject": "3.0"
+  },
+  "heap_gate": "For every paired request, peak B/A must pass its kind limit or B minus A must pass the alternative when present. w8 and w8_reject heap are report-only.",
+  "distribution": "Exact arithmetic median; even count uses mean of middle pair. Nearest-rank p95 is rank ceil(.95*n). Per cell: median of 9 process medians and median of 9 process p95s.",
+  "corpora": "OPT12 generator unchanged. Each rare-only derivative appends shared00..31 to doc 0 and disjoint00..31 to docs 1..32 respectively. Ordered id/text UTF-8 fields hashed with u64 little-endian lengths.",
+  "queries_source": "OPT12 RNG and seed, excerpt=512, same 30 queries in same order per repetition. w8 and w16 use same formula. Rare strings rotate the order of the 32 known terms.",
+  "cache": "New index per shape and regular/rare corpus in each process; one whole-vocabulary TF-IDF query populates all document norms before the first cell. Then five warmup queries per cell.",
+  "scope": "Time only warm search_with_options until returned hits, before hashing and destruction. Heap-only binaries track allocations during that search including live result. No instrumentation in timing binaries.",
+  "failure": "Any incomplete or invalid data or failed A2 control: indeterminate. Otherwise go only if every gate passes. Report every slower median/p95 including ungated cells.",
+  "order": "Alternate shape order by round; rotate arm order by round for each shape. Separate heap processes following all timing processes.",
+  "heap_extra_bytes": {
+    "w1": 1024,
+    "w3": 1024,
+    "rare_shared": 1024,
+    "rare_disjoint": 1024
+  },
+  "reject_context": "Same queries as w8/w32, with a context restricted to a nonexistent entry ID."
+}

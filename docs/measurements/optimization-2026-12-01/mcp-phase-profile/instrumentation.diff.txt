@@ -1,5 +1,5 @@
---- /srv/az5-runner/projekte/airust-opt/local-lab/opt-OPT-12/src-control/src/mcp.rs	2026-11-30 16:54:05.000000000 +0100
-+++ /srv/az5-runner/projekte/airust-opt/local-lab/opt-OPT-12/src-instr/src/mcp.rs	2026-11-30 18:32:51.700065266 +0100
+--- <lab-repository>/local-lab/opt-OPT-12/src-control/src/mcp.rs	2026-11-30 16:54:05.000000000 +0100
++++ <lab-repository>/local-lab/opt-OPT-12/src-instr/src/mcp.rs	2026-11-30 18:32:51.700065266 +0100
 @@ -549,6 +549,7 @@
          control.checkpoint().map_err(Failure::execution)?;
          match command{
@@ -57,8 +57,8 @@
              Ok(result)
          } else {
              Err(Failure::output_budget())
---- /srv/az5-runner/projekte/airust-opt/local-lab/opt-OPT-12/src-control/src/lib.rs	2026-11-30 16:54:05.000000000 +0100
-+++ /srv/az5-runner/projekte/airust-opt/local-lab/opt-OPT-12/src-instr/src/lib.rs	2026-11-30 18:32:51.700393985 +0100
+--- <lab-repository>/local-lab/opt-OPT-12/src-control/src/lib.rs	2026-11-30 16:54:05.000000000 +0100
++++ <lab-repository>/local-lab/opt-OPT-12/src-instr/src/lib.rs	2026-11-30 18:32:51.700393985 +0100
 @@ -14,6 +14,21 @@
  
  #[cfg(feature = "mcp")]

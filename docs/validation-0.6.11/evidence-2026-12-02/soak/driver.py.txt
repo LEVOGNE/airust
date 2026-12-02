@@ -1,0 +1,383 @@
+import hashlib
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+BIN = HERE / "bin" / "soak1"
+LOCKS = (Path("<repository>/.testctl/lock"), Path("<lab-repository>/.testctl/lock"))
+POLICIES = ("report", "reject", "supersede")
+COST_MODES = ("memory0", "memory4", "memory4u", "memory4s")
+VERSIONS = ("old", "new")
+COST_TIMEOUT = 900
+GATE_POLL_SECONDS = 15
+GUARD_POLL_SECONDS = 5
+FOREIGN_WAIT_SECONDS = 15
+RUSTERPRET_QUIET_MINUTES = 15
+LONG_EVERY = 5
+
+
+class Host:
+    python = re.compile(r"python(?:[0-9]+(?:\.[0-9]+)*)?")
+
+    @classmethod
+    def measurements(cls):
+        found = []
+        for proc in Path("/proc").iterdir():
+            if not proc.name.isdecimal() or int(proc.name) == os.getpid():
+                continue
+            try:
+                exe = (proc / "exe").readlink()
+                args = [os.fsdecode(a) for a in (proc / "cmdline").read_bytes().split(b"\0")[:-1]]
+            except (OSError, ValueError):
+                continue
+            if not args or not cls.python.fullmatch(exe.name):
+                continue
+            scripts = [a for a in args[1:] if not a.startswith("-")]
+            if scripts and Path(scripts[0]).name == "measure.py":
+                found.append(f"{proc.name} {' '.join(args)[:300]}")
+        return found
+
+    @staticmethod
+    def snapshot():
+        return {
+            "local": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "loadavg": Path("/proc/loadavg").read_text().split()[:3],
+            "testctl_locks": [str(lock) for lock in LOCKS if lock.exists()],
+            "measurements": Host.measurements(),
+        }
+
+
+class Files:
+    @staticmethod
+    def write_atomic(path, text):
+        tmp = path.with_suffix(path.suffix + ".tmp")
+        with tmp.open("w") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+        directory = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+
+    @staticmethod
+    def append(path, record):
+        with path.open("a") as handle:
+            handle.write(json.dumps(record) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+
+    @staticmethod
+    def checksums_ok(listing_name="frozen.sha256", nested=True):
+        listing = HERE / listing_name
+        if not listing.exists():
+            return False, [f"{listing_name} missing"]
+        bad = []
+        for line in listing.read_text().splitlines():
+            if not line.strip():
+                continue
+            digest, name = line.split(maxsplit=1)
+            name = name.lstrip("*")
+            path = HERE / name
+            if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                bad.append(name)
+            elif nested and name.endswith(".sha256"):
+                bad.extend(Files.checksums_ok(name, False)[1])
+        return not bad, bad
+
+
+class Guard:
+    def __init__(self, driver):
+        self.driver = driver
+        self.lock = threading.Lock()
+        self.children = set()
+        self.paused_since = None
+        self.intervals = []
+
+    def register(self, pid):
+        with self.lock:
+            self.children.add(pid)
+            if self.paused_since is not None:
+                self.signal(pid, signal.SIGSTOP)
+
+    def unregister(self, pid):
+        with self.lock:
+            self.children.discard(pid)
+
+    @staticmethod
+    def signal(pid, number):
+        try:
+            os.kill(pid, number)
+        except ProcessLookupError:
+            pass
+
+    def paused(self):
+        with self.lock:
+            return self.paused_since is not None
+
+    def paused_seconds(self, start, end):
+        with self.lock:
+            spans = list(self.intervals)
+            if self.paused_since is not None:
+                spans.append((self.paused_since, time.time()))
+        return sum(max(0.0, min(end, b) - max(start, a)) for a, b in spans)
+
+    def loop(self):
+        while True:
+            foreign = Host.measurements()
+            with self.lock:
+                if foreign and self.paused_since is None:
+                    self.paused_since = time.time()
+                    for pid in self.children:
+                        self.signal(pid, signal.SIGSTOP)
+                    message = f"paused {sorted(self.children)} for foreign measurement: {foreign}"
+                elif not foreign and self.paused_since is not None:
+                    for pid in self.children:
+                        self.signal(pid, signal.SIGCONT)
+                    self.intervals.append((self.paused_since, time.time()))
+                    message = f"resumed {sorted(self.children)} after {time.time() - self.paused_since:.0f} s"
+                    self.paused_since = None
+                else:
+                    message = None
+            if message:
+                self.driver.log(message)
+                Files.append(HERE / "pauses.jsonl", {"time": datetime.now().strftime("%Y-%m-%d %H:%M:%S"), "event": message})
+            time.sleep(GUARD_POLL_SECONDS)
+
+
+class StartGate:
+    def __init__(self, driver, fallback_after, start_deadline):
+        self.driver = driver
+        self.fallback_after = fallback_after
+        self.start_deadline = start_deadline
+        self.rusterpret_quiet_since = None
+
+    def state(self, now):
+        measurements = Host.measurements()
+        rusterpret = [m for m in measurements if "rusterpret" in m]
+        if rusterpret:
+            self.rusterpret_quiet_since = None
+        elif self.rusterpret_quiet_since is None:
+            self.rusterpret_quiet_since = now
+        notice = HERE / "rusterpret-ende.txt"
+        quiet_long = self.rusterpret_quiet_since is not None and now - self.rusterpret_quiet_since >= timedelta(minutes=RUSTERPRET_QUIET_MINUTES)
+        probe = HERE / "probe" / "PROBE.json"
+        probe_green = probe.exists() and json.loads(probe.read_text()).get("green") is True
+        conditions = {
+            "text_confirmed": (HERE / "freigabe-text.txt").exists(),
+            "rusterpret_done": (notice.exists() and not rusterpret) or (now >= self.fallback_after and quiet_long),
+            "no_foreign_measure_py": not measurements,
+            "no_testctl_lock": not any(lock.exists() for lock in LOCKS),
+            "probe_green": probe_green,
+            "params_present": (HERE / "params.json").exists(),
+        }
+        others = all(conditions.values())
+        checksums, bad = Files.checksums_ok() if others else (False, ["not checked yet"])
+        conditions["checksums_ok"] = checksums
+        details = {"measurements": measurements, "checksum_mismatches": bad,
+                   "rusterpret_done_by": "notice" if notice.exists() and not rusterpret else ("15 quiet minutes after fallback time" if now >= self.fallback_after and quiet_long else None),
+                   "rusterpret_quiet_since": str(self.rusterpret_quiet_since)}
+        return all(conditions.values()), conditions, details
+
+    def wait(self):
+        last_log = None
+        while True:
+            now = datetime.now()
+            ready, conditions, details = self.state(now)
+            if ready:
+                record = {"opened": now.strftime("%Y-%m-%d %H:%M:%S"), "conditions": conditions, "details": details, "host": Host.snapshot()}
+                Files.write_atomic(HERE / "start-gate.json", json.dumps(record, indent=2) + "\n")
+                self.driver.log(f"start gate open: {json.dumps(conditions)}")
+                return True
+            if now > self.start_deadline:
+                record = {"closed": now.strftime("%Y-%m-%d %H:%M:%S"), "conditions": conditions, "details": details,
+                          "decision": "not started; SOAK1 moves to the next night"}
+                Files.write_atomic(HERE / "start-gate.json", json.dumps(record, indent=2) + "\n")
+                self.driver.log("start deadline passed; not started")
+                return False
+            if last_log is None or now - last_log >= timedelta(minutes=5):
+                self.driver.log(f"start gate waiting: {json.dumps(conditions)} {json.dumps(details)}")
+                self.driver.save_progress(phase="waiting for start gate", gate=conditions)
+                last_log = now
+            time.sleep(GATE_POLL_SECONDS)
+
+
+class Driver:
+    def __init__(self, fallback_after, start_deadline, stop_starting, kill_at, end_at):
+        self.folder = HERE
+        self.run_dir = HERE / "run"
+        self.gate = StartGate(self, fallback_after, start_deadline)
+        self.guard = Guard(self)
+        self.stop_starting = stop_starting
+        self.kill_at = kill_at
+        self.end_at = end_at
+        self.durations = {"short": [], "long": []}
+        self.params = {}
+        self.lock = threading.Lock()
+        self.progress = {"phase": "start", "completed_processes": 0, "last_process": None, "stopped_because": None,
+                         "driver_pid": os.getpid(), "process_group": os.getpgid(0)}
+
+    def log(self, text):
+        line = f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')} {text}"
+        with self.lock, (self.folder / "driver.log").open("a") as handle:
+            handle.write(line + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+
+    def save_progress(self, **changes):
+        with self.lock:
+            self.progress.update(changes)
+            self.progress["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            Files.write_atomic(self.folder / "progress.json", json.dumps(self.progress, indent=2) + "\n")
+
+    def call(self, args, stdout_path, timeout):
+        before = Host.snapshot()
+        started = time.time()
+        with stdout_path.open("x") as out, stdout_path.with_suffix(".err").open("x") as err:
+            process = subprocess.Popen([str(BIN), *args], stdout=out, stderr=err)
+            self.guard.register(process.pid)
+            try:
+                code = process.wait(timeout=max(1.0, timeout))
+                timed_out = False
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+                code, timed_out = None, True
+            finally:
+                self.guard.unregister(process.pid)
+        ended = time.time()
+        paused = self.guard.paused_seconds(started, ended)
+        return {"args": args, "exit_code": code, "timed_out": timed_out, "start": started, "end": ended,
+                "seconds": ended - started, "paused_seconds": paused, "active_seconds": ended - started - paused,
+                "before": before, "after": Host.snapshot(), "stdout": stdout_path.name}
+
+    def remaining(self, until):
+        return (until - datetime.now()).total_seconds()
+
+    def wait_while_paused(self):
+        waited = 0
+        while (self.guard.paused() or Host.measurements()) and self.remaining(self.stop_starting) > 0:
+            time.sleep(FOREIGN_WAIT_SECONDS)
+            waited += FOREIGN_WAIT_SECONDS
+        return waited
+
+    def cost_phase(self):
+        folder = self.folder / "runs-b"
+        for mode in COST_MODES:
+            for version in VERSIONS:
+                self.wait_while_paused()
+                if self.remaining(self.kill_at) <= COST_TIMEOUT:
+                    self.log(f"B1 {mode} {version} not started: window")
+                    continue
+                record = self.call(["cost", version, mode], folder / f"cost-{mode}-{version}.json", COST_TIMEOUT)
+                record.update({"phase": "B1", "mode": mode, "version": version})
+                Files.append(self.folder / "runs-b.jsonl", record)
+                self.log(f"B1 {mode} {version} exit {record['exit_code']} in {record['active_seconds']:.1f} s active")
+
+    def estimate(self, kind):
+        seen = self.durations[kind]
+        return 1.5 * (max(seen) if seen else self.params[f"predicted_{kind}_seconds"])
+
+    def current(self):
+        return int((self.run_dir / "CURRENT").read_text().strip())
+
+    def soak_phase(self):
+        folder = self.folder / "runs-a"
+        record = self.call(["init", str(self.run_dir), str(self.params["short_steps"])], folder / "init.json", 60)
+        if record["exit_code"] != 0:
+            self.save_progress(stopped_because="init failed")
+            return
+        while True:
+            number = self.current()
+            kind = "long" if number % LONG_EVERY == LONG_EVERY - 1 else "short"
+            waited = self.wait_while_paused()
+            if self.remaining(self.stop_starting) <= 0:
+                self.save_progress(stopped_because="stop-starting time reached")
+                break
+            if self.remaining(self.kill_at) < self.estimate(kind):
+                self.save_progress(stopped_because=f"process {number} ({kind}) would not finish before the kill time")
+                break
+            self.save_progress(phase="A soak", running_process=number, running_kind=kind)
+            record = self.call(["work", str(self.run_dir), str(number)], folder / f"process-{number:05d}.json",
+                               self.remaining(self.kill_at))
+            record.update({"phase": "A", "process": number, "kind": kind, "waited_for_foreign_s": waited})
+            ok = record["exit_code"] == 0 and self.current() == number + 1
+            record["complete"] = ok
+            Files.append(self.folder / "runs.jsonl", record)
+            self.log(f"A process {number} {kind} exit {record['exit_code']} timed_out {record['timed_out']} "
+                     f"active {record['active_seconds']:.1f} s paused {record['paused_seconds']:.0f} s")
+            if not ok:
+                reason = "killed at the kill time" if record["timed_out"] else f"process {number} exit {record['exit_code']}"
+                self.save_progress(stopped_because=reason, running_process=None)
+                break
+            self.durations[kind].append(record["active_seconds"])
+            if number >= 1:
+                shutil.rmtree(self.run_dir / f"gen-{number - 1:05d}")
+            self.save_progress(completed_processes=self.progress["completed_processes"] + 1, last_process=number,
+                               running_process=None)
+
+    def steady_phase(self):
+        folder = self.folder / "runs-b"
+        generation = self.run_dir / f"gen-{self.current():05d}"
+        self.save_progress(phase="B2 steady", steady_generation=generation.name)
+        for policy in POLICIES:
+            for version in VERSIONS:
+                remaining = self.remaining(self.end_at)
+                if remaining <= 60:
+                    self.log(f"B2 {policy} {version} not started: end time")
+                    continue
+                record = self.call(["costfile", version, str(generation / f"{policy}-{version}.json")],
+                                   folder / f"steady-{policy}-{version}.json", min(COST_TIMEOUT, remaining - 30))
+                record.update({"phase": "B2", "policy": policy, "version": version, "generation": generation.name})
+                Files.append(self.folder / "runs-b.jsonl", record)
+                self.log(f"B2 {policy} {version} exit {record['exit_code']} in {record['active_seconds']:.1f} s active")
+
+    def hard_end(self):
+        delay = self.remaining(self.end_at)
+        if delay > 0:
+            time.sleep(delay)
+        self.log("hard end reached; terminating the process group")
+        self.save_progress(phase="hard end")
+        os.killpg(os.getpgid(0), signal.SIGKILL)
+
+    def run(self):
+        if self.run_dir.exists() or (self.folder / "runs.jsonl").exists():
+            sys.exit("run folder already present; a SOAK1 run is never repeated into the same folder")
+        if os.getpgid(0) != os.getsid(0):
+            sys.exit("driver must run in its own session (setsid)")
+        threading.Thread(target=self.hard_end, daemon=True).start()
+        self.log(f"driver start pid {os.getpid()} group {os.getpgid(0)} host {Host.snapshot()}")
+        self.save_progress(phase="start")
+        if not self.gate.wait():
+            self.save_progress(phase="not started", stopped_because="start deadline passed")
+            return
+        self.params = json.loads((self.folder / "params.json").read_text())
+        self.log(f"params {self.params}")
+        threading.Thread(target=self.guard.loop, daemon=True).start()
+        (self.folder / "runs-a").mkdir()
+        (self.folder / "runs-b").mkdir()
+        costs = threading.Thread(target=self.cost_phase)
+        costs.start()
+        self.soak_phase()
+        costs.join(timeout=max(1.0, self.remaining(self.kill_at)))
+        self.steady_phase()
+        self.save_progress(phase="done")
+        self.log("driver end")
+
+
+if __name__ == "__main__":
+    stamps = [datetime.fromisoformat(value) for value in sys.argv[1:6]]
+    if len(stamps) != 5 or stamps != sorted(stamps):
+        sys.exit("usage: driver.py FALLBACK_AFTER START_DEADLINE STOP_STARTING KILL_AT END_AT (ISO local times, ascending)")
+    Driver(*stamps).run()

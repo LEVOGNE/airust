@@ -1,0 +1,236 @@
+import json
+import math
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TARGET = 20_000
+POLICIES = ("report", "reject", "supersede")
+VERSIONS = ("old", "new")
+COST_MODES = ("memory0", "memory4", "memory4u", "memory4s")
+SETTLE_REMOVALS = 2 * TARGET
+LIVE_COMMENT_ABOVE = 1.30
+PLATEAU_STEP = 0.02
+RESIDUE_LIMIT = 64 * 1024
+RESIDUE_LONG_SHORT = 16 * 1024
+SLOPE_SHARE = 0.01
+MIN_SETTLED = 30
+MIN_LONG = 5
+SNAPSHOT_LIMIT = 64 * 1024 * 1024
+EARLIER = {"measured_rss_bytes_per_record_memory4u": 289, "estimated_bytes_per_record_memory4u": 264}
+
+
+class Stats:
+    @staticmethod
+    def median(values):
+        ordered = sorted(values)
+        return ordered[math.ceil((len(ordered) - 1) * 0.5)] if ordered else None
+
+    @staticmethod
+    def mean(values):
+        return sum(values) / len(values) if values else None
+
+    @staticmethod
+    def slope(points):
+        if len(points) < 2:
+            return None
+        xs = [x for x, _ in points]
+        ys = [y for _, y in points]
+        mx, my = Stats.mean(xs), Stats.mean(ys)
+        spread = sum((x - mx) ** 2 for x in xs)
+        if spread == 0:
+            return None
+        return sum((x - mx) * (y - my) for x, y in points) / spread
+
+    @staticmethod
+    def drift(points):
+        slope = Stats.slope(points)
+        if slope is None:
+            return None
+        xs = [x for x, _ in points]
+        mean = Stats.mean([y for _, y in points])
+        projected = slope * (max(xs) - min(xs))
+        return {"points": len(points), "slope_per_hour": slope, "hours": max(xs) - min(xs), "projected_change": projected,
+                "mean": mean, "projected_share": projected / mean, "limit_share": SLOPE_SHARE, "ok": projected <= SLOPE_SHARE * mean}
+
+
+class Evaluation:
+    def __init__(self, folder):
+        self.folder = folder
+        self.records = self.lines(folder / "runs.jsonl")
+        self.cost_records = self.lines(folder / "runs-b.jsonl")
+
+    @staticmethod
+    def lines(path):
+        if not path.exists():
+            return []
+        return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+    def output(self, record):
+        path = self.folder / "runs-a" / record["stdout"]
+        try:
+            return json.loads(path.read_text())
+        except (OSError, json.JSONDecodeError):
+            return None
+
+    def correctness(self):
+        completed, divergences, errors, incomplete, problems = [], [], [], [], []
+        tracked_limit = {}
+        for record in self.records:
+            if record.get("timed_out"):
+                incomplete.append(record["process"])
+                continue
+            if record["exit_code"] == 3:
+                divergences.append(record["process"])
+                continue
+            output = self.output(record) if record["exit_code"] == 0 else None
+            if not record.get("complete") or output is None:
+                errors.append({"process": record["process"], "exit_code": record["exit_code"]})
+                continue
+            for store in output["stores"]:
+                if store["records"] != TARGET:
+                    problems.append(f"process {record['process']} {store['pair']} {store['version']} records {store['records']}")
+                if store["snapshot_bytes"] >= SNAPSHOT_LIMIT:
+                    problems.append(f"process {record['process']} {store['pair']} snapshot {store['snapshot_bytes']} bytes")
+            for pair, data in output["pairs"].items():
+                for key, value in data["counts"].items():
+                    if key.endswith("_tracked_id_limit"):
+                        tracked_limit[pair] = tracked_limit.get(pair, 0) + value
+            completed.append((record, output))
+        files = sorted(p.name for p in (self.folder / "run").glob("divergence-*.json")) if (self.folder / "run").exists() else []
+        verdict = "deviation found" if divergences or files else ("error" if errors or problems else "no deviation found")
+        return completed, {"completed_processes": len(completed), "divergences": divergences, "divergence_files": files,
+                           "errors": errors, "problems": problems, "incomplete_not_counted": incomplete,
+                           "tracked_id_limit_findings": tracked_limit, "verdict": verdict}
+
+    def settle_index(self, completed):
+        for record, output in completed:
+            if all(output["pairs"][p]["removed_total"] >= SETTLE_REMOVALS for p in POLICIES):
+                return record["process"]
+        return None
+
+    def memory(self, completed):
+        settle = self.settle_index(completed)
+        settled = [(r, o) for r, o in completed if settle is not None and r["process"] > settle]
+        long_count = sum(1 for r, _ in settled if r["kind"] == "long")
+        result = {"settle_process": settle, "settled_processes": len(settled), "settled_long": long_count, "stores": {}}
+        if len(settled) < MIN_SETTLED or long_count < MIN_LONG or len(settled) - long_count < MIN_LONG:
+            result["verdict"] = "not decidable (too few settled processes)"
+            return result
+        start = min(r["end"] for r, _ in settled)
+        findings, undecided = [], []
+        residues = [(r["kind"], o["leak_residue_bytes"]) for r, o in settled]
+        residue_short = Stats.median([v for k, v in residues if k == "short"])
+        residue_long = Stats.median([v for k, v in residues if k == "long"])
+        measure0 = {"max": max(v for _, v in residues), "limit": RESIDUE_LIMIT, "median_short": residue_short, "median_long": residue_long,
+                    "long_minus_short": residue_long - residue_short, "long_short_limit": RESIDUE_LONG_SHORT,
+                    "all": [v for _, v in residues]}
+        measure0["ok"] = measure0["max"] <= RESIDUE_LIMIT and abs(measure0["long_minus_short"]) <= RESIDUE_LONG_SHORT
+        if not measure0["ok"]:
+            findings.append("measure 0 (leak residue)")
+        result["measure0"] = measure0
+        for pair in POLICIES:
+            for version in VERSIONS:
+                rows = []
+                for record, output in settled:
+                    store = next(s for s in output["stores"] if s["pair"] == pair and s["version"] == version)
+                    steps = [next(s for s in c["stores"] if s["pair"] == pair and s["version"] == version)
+                             for c in output.get("checkpoints", [])]
+                    rows.append(((record["end"] - start) / 3600, record["kind"], store, steps, record["process"], output.get("short_steps")))
+                ratios = [s["live_over_fresh"] for _, _, s, _, _, _ in rows]
+                attribution = all(s["tracked_matches_live"] for _, _, s, _, _, _ in rows)
+                plateau = []
+                for _, kind, store, c, process, short_steps in rows:
+                    if kind != "long" or len(c) < 2:
+                        continue
+                    last, previous = c[-1], c[-2]
+                    turnover_previous = previous["removed_in_process"] / TARGET
+                    plateau.append({
+                        "process": process, "last": last["tracked_over_fresh"], "previous": previous["tracked_over_fresh"],
+                        "step": last["tracked_over_fresh"] - previous["tracked_over_fresh"],
+                        "turnover_to_previous": turnover_previous, "turnover_to_last": last["removed_in_process"] / TARGET,
+                        "detection_limit_bytes_per_step": PLATEAU_STEP * store["fresh_heap"] / short_steps if short_steps else None,
+                        "note": None if turnover_previous >= 1.0 else "turnover below 1.0 before the second-to-last checkpoint: the plateau could not be reached",
+                    })
+                plateau_ok = attribution and len(plateau) >= MIN_LONG and all(x["step"] <= PLATEAU_STEP for x in plateau)
+                per_record = Stats.drift([(x, s["fresh_heap_per_record"]) for x, _, s, _, _, _ in rows])
+                live_drift = Stats.drift([(x, s["live_over_fresh"]) for x, k, s, _, _, _ in rows if k == "short"])
+                checks = {
+                    "attribution_exact": attribution,
+                    "live_over_fresh_max": max(ratios), "live_over_fresh_median": Stats.median(ratios),
+                    "above_comment_threshold": [p for _, _, s, _, p, _ in rows if s["live_over_fresh"] > LIVE_COMMENT_ABOVE],
+                    "plateau": plateau, "plateau_limit": PLATEAU_STEP, "plateau_ok": plateau_ok,
+                    "fresh_heap_per_record_drift": per_record, "live_over_fresh_short_drift": live_drift,
+                    "fresh_heap_per_record_median": Stats.median([s["fresh_heap_per_record"] for _, _, s, _, _, _ in rows]),
+                    "tracked_ids_range": [min(s["tracked_ids"] for _, _, s, _, _, _ in rows), max(s["tracked_ids"] for _, _, s, _, _, _ in rows)],
+                    "history_len_range": [min(s["history_len"] for _, _, s, _, _, _ in rows), max(s["history_len"] for _, _, s, _, _, _ in rows)],
+                    "snapshot_bytes_range": [min(s["snapshot_bytes"] for _, _, s, _, _, _ in rows), max(s["snapshot_bytes"] for _, _, s, _, _, _ in rows)],
+                }
+                name = f"{pair} {version}"
+                if not attribution:
+                    undecided.append(f"{name} (attribution not exact, plateau not usable)")
+                elif not plateau_ok:
+                    findings.append(f"{name} plateau")
+                if not per_record["ok"]:
+                    findings.append(f"{name} measure 2 drift")
+                if live_drift is None or not live_drift["ok"]:
+                    findings.append(f"{name} measure 1 drift")
+                result["stores"][name] = checks
+        result["rss_end_bytes"] = [o["status_end"].get("VmRSS_bytes") for _, o in settled]
+        result["hwm_bytes_max"] = max((o["status_end"].get("VmHWM_bytes") or 0) for _, o in settled)
+        result["findings"] = findings
+        result["undecided"] = undecided
+        result["verdict"] = "finding" if findings else ("not decidable (attribution)" if undecided else "no finding")
+        return result
+
+    def costs(self):
+        values = {}
+        for record in self.cost_records:
+            if record.get("exit_code") != 0:
+                continue
+            path = self.folder / "runs-b" / record["stdout"]
+            try:
+                data = json.loads(path.read_text())
+            except (OSError, json.JSONDecodeError):
+                continue
+            label = record.get("mode") or f"steady-{record.get('policy')}"
+            values[(label, record["version"])] = data
+        table = {}
+        labels = list(COST_MODES) + [f"steady-{p}" for p in POLICIES]
+        for label in labels:
+            old, new = values.get((label, "old")), values.get((label, "new"))
+            if not old or not new:
+                table[label] = {"complete": False}
+                continue
+            difference = new["fresh_heap"] - old["fresh_heap"]
+            table[label] = {
+                "complete": True, "records": new["records"], "claims": new["claims"],
+                "old_fresh_heap": old["fresh_heap"], "new_fresh_heap": new["fresh_heap"],
+                "new_minus_old_bytes_per_record": difference / new["records"],
+                "new_minus_old_bytes_per_claim": difference / new["claims"] if new["claims"] else None,
+                "new_over_old": new["fresh_heap"] / old["fresh_heap"],
+                "old_built_heap": old.get("built_heap"), "new_built_heap": new.get("built_heap"),
+                "snapshots_equal": old["snapshot_fnv"] == new["snapshot_fnv"] and old["snapshot_bytes"] == new["snapshot_bytes"],
+            }
+        claims_total = {}
+        for version in VERSIONS:
+            base, four = values.get(("memory0", version)), values.get(("memory4", version))
+            if base and four:
+                claims_total[version] = {"memory4_minus_memory0_bytes_per_record": (four["fresh_heap"] - base["fresh_heap"]) / four["records"],
+                                         "memory4_minus_memory0_bytes_per_claim": (four["fresh_heap"] - base["fresh_heap"]) / four["claims"]}
+        return {"cells": table, "claims_total": claims_total, "earlier_values": EARLIER,
+                "note": "dhat counts of a freshly loaded store; 289 B was measured as RSS in the H1b run (memory4u), 264 B was estimated before that run"}
+
+    def report(self):
+        completed, correctness = self.correctness()
+        summary = {"correctness": correctness, "memory": self.memory(completed), "costs": self.costs()}
+        gate = self.folder / "start-gate.json"
+        summary["start_gate"] = json.loads(gate.read_text()) if gate.exists() else None
+        (self.folder / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+        print(json.dumps({"correctness": correctness["verdict"], "completed": correctness["completed_processes"],
+                          "memory": summary["memory"]["verdict"], "settled": summary["memory"]["settled_processes"]}))
+        return summary
+
+
+if __name__ == "__main__":
+    Evaluation(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE).report()
