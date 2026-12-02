@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.12 — unreleased
+## 0.6.12 — 2026-12-03: less work in the web terminal and its bots
 
 Less work in the web terminal and its bots, decided under the owner's decision authority of 2026-11-30; no public item and no stored format changed, and the core library is not touched. Checks and measurements are in the [validation record](docs/validation-0.6.12/README.md).
 
