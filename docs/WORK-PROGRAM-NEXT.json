@@ -365,8 +365,8 @@
       "priority": "P2",
       "category": 9,
       "name": "Nightly profile on a schedule",
-      "status": "installed_first_scheduled_run_due_2026-12-01_not_yet_proven",
-      "result": "Decided under the owner's delegation of 2026-11-30: a scheduled agent routine on the maintainer's host starts testctl nightly --rev master --budget-minutes 85 daily at 06:00 Europe/Berlin, skips when a controller lock, a timed measurement or a load above 4 is present, and reports only failures and starved coverage. It was paused for its first slot on 2026-11-30 because release checks were running.",
+      "status": "active_first_scheduled_run_recorded",
+      "result": "Decided under the owner's delegation of 2026-11-30: a scheduled agent routine on the maintainer's host starts testctl nightly --rev master --budget-minutes 85 daily at 06:00 Europe/Berlin, skips when a controller lock, a timed measurement or a load above 4 is present, and reports only failures and starved coverage. It was paused for its first slot on 2026-11-30 because release checks were running. First scheduled run: 2026-12-02 06:00:26 Berlin, run 20261202T050026Z-1e14a0ab on master 1bfbdee, passed (14 Miri groups, 146 tests; seven deep checks left due). On 2026-12-01 no run started because an orphaned lock of an aborted manual run was present.",
       "acceptance": "A recorded scheduled run with its run ID in docs/TESTPLAN.md; until then the schedule counts as set up, not as active."
     },
     {
