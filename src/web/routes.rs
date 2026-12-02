@@ -2084,7 +2084,9 @@ mod persistence_tests {
 mod vector_route_tests {
     use super::*;
     use crate::web::state::AppState;
-    use crate::web::vectordb::{compute_embedding_for_storage, similarity_search, SearchResult};
+    use crate::web::vectordb::{
+        build_vocabulary, compute_doc_frequencies, similarity_search, tfidf_vector, SearchResult,
+    };
 
     type Signature = Vec<(i64, u64, String, String)>;
 
@@ -2135,12 +2137,20 @@ mod vector_route_tests {
         ];
         for (n, content) in contents.iter().enumerate() {
             let before = db.list_vector_entries(collection).unwrap();
+            let mut docs: Vec<&str> = before.iter().map(|row| row.content.as_str()).collect();
+            docs.push(content);
+            let expected = tfidf_vector(
+                content,
+                &build_vocabulary(&docs),
+                &compute_doc_frequencies(&docs),
+                docs.len() as f64,
+            );
             add(&state, collection, content, n).await;
             add(&state, other, "rust ownership elsewhere", n).await;
             let stored = db.list_vector_entries(collection).unwrap();
             assert_eq!(
                 stored[0].embedding_json,
-                compute_embedding_for_storage(content, &before),
+                serde_json::to_string(&expected).unwrap(),
                 "stored vector of entry {n} equals the one computed from full rows"
             );
         }

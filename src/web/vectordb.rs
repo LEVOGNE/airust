@@ -24,6 +24,10 @@ pub fn build_vocabulary(docs: &[&str]) -> Vec<String> {
 }
 
 pub fn compute_doc_frequencies(docs: &[&str]) -> HashMap<String, f64> {
+    document_frequencies(docs.iter().copied())
+}
+
+fn document_frequencies<'a>(docs: impl Iterator<Item = &'a str>) -> HashMap<String, f64> {
     let mut df: HashMap<String, f64> = HashMap::new();
     for doc in docs {
         let unique: std::collections::HashSet<String> = tokenize(doc).into_iter().collect();
@@ -178,16 +182,23 @@ impl SparseTerms {
 }
 
 pub fn compute_embedding_for_storage(content: &str, existing_entries: &[VectorEntryRow]) -> String {
-    let mut docs: Vec<&str> = existing_entries
-        .iter()
-        .map(|e| e.content.as_str())
+    let mut frequencies =
+        document_frequencies(existing_entries.iter().map(|entry| entry.content.as_str()));
+    let terms = SparseTerms::new(content);
+    for term in terms.counts.keys() {
+        *frequencies.entry(term.clone()).or_default() += 1.0;
+    }
+    let mut vocabulary: Vec<_> = frequencies.into_iter().collect();
+    vocabulary.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+    let total_docs = (existing_entries.len() + 1) as f64;
+    let vector: Vec<_> = vocabulary
+        .into_iter()
+        .map(|(term, frequency)| match terms.counts.get(&term) {
+            Some(count) => (count / terms.total) * ((total_docs / frequency).ln() + 1.0),
+            None => 0.0,
+        })
         .collect();
-    docs.push(content);
-    let vocab = build_vocabulary(&docs);
-    let df = compute_doc_frequencies(&docs);
-    let total_docs = docs.len() as f64;
-    let vec = tfidf_vector(content, &vocab, &df, total_docs);
-    serde_json::to_string(&vec).unwrap_or_else(|_| "[]".to_string())
+    serde_json::to_string(&vector).unwrap_or_else(|_| "[]".to_string())
 }
 
 #[cfg(test)]
