@@ -446,7 +446,7 @@
         8
       ],
       "name": "Break down the memory of the lexical index",
-      "status": "stage_3_pre_study_go_for_seq_tree_product_design_as_text",
+      "status": "stage_3_design_accepted_product_branch_in_progress",
       "depends_on": [
         "ASSET1"
       ],
@@ -461,8 +461,9 @@
       ],
       "result": "Stage 2 candidate 009f051 (sorted boxed slice per document) against fbd9ff3 under rule 3521c4ba: live heap -3.7 % to -38.4 % in 8 of 8 shapes, all 24 pooled p95 cost limits held (largest 1.086). Not accepted: the pooled search limit was blind to short queries; the median of a one-term search rose by more than 10 % in 10 of 16 cells and of a 32-term search in 12 of 16 (up to 1.36). Two lookup micro-benchmarks followed (2026-11-30). Under the go criterion of rule 98cb835b (median at most 1.15 times BTreeMap::get in each of 70 cells) none of six flat lookup routines passed: 12 to 28 cells above the limit, largest ratios 2.78 to 10.45. Stage 2 is closed; the term table stays a BTreeMap.",
       "proposal": "Stage 3 starts with a micro study with a go criterion fixed before the first sample, which bounds the cost of short queries per case and not only pooled. A change of the core layout follows only on a go.",
-      "next": "Product design as text first: ordinal reuse and a bound under churn, a defined error instead of a panic at ordinal exhaustion, no silent narrowing of frequencies, every place where candidate order could show, shared-index clone cost, unchanged JSON and cache bytes. Then a differential test against the present structure and a product measurement inside one process against the previous version; read limit 1.05 per cell median, short queries included.",
-      "stage_3": "2026-12-02, lab pre-study inside one process under rule fe3477e7 (15 timing and 3 heap processes, 27,900 samples, control 0.9976 to 1.0020): a B-tree from 32-bit ordinal to 32-bit frequency per term (seq_tree) held all 39 cells against today's tree: append 0.413 to 0.459, middle insert/remove 0.353 to 0.379, replace 0.491 to 0.535, reads 0.268 to 0.965, postings heap on base 0.434 including ordinal table and register. A sorted vector (pairs) missed all 15 write cells. Lab structures on synthetic corpora, not a product gain."
+      "next": "Product branch opt/OPT03-S3 in two commits with a differential test against the present structure and eight deliberately wrong variants. Then a product measurement inside one process with A, a separately compiled copy A2 and B. Limits fixed before any sample: reads median 1.05 and p95 1.10, writes 1.10, whole-index live heap on base 0.85 in both feature modes, live heap after deleting 90 % at most 1.10 on base and at most 32 bytes per document of the peak count for the shape with the fewest postings per document, control band 0.97 to 1.03 per cell. upsert p95 at most 0.95 decides only whether UPSERT1 is closed.",
+      "stage_3": "2026-12-02, lab pre-study inside one process under rule fe3477e7 (15 timing and 3 heap processes, 27,900 samples, control 0.9976 to 1.0020): a B-tree from 32-bit ordinal to 32-bit frequency per term (seq_tree) held all 39 cells against today's tree: append 0.413 to 0.459, middle insert/remove 0.353 to 0.379, replace 0.491 to 0.535, reads 0.268 to 0.965, postings heap on base 0.434 including ordinal table and register. A sorted vector (pairs) missed all 15 write cells. Lab structures on synthetic corpora, not a product gain.",
+      "design_decision": "2026-12-02, lead developer, after the review thread accepted the text design: ordinals are a private usize, frequencies u32 with an exact fallback to the document's term table, and the slot table holds one document pointer per slot with a free list. usize was chosen over u32 because it has no exhaustion state: u32 would need either a new public IndexError variant (a breaking change) or a panic at 2^32 live documents. Price, counted in the lab: postings heap 0.575 of today's tree instead of 0.434. No public item, no stored format and no error kind changes."
     },
     {
       "id": "OPT02",
@@ -854,7 +855,10 @@
         "QA1"
       ],
       "acceptance": "G1-G5 observed, reviewed API/data compatibility guarantees, supported-platform operational experience outside the authored reference corpus.",
-      "category": 9
+      "category": 9,
+      "candidates_for_the_stable_contract": [
+        "An IndexError variant for capacity limits (non-exhaustive error enums), which would allow 32-bit ordinals in the postings (lab: postings heap 0.434 instead of 0.575 of the tree before OPT03 stage 3)."
+      ]
     },
     {
       "id": "UPSERT1",
@@ -932,7 +936,7 @@
       ]
     }
   ],
-  "next_action": "0.6.5 to 0.6.11 are published and closed. OPT14 is closed. The OPT03 postings pre-study gave a go for a product design of ordinal-keyed postings (seq_tree); the design is written as text and reviewed before any product code. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.11 are published and closed. OPT14 is closed. OPT03 stage 3: the text design for ordinal-keyed postings is accepted (usize ordinals, no new error state); the product branch opt/OPT03-S3 is being written by the analysis agent, followed by code review, a frozen rule and a product measurement inside one process. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/measurements/optimization-2026-12-01/README.md",
   "current_release_receipt": "docs/validation-0.6.11/RELEASE.md",
