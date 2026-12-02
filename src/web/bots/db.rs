@@ -448,6 +448,35 @@ impl crate::web::db::Database {
         Ok(())
     }
 
+    pub(crate) fn replace_all_vectors(
+        &self,
+        rows: impl IntoIterator<Item = (i64, String, f64)>,
+    ) -> Result<usize, String> {
+        let mut conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let transaction = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|error| format!("Vector rebuild transaction: {error}"))?;
+        transaction
+            .execute("DELETE FROM vectors", [])
+            .map_err(|e| format!("Clear all vectors error: {}", e))?;
+        let mut inserted = 0;
+        {
+            let mut insert = transaction
+                .prepare("INSERT INTO vectors (source_id, term, tfidf_score) VALUES (?1, ?2, ?3)")
+                .map_err(|e| format!("Insert vector error: {}", e))?;
+            for (source_id, term, tfidf_score) in rows {
+                insert
+                    .execute(params![source_id, term, tfidf_score])
+                    .map_err(|e| format!("Insert vector error: {}", e))?;
+                inserted += 1;
+            }
+        }
+        transaction
+            .commit()
+            .map_err(|error| format!("Vector rebuild commit: {error}"))?;
+        Ok(inserted)
+    }
+
     pub fn clear_all_vectors(&self) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
         conn.execute("DELETE FROM vectors", [])
