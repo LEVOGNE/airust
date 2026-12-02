@@ -197,7 +197,7 @@ fn build_main_router(state: SharedState) -> axum::Router {
             "/api/import/tatoeba",
             axum::routing::post(routes::import_tatoeba),
         )
-        .fallback(routes::StaticAsset::serve)
+        .fallback(axum::routing::get(routes::StaticAsset::serve))
         .with_state(state)
 }
 
@@ -456,5 +456,70 @@ pub async fn start_server(port: u16, show_landing: bool) {
                 _ => {}
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod router_tests {
+    use super::*;
+
+    struct Probe {
+        base: String,
+        client: reqwest::Client,
+    }
+
+    impl Probe {
+        async fn status(&self, method: reqwest::Method, path: &str) -> u16 {
+            self.client
+                .request(method, format!("{}{}", self.base, path))
+                .send()
+                .await
+                .unwrap()
+                .status()
+                .as_u16()
+        }
+    }
+
+    #[test]
+    fn the_interface_fallback_answers_only_get_and_head() {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let (_directory, state) = state::AppState::for_tests(&[]);
+                let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+                let base = format!("http://{}", listener.local_addr().unwrap());
+                let router = build_main_router(state);
+                let server = tokio::spawn(async move { axum::serve(listener, router).await });
+                let probe = Probe {
+                    base,
+                    client: reqwest::Client::new(),
+                };
+                assert_eq!(probe.status(reqwest::Method::GET, "/any/page").await, 200);
+                assert_eq!(probe.status(reqwest::Method::HEAD, "/any/page").await, 200);
+                assert_eq!(probe.status(reqwest::Method::GET, "/app.js").await, 200);
+                assert_eq!(
+                    probe.status(reqwest::Method::GET, "/api/unknown").await,
+                    404
+                );
+                for method in [
+                    reqwest::Method::POST,
+                    reqwest::Method::PUT,
+                    reqwest::Method::DELETE,
+                ] {
+                    assert_eq!(
+                        probe.status(method.clone(), "/any/page").await,
+                        405,
+                        "{method}"
+                    );
+                    assert_eq!(
+                        probe.status(method.clone(), "/app.js").await,
+                        405,
+                        "{method}"
+                    );
+                }
+                server.abort();
+            });
     }
 }
