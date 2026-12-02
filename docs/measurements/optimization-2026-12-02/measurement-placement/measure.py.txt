@@ -1,0 +1,88 @@
+import argparse
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+
+from evaluate import Evaluation, PLAN, POLICY, ROOT
+
+
+class Study:
+    def __init__(self, out):
+        self.out = out
+        self.check = Evaluation(out)
+        self.locks = [ROOT.parents[3] / name / ".testctl/lock" for name in ("airust", "airust-opt", "rusterpret")]
+
+    def guard(self):
+        for path in self.locks:
+            if path.exists():
+                raise RuntimeError(f"Sperre: {path}")
+
+    def command(self, step):
+        binary = ROOT / "bin" / step["arm"]
+        env = os.environ.copy()
+        env.pop("AIRUST_LAYOUT_PAD", None)
+        if step["method"] == "M2":
+            target = self.out / "exec" / step["id"] / "probe"
+            target.parent.mkdir(parents=True, exist_ok=False)
+            with binary.open("rb") as src, target.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+            target.chmod(0o700)
+            binary = target
+            env["AIRUST_LAYOUT_PAD"] = "x" * step["pad"]
+        if hashlib.sha256(binary.read_bytes()).hexdigest() != POLICY["binary_sha256"]:
+            raise ValueError("Programmidentität")
+        return binary, env
+
+    def idle(self):
+        self.guard()
+        subprocess.run([ROOT / "preflight.sh", "--work"], check=True,
+                       env=dict(os.environ, OPT14_DRIVER_PID=str(os.getpid())))
+
+    def launch(self, step, journal):
+        self.idle()
+        binary, env = self.command(step)
+        row = dict(step=step, executable=str(binary), inode=binary.stat().st_ino,
+                   argv0_bytes=len(os.fsencode(binary)), load=os.getloadavg(),
+                   start=datetime.now(timezone.utc).isoformat())
+        with (self.out / (step["id"] + ".json")).open("x") as out, (self.out / (step["id"] + ".stderr")).open("x") as err:
+            with subprocess.Popen([binary, "time", step["shape"]], env=env, stdout=out, stderr=err) as proc:
+                try:
+                    while True:
+                        self.guard()
+                        try:
+                            row["exit"] = proc.wait(timeout=1)
+                            break
+                        except subprocess.TimeoutExpired:
+                            continue
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+                        proc.wait()
+                    row.update(exit=proc.returncode, end=datetime.now(timezone.utc).isoformat())
+                    print(json.dumps(row), file=journal, flush=True)
+        if row["exit"]:
+            raise RuntimeError(f'Prozess {step["id"]}: {row["exit"]}')
+        self.check.read(step)
+
+    def run(self, approval):
+        subprocess.run(["sha256sum", "--quiet", "-c", "frozen.sha256"], cwd=ROOT, check=True)
+        self.idle()
+        self.out.mkdir()
+        (self.out / "approval.txt").write_text(approval + "\n")
+        with (self.out / "sequence.jsonl").open("x") as journal:
+            for step in PLAN:
+                self.launch(step, journal)
+        (self.out / "result.json").write_text(json.dumps(self.check.run(), indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--freigabe", required=True)
+    arg = parser.parse_args()
+    if not arg.freigabe.strip():
+        parser.error("Freigabe fehlt")
+    Study(ROOT / "run").run(arg.freigabe)

@@ -1,0 +1,63 @@
+{
+  "shapes": [
+    "base",
+    "long_documents"
+  ],
+  "algorithms": [
+    "Bm25",
+    "Tfidf"
+  ],
+  "limits": [
+    5,
+    20
+  ],
+  "kinds": [
+    "w1",
+    "w3",
+    "w8",
+    "w16",
+    "w32",
+    "rare_shared",
+    "rare_disjoint",
+    "w8_reject",
+    "w32_reject",
+    "w8_partial",
+    "w32_partial",
+    "w8_text",
+    "w32_text"
+  ],
+  "rotation": [
+    [
+      "A",
+      "A2",
+      "A3"
+    ],
+    [
+      "A2",
+      "A3",
+      "A"
+    ],
+    [
+      "A3",
+      "A",
+      "A2"
+    ]
+  ],
+  "rounds": 9,
+  "queries": 30,
+  "warmup": 5,
+  "corpora": "OPT12 generator unchanged. Each rare-only derivative appends shared00..31 to doc 0 and disjoint00..31 to docs 1..32 respectively. Ordered id/text UTF-8 fields hashed with u64 little-endian lengths.",
+  "queries_source": "OPT12 RNG and seed, excerpt=512, same 30 queries in same order per repetition. w8 and w16 use same formula. Rare strings rotate the order of the 32 known terms.",
+  "cache": "New index per shape and regular/rare corpus in each process; one whole-vocabulary TF-IDF query populates all document norms before the first cell. Then five warmup queries per cell.",
+  "seed": "MEAS1-66c9139e-20261202-r1",
+  "binary_sha256": "8a5efbfcffd774cc2068e1daab78aeaa7f4c8a6f92fe4322e4443aa0664d640d",
+  "r3_manifest": "a2b13acebb2a080749c8fe90a93c148701379a0311fbb0113aa5fc38a8c43f43",
+  "m1": [
+    "20/21",
+    "21/20"
+  ],
+  "m2": [
+    "97/100",
+    "103/100"
+  ]
+}

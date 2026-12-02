@@ -55,7 +55,7 @@ Work item `SOAK1`, requested by the owner on 2026-12-01: run the memory store fo
 
 ## Long queries scored from the posting merge (measured, not adopted)
 
-Work item `OPT14`. Two candidates scored 5 to 32 query terms from the frequencies that the posting merge already reads. Without a filter, 32-word searches took about an eighth of the previous time in every round. The first candidate missed its cost limit when a context rejected every candidate; the second, which collects only without a filter, kept every limit, but its series was not decidable because the byte-identical control arm left its band in 11 of 104 cells. Neither is in 0.6.11. The control arm showed a shift of identical code by up to 15 % that depends on the program file, which is now examined separately. Details in the [measurement record](../measurements/optimization-2026-12-02/README.md).
+Work item `OPT14`. Two candidates scored 5 to 32 query terms from the frequencies that the posting merge already reads. Without a filter, 32-word searches took about an eighth of the previous time in every round. The first candidate missed its cost limit when a context rejected every candidate; the second, which collects only without a filter, kept every limit, but its series was not decidable because the byte-identical control arm left its band in 11 of 104 cells. Neither is in 0.6.11. The control arm showed a shift of identical code by up to 15 % that depends on the program file; a study without candidates confirmed it and found no start method that removes it reliably, so `OPT14` is closed. Details in the [measurement record](../measurements/optimization-2026-12-02/README.md).
 
 ## Web binary size and idle memory on Linux (measured)
 

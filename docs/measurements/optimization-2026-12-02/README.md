@@ -1,6 +1,6 @@
 # Optimization measurements of 2026-12-02
 
-`OPT14`: scoring long queries from the posting merge. Two candidates, each measured once under a rule frozen before its first sample, with a control arm. Neither is adopted. The series also showed a measurement artifact of the method itself, which is now examined on its own (`MEAS1`) before any further series.
+`OPT14`: scoring long queries from the posting merge. Two candidates, each measured once under a rule frozen before its first sample, with a control arm. Neither is adopted. The series also showed a measurement artifact of the method itself, which a third series without candidates examined (`MEAS1`).
 
 The candidates and measuring programs were written by a second automated agent. The lead developer and a review thread read and confirmed each rule before its run and recomputed the deciding figures from the raw samples. This is the project's own work, not independent review.
 
@@ -47,4 +47,17 @@ B2 collects frequencies only when the search has neither a context nor an intern
 
 The control arm is the same program file copied under another name. In both series it was shifted in the same direction, independent of its position in the rotated order: in `base` it was slower than A in 32 of 36 cells of version 2 and in 52 of 52 cells of version 3 (median 1.042, largest 1.154); in `long_documents` it tended to be faster (version 3: median 0.989, smallest 0.938). Such a shift of identical code points to the placement of the program in memory, for example through the length of the program path in the process arguments or the physical pages of the copy, rather than to noise. In the cells where it reached 15 %, this method cannot resolve a cost limit of 10 %; there B lay between A and A2.
 
-This finding concerns the measuring method, not the candidates. A separate study (`MEAS1`) compares the present start method with one that starts every process from a fresh copy under the same name and with a randomized environment size. Its pass criteria were fixed before it is built. Only if it removes the shift does B2 receive one further series under unchanged limits, with a binding result; otherwise `OPT14` stays closed. The decision on version 3 stands either way.
+This finding concerns the measuring method, not the candidates. Before any further series it was examined on its own.
+
+## Placement of identical programs (`MEAS1`)
+
+Directory: [measurement-placement](measurement-placement/). Rule `61b8a0be…`, frozen before the first sample. Three byte-identical copies of the version 3 baseline program, the same 104 cells, no candidate. M1 starts each copy from its fixed file, as both OPT14 series did; M2 starts every process from a fresh copy under one name and with a seeded random environment variable of 0 to 4,095 bytes. Nine rounds per method, methods interleaved, 108 processes between 08:25 and 08:47 Berlin time.
+
+| Method | Control ratios (median of process medians) | Outside [0.97, 1.03] |
+| --- | --- | --- |
+| M1, fixed files | `base` 0.952 to 1.072, `long_documents` 0.920 to 1.017 | 97 of 208 |
+| M2, fresh copy and random environment size | `base` 0.940 to 1.021, `long_documents` 0.994 to 1.013 | 22 of 208, all in `base` |
+
+- **M1 confirms the bias** (criterion fixed before the run: a ratio outside [1/1.05, 1.05]). Copies of one program, started from fixed files, differ by up to 8 % in this program, in a direction that stays the same across rounds.
+- **M2 fails its criterion** (every ratio within [0.97, 1.03]). Randomizing the start removes most of the shift in `long_documents`, but not in `base`. The study does not separate file placement, path length and environment.
+- **Consequence, fixed before the run:** `OPT14` stays closed; candidate B2 gets no further series. For future comparisons of separate program files on this host, a cost limit of 1.10 per cell is close to what the method can resolve in such cells; rules must keep the per-cell control band and, where possible, compare the forms inside one process.
