@@ -656,7 +656,7 @@
       "priority": "P3",
       "category": 1,
       "name": "Review observations not acted on",
-      "status": "two_observations_fixed_on_work_0.6.11_rest_recorded",
+      "status": "four_observations_fixed_on_work_0.6.11_rest_recorded",
       "observed": [
         "ProcessPool retires a healthy worker when a caller passes a whitespace-only document directly to score (not reachable through rerank).",
         "serde_json runs without float_roundtrip outside learned-ranking; metadata floats may differ in the last digit after a storage round trip (not demonstrated).",
@@ -667,7 +667,8 @@
       "fixed": [
         "2026-12-01: a lease decides by the state of its worker's transport whether to retire it, so a request rejected before it reaches the worker (whitespace-only document, empty query, input over budget) keeps a healthy worker; test fails on 1bfbdee.",
         "2026-12-01: the database browser excludes only names starting with sqlite_ (LIKE with ESCAPE); a module test lists sqlite1 and sqlitex and hides sqlite_sequence.",
-        "2026-12-02: serde_json float_roundtrip, see FLOAT1."
+        "2026-12-02: serde_json float_roundtrip, see FLOAT1.",
+        "2026-12-02: the web fallback answers only GET and HEAD with the interface; other methods on unknown paths get 405 (first router-level test)."
       ]
     },
     {

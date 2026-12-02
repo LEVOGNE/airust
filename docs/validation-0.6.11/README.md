@@ -19,6 +19,10 @@ Commit `1a953ab`. Found in the review observations (`OBS1`).
 
 Commit `2e6350a`, from the same review observations. The table listing excluded names `LIKE 'sqlite_%'`; in SQL `LIKE` the underscore matches any single character, so user tables such as `sqlite1` and `sqlitex` were hidden. The query now escapes the underscore and hides only SQLite's internal tables, whose names start with `sqlite_`. A module test creates `notes` with `AUTOINCREMENT` (which creates `sqlite_sequence`), `sqlite1` and `sqlitex`, and expects the three user tables; with the old pattern it receives only `notes`.
 
+## Web terminal: unknown paths answer only GET and HEAD (corrected)
+
+From the same review observations. The router's fallback served the interface page for every method, so a POST, PUT or DELETE to a path without a route received the page with status 200. The fallback now answers only GET and HEAD and returns 405 for other methods; the public `StaticAsset::serve` is unchanged. The first router-level test starts the router on an ephemeral loopback port and checks GET and HEAD of an interface path, a static file, the 404 for an unknown `/api/` path and 405 for POST, PUT and DELETE; on 0.6.10 it receives 200 for the POST.
+
 ## Snapshots keep float values exactly (corrected)
 
 Commit `7221c16`, work item `FLOAT1`, from the review observation that serde_json's `float_roundtrip` was enabled only by the `learned-ranking` feature.
