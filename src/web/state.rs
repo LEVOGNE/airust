@@ -109,7 +109,15 @@ impl AppState {
     }
 
     pub fn train_all(&mut self, data: &[TrainingExample]) {
-        for agent in &mut self.agents {
+        Self::train_agents(&mut self.agents, data);
+    }
+
+    pub(super) fn train_from_knowledge(&mut self) {
+        Self::train_agents(&mut self.agents, self.knowledge_base.get_examples());
+    }
+
+    fn train_agents(agents: &mut [AgentWrapper], data: &[TrainingExample]) {
+        for agent in agents {
             agent.train(data);
         }
     }
@@ -121,8 +129,7 @@ impl AppState {
     ) -> Result<i64, String> {
         let id = self.db.add_training_example(category_id, &example)?;
         self.knowledge_base.push_example(example);
-        let examples = self.knowledge_base.get_examples().to_vec();
-        self.train_all(&examples);
+        self.train_from_knowledge();
         Ok(id)
     }
 
@@ -130,8 +137,7 @@ impl AppState {
         let mut examples = KnowledgeBase::from_embedded().get_examples().to_vec();
         examples.extend(rows.into_iter().map(TrainingDataRow::into_example));
         self.knowledge_base = KnowledgeBase::from_examples(examples);
-        let examples = self.knowledge_base.get_examples().to_vec();
-        self.train_all(&examples);
+        self.train_from_knowledge();
     }
 
     pub fn add_context_to_agents(&mut self, question: String, answer: ResponseFormat) {

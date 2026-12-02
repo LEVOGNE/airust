@@ -446,9 +446,8 @@ pub async fn delete_knowledge(
         .remove_example(index)
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
 
-    let examples = s.knowledge_base.get_examples().to_vec();
-    s.train_all(&examples);
-    let count = examples.len();
+    s.train_from_knowledge();
+    let count = s.knowledge_base.get_examples().len();
 
     Ok(Json(DeleteKnowledgeResponse {
         removed: removed.input,
@@ -504,8 +503,7 @@ pub async fn load_knowledge(
     let count = kb.get_examples().len();
     s.knowledge_base = kb;
 
-    let examples = s.knowledge_base.get_examples().to_vec();
-    s.train_all(&examples);
+    s.train_from_knowledge();
 
     Ok(Json(LoadResponse {
         success: true,
@@ -592,9 +590,8 @@ pub async fn upload_pdf(
 
     s.knowledge_base.merge(&pdf_kb);
 
-    let examples = s.knowledge_base.get_examples().to_vec();
-    s.train_all(&examples);
-    let total = examples.len();
+    s.train_from_knowledge();
+    let total = s.knowledge_base.get_examples().len();
 
     Ok(Json(PdfUploadResponse {
         success: true,
@@ -935,10 +932,9 @@ pub async fn import_training(
     for (_, example) in batch {
         s.knowledge_base.push_example(example);
     }
-    let examples = s.knowledge_base.get_examples().to_vec();
-    s.train_all(&examples);
+    s.train_from_knowledge();
     Ok(Json(
-        serde_json::json!({"imported": imported, "examples": examples.len()}),
+        serde_json::json!({"imported": imported, "examples": s.knowledge_base.get_examples().len()}),
     ))
 }
 
@@ -979,10 +975,9 @@ pub async fn upload_json(
     for (_, example) in batch {
         s.knowledge_base.push_example(example);
     }
-    let examples = s.knowledge_base.get_examples().to_vec();
-    s.train_all(&examples);
+    s.train_from_knowledge();
     Ok(Json(
-        serde_json::json!({"imported": imported, "examples": examples.len()}),
+        serde_json::json!({"imported": imported, "examples": s.knowledge_base.get_examples().len()}),
     ))
 }
 
@@ -1697,9 +1692,8 @@ pub async fn import_tatoeba(
         s.knowledge_base.push_example(example);
     }
 
-    let examples = s.knowledge_base.get_examples().to_vec();
-    s.train_all(&examples);
-    let total = examples.len();
+    s.train_from_knowledge();
+    let total = s.knowledge_base.get_examples().len();
 
     Ok(Json(TatoebaImportResponse {
         success: true,

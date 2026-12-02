@@ -236,14 +236,13 @@ pub async fn add_to_kb(
         }
     }
 
-    let examples = s.knowledge_base.get_examples().to_vec();
-    s.train_all(&examples);
+    s.train_from_knowledge();
     if let Some(error) = failure {
         return Err((StatusCode::INTERNAL_SERVER_ERROR, error));
     }
 
     Ok(Json(
-        serde_json::json!({"success": true, "added": added, "total": examples.len()}),
+        serde_json::json!({"success": true, "added": added, "total": s.knowledge_base.get_examples().len()}),
     ))
 }
 
