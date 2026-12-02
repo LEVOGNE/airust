@@ -145,6 +145,7 @@ struct Claim {
 }
 
 impl Claim {
+    #[cfg(test)]
     fn from_statement(statement: &Statement) -> Self {
         Self {
             subject: statement.subject().to_owned(),
@@ -172,9 +173,10 @@ struct StoredMeta {
     superseded_by: Option<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 struct Meta {
     provenance: Vec<(String, String)>,
+    #[serde(serialize_with = "Meta::serialize_claims")]
     claims: Option<Arc<[Statement]>>,
     created_at: u64,
     updated_at: u64,
@@ -198,6 +200,14 @@ impl Meta {
             .flatten()
     }
 
+    fn serialize_claims<S: serde::Serializer>(
+        claims: &Option<Arc<[Statement]>>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        claims.as_deref().unwrap_or_default().serialize(serializer)
+    }
+
+    #[cfg(test)]
     fn stored(&self) -> StoredMeta {
         StoredMeta {
             provenance: self.provenance.clone(),
@@ -283,12 +293,12 @@ impl ClaimIndex {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Snapshot {
+struct Snapshot<Predicates = BTreeSet<String>, Records = BTreeMap<String, StoredMeta>> {
     format: u32,
     policy: ConflictPolicy,
-    single_valued: BTreeSet<String>,
+    single_valued: Predicates,
     versioned: String,
-    meta: BTreeMap<String, StoredMeta>,
+    meta: Records,
 }
 
 pub struct MemoryStore {
@@ -642,17 +652,13 @@ impl MemoryStore {
             .ok_or(MemoryError::Limit("snapshot bytes"))
     }
 
-    fn snapshot(&self, versioned: String) -> Snapshot {
+    fn snapshot(&self, versioned: String) -> Snapshot<&BTreeSet<String>, &BTreeMap<String, Meta>> {
         Snapshot {
             format: 1,
             policy: self.policy,
-            single_valued: self.single_valued.clone(),
+            single_valued: &self.single_valued,
             versioned,
-            meta: self
-                .meta
-                .iter()
-                .map(|(id, meta)| (id.clone(), meta.stored()))
-                .collect(),
+            meta: &self.meta,
         }
     }
 
@@ -896,6 +902,83 @@ impl MemoryStore {
 #[cfg(test)]
 mod conflict_index_tests {
     use super::*;
+
+    #[test]
+    fn snapshot_writers_match_owned_wire_bytes_with_supersession_and_floats() {
+        let floats = [1.0 / 11.0, 14f64.sqrt(), 0.009099999999999999, 0.1 + 0.2];
+        let mut store = MemoryStore::new()
+            .with_policy(ConflictPolicy::SupersedeOlder)
+            .with_single_valued(["place"])
+            .unwrap();
+        for (now, (id, object)) in [("z", "first"), ("a", "second")].into_iter().enumerate() {
+            store
+                .remember(
+                    KnowledgeEntry::new(id, "line\nwith \"quotes\"")
+                        .with_metadata(serde_json::json!({"values": floats})),
+                    vec![SourceVersion::new("source", "v1").unwrap()],
+                    vec![
+                        Statement::new("café", "place", object).unwrap(),
+                        Statement::new("note", "contains", "tab")
+                            .unwrap()
+                            .with_negative(true),
+                    ],
+                    ExpectedRevision::Absent,
+                    ChangeMetadata::default(),
+                    now as u64,
+                )
+                .unwrap();
+        }
+        store
+            .remember(
+                KnowledgeEntry::new("empty", "no claims"),
+                vec![],
+                vec![],
+                ExpectedRevision::Absent,
+                ChangeMetadata::default(),
+                3,
+            )
+            .unwrap();
+        store.pin("z", true).unwrap();
+        assert_eq!(store.superseded_by("z"), Some("a"));
+        let inner = store.versioned().to_json().unwrap();
+        let inner_bytes = inner.len();
+        let reference: Snapshot = Snapshot {
+            format: 1,
+            policy: store.policy,
+            single_valued: store.single_valued.clone(),
+            versioned: inner,
+            meta: store
+                .meta
+                .iter()
+                .map(|(id, m)| (id.clone(), m.stored()))
+                .collect(),
+        };
+        let expected = serde_json::to_string(&reference).unwrap();
+        assert_eq!(store.to_json().unwrap(), expected);
+        assert_eq!(store.to_json_with_limit(expected.len()).unwrap(), expected);
+        for limit in [expected.len() - 1, inner_bytes - 1] {
+            assert!(matches!(
+                store.to_json_with_limit(limit),
+                Err(MemoryError::Limit("snapshot bytes"))
+            ));
+        }
+        let restored = MemoryStore::from_json(&expected).unwrap();
+        assert_eq!(restored.to_json().unwrap(), expected);
+        for (i, value) in floats.iter().enumerate() {
+            let metadata = restored
+                .versioned()
+                .index()
+                .get("a")
+                .unwrap()
+                .metadata
+                .as_ref()
+                .unwrap();
+            assert_eq!(
+                metadata["values"][i].as_f64().unwrap().to_bits(),
+                value.to_bits()
+            );
+        }
+    }
 
     struct Reference;
 
