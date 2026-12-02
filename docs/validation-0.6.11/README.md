@@ -73,7 +73,8 @@ Work item `SIZE1`. The README stated size and idle memory of the web server for 
 | First answer after start | 0.21 to 2.07 s |
 
 - The 1-minute load before a process was 2.34 to 19.21, from other agents' test runs; resident memory is not a time measurement, and the five values stay within 2.6 % of each other. The README now gives these Linux figures next to the macOS arm64 ones ([runs](evidence-2026-12-02/size-linux/runs.json), [summary](evidence-2026-12-02/size-linux/summary.json)).
-- **Limits.** A fresh, empty database; memory grows with the knowledge base, sessions and trained agents. The figures belong to this commit and are measured again when the web code changes.
+- **Measured again on the release source** (`693b6d1`, after the web fallback correction), same frozen rule and script: stripped binary 16,319,464 bytes, resident memory 14,048 KiB median (13,988 to 14,420), five of five processes valid, at a 1-minute load of 9.7 to 14.7 from a full test run on the host ([summary](evidence-2026-12-02/size-linux/release-source/summary.json)). The rounded README figures stay.
+- **Limits.** A fresh, empty database; memory grows with the knowledge base, sessions and trained agents. The figures belong to the measured commit and are measured again when the web code changes.
 
 ## Start guides (corrected)
 

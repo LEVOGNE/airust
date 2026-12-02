@@ -209,7 +209,7 @@
       "priority": "P2",
       "category": 10,
       "name": "Product position and tested quickstart",
-      "status": "done_fixes_on_master_release_pending",
+      "status": "released_in_0.6.11",
       "acceptance": "README, crate metadata, library description, architecture and roadmap use one description and separate implemented knowledge/memory functions from unimplemented intelligent-memory functions; quickstart examples run in the all-feature doctests.",
       "evidence": [
         "README.md",
@@ -334,7 +334,7 @@
       "priority": "P3",
       "category": 8,
       "name": "Size and idle-memory claim is measured on macOS arm64 only",
-      "status": "measured_on_linux_for_0.6.11_readme_updated",
+      "status": "measured_on_linux_released_in_0.6.11",
       "acceptance": "Measure the stripped web binary and idle RSS on Linux before stating Linux numbers; re-measure when web code changes.",
       "observed": "Linux x86_64, shared host under load, single observation: stripped web binary 16,215,528 bytes; RSS 14,168 kB 30 s after the first page load. The README keeps its macOS arm64 figures; a Linux claim needs a quiet repeat.",
       "result": "2026-12-02, rule frozen before any value (version 2 after version 1 recorded no value: runtime directory without 0700): stripped web binary 16,250,344 bytes; resident memory 30 s after the first page load 14,068 KiB median of five processes (13,988 to 14,356). The README gives about 16 MB and about 14 MB for Linux next to the macOS arm64 figures. Measure again when the web code changes.",
@@ -879,7 +879,7 @@
       "priority": "P1",
       "category": 2,
       "name": "Float values in JSON snapshots changed on load in normal builds",
-      "status": "fixed_on_work_0.6.11_cost_measured",
+      "status": "released_in_0.6.11",
       "observed": "Normal builds of AIRust parsed JSON floats without serde_json's float_roundtrip, so about 6 % to 24 % of realistic f64 values (uniform, scaled, fractions, sigmoid outputs) changed by one unit in the last place on load; a consumer of 0.6.10 from crates.io lost the exact metadata values and byte-identical reload of Engine and MemoryStore snapshots. The dev-dependency jsonschema enabled the feature in every test build, so no test could see it.",
       "source": "Lead developer, 2026-12-02, following review observation OBS1 (float_roundtrip only in learned-ranking).",
       "result": "serde_json always uses float_roundtrip (7221c16); scripts/check_mcp_dependencies.py requires it in the normal dependency graph and fails on the previous manifest; round-trip tests for Engine, VersionedIndex and MemoryStore. A consumer against the change keeps all values and byte-identical snapshots.",
@@ -930,10 +930,10 @@
       ]
     }
   ],
-  "next_action": "0.6.5 to 0.6.10 are published and closed. OPT12 and the UPSERT1 block form are closed with recorded results. DOC1 ran and its four findings are fixed on master; the README on crates.io changes with the next release. SCHED1: the first scheduled nightly run on 2026-12-01 skipped because of an orphaned controller lock; the next is due 2026-12-02 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.11 are published and closed. OPT14 is closed; MEAS1 showed that separate program files of identical code differ by up to 8 % on this host, so comparisons run inside one process where possible. Next: the OPT03 postings pre-study inside one process (rule fe3477e7, about four hours, in a quiet window). SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/measurements/optimization-2026-12-01/README.md",
-  "current_release_receipt": "docs/validation-0.6.10/RELEASE.md",
+  "current_release_receipt": "docs/validation-0.6.11/RELEASE.md",
   "categories": {
     "1": "critical defects and security",
     "2": "memory and resource management",
