@@ -878,14 +878,15 @@
       "priority": "P1",
       "category": 2,
       "name": "Float values in JSON snapshots changed on load in normal builds",
-      "status": "fixed_on_work_0.6.11_cost_measurement_frozen",
+      "status": "fixed_on_work_0.6.11_cost_measured",
       "observed": "Normal builds of AIRust parsed JSON floats without serde_json's float_roundtrip, so about 6 % to 24 % of realistic f64 values (uniform, scaled, fractions, sigmoid outputs) changed by one unit in the last place on load; a consumer of 0.6.10 from crates.io lost the exact metadata values and byte-identical reload of Engine and MemoryStore snapshots. The dev-dependency jsonschema enabled the feature in every test build, so no test could see it.",
       "source": "Lead developer, 2026-12-02, following review observation OBS1 (float_roundtrip only in learned-ranking).",
       "result": "serde_json always uses float_roundtrip (7221c16); scripts/check_mcp_dependencies.py requires it in the normal dependency graph and fails on the previous manifest; round-trip tests for Engine, VersionedIndex and MemoryStore. A consumer against the change keeps all values and byte-identical snapshots.",
-      "next": "Load-cost series under rule ea3c2519 (local-lab/float1-cost, frozen 2026-12-02T00:09:18Z) in a quiet window; the fix ships regardless, the series states the cost and checks that loads without floats stay within 1.10.",
       "evidence": [
-        "docs/validation-0.6.11/evidence-2026-12-02/float-roundtrip/"
-      ]
+        "docs/validation-0.6.11/evidence-2026-12-02/float-roundtrip/",
+        "docs/validation-0.6.11/evidence-2026-12-02/float-load-cost/"
+      ],
+      "cost": "2026-12-02, rule ea3c2519, 108 processes: Engine::from_json and MemoryStore::from_json B/A 1.030 (no floats), 1.037 (two floats), 1.004 (32 floats), 0.991 (memory, two floats); control 0.988 to 1.043; not distinguishable from noise."
     }
   ],
   "next_action": "0.6.5 to 0.6.10 are published and closed. OPT12 and the UPSERT1 block form are closed with recorded results. DOC1 ran and its four findings are fixed on master; the README on crates.io changes with the next release. SCHED1: the first scheduled nightly run on 2026-12-01 skipped because of an orphaned controller lock; the next is due 2026-12-02 06:00 Europe/Berlin. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",

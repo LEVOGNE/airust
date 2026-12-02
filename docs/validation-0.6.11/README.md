@@ -32,7 +32,16 @@ Commit `7221c16`, work item `FLOAT1`, from the review observation that serde_jso
 - **Change.** `serde_json` is declared with `float_roundtrip`; the `learned-ranking` feature no longer requests it separately. `scripts/check_mcp_dependencies.py`, which inspects the normal dependency graph without dev-dependencies, now requires the feature; with the previous manifest it fails. Round-trip tests for `Engine`, `VersionedIndex` and `MemoryStore` record the expected behaviour. A consumer built against the change keeps all three values and reloads both snapshots byte-identically ([run](evidence-2026-12-02/float-roundtrip/consumer-fixed-run.txt)).
 - **Effect on applications.** Formats and stored bytes are unchanged. Snapshots written by earlier versions contain the shortest decimal form of the original value, so loading them with 0.6.11 returns the value that was written. Because Cargo unifies features, an application that depends on AIRust also gets exact float parsing in its own serde_json calls.
 - **Other test-only features.** A comparison of the normal and the test dependency graph, with no features and with all features, found no other feature that only test builds enable and that changes behaviour: the rest are `alloc` and `default` of support crates, allocator details of `hashbrown`, `std` of numeric crates, and additional search engines of `regex-automata` from a test dependency. The last could make the regular expressions of the legacy agent tokenizer and the PDF loader faster in test builds than in applications; that was not measured.
-- **Cost.** Exact parsing is slower per float. A series with a control arm, frozen before the first sample, measures `Engine::from_json` and `MemoryStore::from_json` with no floats, two floats and 32 floats per record; in its untimed oracle run the snapshots with floats reloaded byte-identically only with the change. Results follow when the series has run.
+- **Cost, measured.** [Rule](evidence-2026-12-02/float-load-cost/RULE.md) frozen at 00:09:18 UTC, before the first sample; A = `f9254f2` (before the change), A2 = a byte-identical copy of A's program, B = `7221c16`. A separate consumer crate builds the same snapshots in every arm and times `Engine::from_json` and `MemoryStore::from_json`: one untimed and seven timed loads per process, nine rounds with rotated cells and arms, 108 processes between 05:20 and 05:27 Berlin time on 2026-12-02, on an otherwise idle host (1-minute load 0.01 to 1.11).
+
+| Cell | A | B | B/A | A2/A |
+| --- | ---: | ---: | ---: | ---: |
+| 100,000 entries without floats | 388.2 ms | 399.8 ms | 1.030 | 0.988 |
+| 100,000 entries, two floats each | 395.1 ms | 409.6 ms | 1.037 | 1.043 |
+| 20,000 entries, 32 floats each | 146.1 ms | 146.7 ms | 1.004 | 1.009 |
+| 50,000 memory records, two floats each | 299.1 ms | 296.6 ms | 0.991 | 1.007 |
+
+Medians of the nine process medians. Every cell was decidable, and the expected bound for loads without floats (at most 1.10) held. The differences are within the spread that the byte-identical control arm shows, so the cost of exact parsing is not distinguishable from noise on this host. Only B reloaded the three snapshots with floats byte-identically, in every process ([summary](evidence-2026-12-02/float-load-cost/summary.json), [samples](evidence-2026-12-02/float-load-cost/runs.jsonl)). The runner's check for foreign measuring processes recorded the shell of its own start command, whose command line contains `measure.py`; no other agent's process ran.
 
 ## Web binary size and idle memory on Linux (measured)
 

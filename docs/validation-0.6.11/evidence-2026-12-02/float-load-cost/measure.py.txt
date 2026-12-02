@@ -1,0 +1,78 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+
+class Series:
+    CELLS = ["engine-none", "engine-two", "engine-many", "memory-two"]
+    ARMS = ["a", "a2", "b"]
+    LOCKS = [Path("/srv/az5-runner/projekte/airust/.testctl/lock"), Path("/srv/az5-runner/projekte/airust-opt/.testctl/lock")]
+
+    def __init__(self, root):
+        self.root = Path(root)
+        self.out = self.root / "runs.jsonl"
+
+    def rotate(self, items, r):
+        return items[r % len(items):] + items[:r % len(items)]
+
+    def foreign(self):
+        lines = subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout.splitlines()
+        return [l for l in lines if ("measure.py" in l or "series.py" in l) and str(self.root) not in l and "ps -eo" not in l]
+
+    def run(self):
+        if self.out.exists():
+            raise SystemExit("runs.jsonl exists")
+        with self.out.open("w") as out:
+            for r in range(9):
+                for cell in self.rotate(self.CELLS, r):
+                    for arm in self.rotate(self.ARMS, r):
+                        if any(lock.exists() for lock in self.LOCKS):
+                            raise SystemExit("test-control lock present; series aborted")
+                        load = Path("/proc/loadavg").read_text().split()[0]
+                        foreign = self.foreign()
+                        result = subprocess.run([str(self.root / "bin" / arm), cell], capture_output=True, text=True, timeout=900)
+                        row = {"round": r, "cell": cell, "arm": arm, "load1_before": float(load), "foreign": foreign, "exit_code": result.returncode}
+                        if result.returncode == 0:
+                            row.update(json.loads(result.stdout))
+                        else:
+                            row["stderr"] = result.stderr[-400:]
+                        out.write(json.dumps(row) + "\n")
+                        out.flush()
+        print("done")
+
+
+class Summary:
+    def __init__(self, root):
+        self.rows = [json.loads(l) for l in (Path(root) / "runs.jsonl").read_text().splitlines()]
+
+    def median(self, values):
+        values = sorted(values)
+        n = len(values)
+        return values[n // 2] if n % 2 else (values[n // 2 - 1] + values[n // 2]) / 2
+
+    def report(self):
+        out = {}
+        for cell in Series.CELLS:
+            rows = [r for r in self.rows if r["cell"] == cell]
+            arms = {arm: [r for r in rows if r["arm"] == arm] for arm in Series.ARMS}
+            valid = all(len(v) == 9 and all(r["exit_code"] == 0 for r in v) for v in arms.values())
+            medians = {arm: self.median([r["median_ms"] for r in v]) for arm, v in arms.items()} if valid else None
+            entry = {"valid": valid}
+            if valid:
+                control = medians["a2"] / medians["a"]
+                ratio = medians["b"] / medians["a"]
+                slower = sum(1 for r in range(9) if next(x for x in arms["b"] if x["round"] == r)["median_ms"] > next(x for x in arms["a"] if x["round"] == r)["median_ms"])
+                entry.update({"median_ms": medians, "control": control, "decidable": 1 / 1.10 <= control <= 1.10, "b_over_a": ratio, "rounds_b_slower": slower,
+                              "b_identical": all(r["identical"] for r in arms["b"])})
+            out[cell] = entry
+        none = out["engine-none"]
+        out["expectation_engine_none_at_most_1_10"] = bool(none.get("decidable") and none["b_over_a"] <= 1.10)
+        print(json.dumps(out, indent=1))
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "run":
+        Series(sys.argv[2]).run()
+    else:
+        Summary(sys.argv[2]).report()

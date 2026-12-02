@@ -1,0 +1,90 @@
+use airust::{
+    memory::MemoryStore,
+    versioning::{ChangeMetadata, ExpectedRevision},
+    Engine, KnowledgeEntry,
+};
+use std::time::Instant;
+
+struct Generator {
+    state: u64,
+}
+
+impl Generator {
+    fn unit(&mut self) -> f64 {
+        self.state ^= self.state << 13;
+        self.state ^= self.state >> 7;
+        self.state ^= self.state << 17;
+        (self.state >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    fn metadata(&mut self, cell: &str, i: usize) -> serde_json::Value {
+        match cell {
+            "engine-none" => serde_json::json!({"project": format!("p{}", i % 97)}),
+            "engine-many" => serde_json::Value::Object((0..32).map(|k| (format!("v{k}"), serde_json::json!(self.unit() * 1000.0))).collect()),
+            _ => serde_json::json!({"score": self.unit(), "weight": self.unit() * 1000.0}),
+        }
+    }
+
+    fn entries(&mut self, cell: &str, count: usize) -> Vec<KnowledgeEntry> {
+        (0..count)
+            .map(|i| KnowledgeEntry::new(format!("r{i:06}"), format!("record {i} about topic {} and area {}", i % 97, i % 13)).with_metadata(self.metadata(cell, i)))
+            .collect()
+    }
+}
+
+struct Cell {
+    name: String,
+}
+
+impl Cell {
+    fn snapshot(&self) -> Result<String, Box<dyn std::error::Error>> {
+        let mut generator = Generator { state: 0x9e3779b97f4a7c15 };
+        Ok(match self.name.as_str() {
+            "memory-two" => {
+                let mut store = MemoryStore::new();
+                for (now, entry) in generator.entries("engine-two", 50_000).into_iter().enumerate() {
+                    store.remember(entry, vec![], vec![], ExpectedRevision::Absent, ChangeMetadata::default(), now as u64)?;
+                }
+                store.to_json_with_limit(256 * 1024 * 1024)?
+            }
+            "engine-many" => Engine::from_entries(generator.entries("engine-many", 20_000))?.to_json()?,
+            name => Engine::from_entries(generator.entries(name, 100_000))?.to_json()?,
+        })
+    }
+
+    fn load(&self, json: &str) -> Result<(f64, String), Box<dyn std::error::Error>> {
+        let started = Instant::now();
+        if self.name == "memory-two" {
+            let store = MemoryStore::from_json_with_limit(json, 256 * 1024 * 1024)?;
+            let ms = started.elapsed().as_secs_f64() * 1000.0;
+            Ok((ms, store.to_json_with_limit(256 * 1024 * 1024)?))
+        } else {
+            let engine = Engine::from_json(json)?;
+            let ms = started.elapsed().as_secs_f64() * 1000.0;
+            Ok((ms, engine.to_json()?))
+        }
+    }
+
+    fn run(&self, timed: bool) -> Result<serde_json::Value, Box<dyn std::error::Error>> {
+        let json = self.snapshot()?;
+        let (_, again) = self.load(&json)?;
+        let identical = again == json;
+        if !timed {
+            return Ok(serde_json::json!({"cell": self.name, "bytes": json.len(), "identical": identical}));
+        }
+        let mut samples = Vec::new();
+        for _ in 0..7 {
+            samples.push(self.load(&json)?.0);
+        }
+        let mut sorted = samples.clone();
+        sorted.sort_by(f64::total_cmp);
+        Ok(serde_json::json!({"cell": self.name, "bytes": json.len(), "identical": identical, "samples_ms": samples, "median_ms": sorted[3]}))
+    }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cell = Cell { name: args.first().ok_or("expected CELL [oracle]")?.clone() };
+    println!("{}", cell.run(args.get(1).map(String::as_str) != Some("oracle"))?);
+    Ok(())
+}
