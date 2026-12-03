@@ -354,34 +354,33 @@ pub async fn list_knowledge(
     let all = s.knowledge_base.get_examples();
     let total = all.len();
 
-    let filtered_entries: Vec<(usize, &crate::agent::TrainingExample)> =
-        if let Some(ref search) = q.search {
-            let lower = search.to_lowercase();
-            all.iter()
-                .enumerate()
-                .filter(|(_, ex)| {
-                    ex.input.to_lowercase().contains(&lower)
-                        || String::from(ex.output.clone())
-                            .to_lowercase()
-                            .contains(&lower)
-                })
-                .collect()
-        } else {
-            all.iter().enumerate().collect()
-        };
-    let filtered = filtered_entries.len();
-
-    let entries: Vec<KnowledgeEntry> = filtered_entries
-        .into_iter()
-        .skip(q.offset)
-        .take(q.limit)
-        .map(|(i, ex)| KnowledgeEntry {
-            index: i,
-            input: ex.input.clone(),
-            output: String::from(ex.output.clone()),
-            weight: ex.weight,
-        })
-        .collect();
+    let entry = |(index, example): (usize, &crate::agent::TrainingExample)| KnowledgeEntry {
+        index,
+        input: example.input.clone(),
+        output: String::from(example.output.clone()),
+        weight: example.weight,
+    };
+    let (entries, filtered) = if let Some(search) = q.search.as_deref().filter(|s| !s.is_empty()) {
+        let lower = search.to_lowercase();
+        let mut entries = Vec::new();
+        let mut matched = 0;
+        for (index, example) in all.iter().enumerate() {
+            if example.input.to_lowercase().contains(&lower)
+                || example.output.to_string().to_lowercase().contains(&lower)
+            {
+                if matched >= q.offset && entries.len() < q.limit {
+                    entries.push(entry((index, example)));
+                }
+                matched += 1;
+            }
+        }
+        (entries, matched)
+    } else {
+        let start = q.offset.min(total);
+        let end = start.saturating_add(q.limit).min(total);
+        let entries = (start..end).zip(&all[start..end]).map(entry).collect();
+        (entries, total)
+    };
 
     Json(KnowledgeListResponse {
         entries,
@@ -2195,6 +2194,80 @@ mod vector_route_tests {
                     signature(&results),
                     signature(&similarity_search(query, &full, top_k)),
                     "query {query:?}, top_k {top_k}"
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod small_list_tests {
+    use super::*;
+    #[tokio::test]
+    async fn whole_page_matches_collect_then_slice() {
+        let (_dir, state) =
+            crate::web::state::AppState::for_tests(&["GrÜße", "東京", "ABC", "🙂abc"]);
+        for term in [
+            None,
+            Some(""),
+            Some("ü"),
+            Some("ANTWORT"),
+            Some("東京"),
+            Some("AbC"),
+            Some("absent"),
+        ] {
+            for (offset, limit) in [
+                (0, 0),
+                (0, 1),
+                (1, 3),
+                (3, usize::MAX),
+                (usize::MAX, usize::MAX),
+                (0, usize::MAX),
+            ] {
+                let s = state.read().await;
+                let examples = s.knowledge_base.get_examples();
+                let lower = term.unwrap_or("").to_lowercase();
+                let hits: Vec<_> = examples
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, e)| {
+                        e.input.to_lowercase().contains(&lower)
+                            || String::from(e.output.clone())
+                                .to_lowercase()
+                                .contains(&lower)
+                    })
+                    .collect();
+                let expected = KnowledgeListResponse {
+                    total: examples.len(),
+                    filtered: hits.len(),
+                    offset,
+                    limit,
+                    entries: hits
+                        .into_iter()
+                        .skip(offset)
+                        .take(limit)
+                        .map(|(index, e)| KnowledgeEntry {
+                            index,
+                            input: e.input.clone(),
+                            output: String::from(e.output.clone()),
+                            weight: e.weight,
+                        })
+                        .collect(),
+                };
+                drop(s);
+                let actual = list_knowledge(
+                    State(state.clone()),
+                    Query(KnowledgeQuery {
+                        search: term.map(str::to_owned),
+                        offset,
+                        limit,
+                    }),
+                )
+                .await
+                .0;
+                assert_eq!(
+                    serde_json::to_vec(&actual).unwrap(),
+                    serde_json::to_vec(&expected).unwrap()
                 );
             }
         }
