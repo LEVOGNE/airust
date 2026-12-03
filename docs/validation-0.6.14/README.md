@@ -13,11 +13,15 @@ None of these changes claims a speed gain. Each is supported by a deterministic 
 | Change | Commit | Count (A = A2 → B) | Evidence |
 | --- | --- | --- | --- |
 | Stored entries validated by counting their bytes (`STOREVAL1`) | `2a716d1` | 256 entries: memory snapshot 9,526 → 5,430 allocations, SQLite snapshot 10,047 → 5,951, disk-index export 7,179 → 5,131, integrity check 7,685 → 5,637 | [storeval1](evidence-2026-12-03/storeval1/handover.de.md) |
-| Evidence scan stops after the key's votes (`FEEDBACKEV1`) | `a7686e5` | unknown key: 128 → 0 ledger events visited | hand-over pending |
+| Evidence scan stops after the key's votes (`FEEDBACKEV1`) | `a7686e5` | 128 events: unknown key 128 → 0 visited, two early votes 128 → 2, last vote at the end 128 → 128 | [feedbackev1](evidence-2026-12-03/feedbackev1/handover.de.md) |
 | Query normalized once per feedback batch (`FEEDBACKQ1`) | `57ed516`, `241804a`, `1545285` | 128 documents: 128 → 1 normalizations and query hashes | [feedbackq1](evidence-2026-12-03/feedbackq1/handover.de.md) |
 | SQLite statements prepared once per batch (`SQLITEPREP1`) | `45c50d8` | 256 changes: 260 → 5 statement preparations | [sqliteprep1](evidence-2026-12-03/sqliteprep1/handover.de.md) |
 | Evidence receipts streamed and borrowed (`FRESHEXPORT1`) | `53ab0ce` | receipt over 64 sourced facts: export 661 → 13 allocations, peak 61,816 → 39,488 bytes | [freshexport1](evidence-2026-12-03/freshexport1/handover.de.md) |
 | Feedback ledger exported without copies (`FEEDBACKJSON1`) | `2b377d7` | 1,000 events: 4,013 → 16 allocations, peak 512,144 → 262,144 bytes | [feedbackjson1](evidence-2026-12-03/feedbackjson1/handover.de.md) |
+
+## Fixed outputs
+
+The new tests of `FRESHEXPORT1` and `FEEDBACKJSON1` compared bytes with the same serde derivation. A further test pins the evidence receipt, its fingerprint and an empty and a filled feedback ledger to bytes produced by the revision before these changes (`47cd007`), for export, import and export again (`TESTPIN2`, [testpin2](evidence-2026-12-03/testpin2/handover.de.md)); a receipt envelope with swapped fields fails it.
 
 ## Small costs that remain
 
