@@ -3,7 +3,7 @@
 use crate::{
     provenance::{ProvenanceError, ProvenanceStore, SourceReference},
     semantic::{EmbeddingError, EmbeddingProvider, EmbeddingSpace, SemanticIndex},
-    storage::{encode_entry, validate_metadata, StorageError, StorageLimits, StoreRevision},
+    storage::{encoded_entry_len, validate_metadata, StorageError, StorageLimits, StoreRevision},
     Engine, IndexError, KnowledgeEntry,
 };
 use serde::Serialize;
@@ -926,7 +926,7 @@ impl Write for CountJson {
 }
 fn validate_record(record: &DatasetRecord, config: &DatasetConfig) -> Result<usize, DatasetError> {
     validate_id(&record.entry.id, config)?;
-    encode_entry(&record.entry, &config.limits)?;
+    encoded_entry_len(&record.entry, &config.limits)?;
     if record.sources.len() > config.max_sources_per_entry {
         return Err(DatasetError::Limit("source bindings per entry"));
     }

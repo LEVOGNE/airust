@@ -297,6 +297,7 @@ impl StorageBackend for BadPages {
                 self.base.apply(&now, &[put("z", "changed")])?;
             }
             4 => page.entries.push(KnowledgeEntry::new("z", "extra")),
+            5 => page.entries = vec![escaped_entry()],
             _ => {}
         }
         Ok(page)
@@ -318,6 +319,61 @@ fn snapshot_loading_rejects_malformed_pages_and_writes_during_the_read() {
             read_snapshot(&mut backend, &SnapshotOptions::new(2, 100, 10000).unwrap()).is_err()
         );
     }
+}
+
+fn escaped_entry() -> KnowledgeEntry {
+    KnowledgeEntry::new("é", "東京\n\"\\\0").with_metadata(json!({"tags": ["é", "\t"]}))
+}
+
+#[test]
+fn snapshot_rechecks_encoded_bytes_and_validation_order_for_foreign_pages() {
+    let entry = escaped_entry();
+    let wire = serde_json::to_vec(&entry).unwrap();
+    let n = wire.len();
+    let read = |id_bytes, entry_bytes, depth, page_bytes, snapshot_bytes| {
+        let limits = StorageLimits::default()
+            .with_entry_limits(id_bytes, entry_bytes)
+            .unwrap()
+            .with_metadata_limits(depth, 16)
+            .unwrap()
+            .with_page_limits(1, page_bytes)
+            .unwrap();
+        let mut backend = BadPages {
+            base: MemoryStore::with_limits("foreign", limits).unwrap(),
+            mode: 5,
+            calls: 0,
+        };
+        read_snapshot(
+            &mut backend,
+            &SnapshotOptions::new(1, 1, snapshot_bytes).unwrap(),
+        )
+    };
+    let snapshot = read(2, n, 3, n, n).unwrap();
+    assert_eq!(serde_json::to_vec(&snapshot.entries()[0]).unwrap(), wire);
+    assert!(matches!(
+        read(1, 1, 1, 1, 1),
+        Err(StorageError::Limit("entry ID bytes"))
+    ));
+    assert!(matches!(
+        read(2, 1, 1, 1, 1),
+        Err(StorageError::Limit("entry text bytes"))
+    ));
+    assert!(matches!(
+        read(2, n - 1, 1, 1, 1),
+        Err(StorageError::Limit("metadata depth/node count"))
+    ));
+    assert!(matches!(
+        read(2, n - 1, 3, 1, 1),
+        Err(StorageError::Limit("encoded entry bytes"))
+    ));
+    assert!(matches!(
+        read(2, n, 3, n - 1, 1),
+        Err(StorageError::InvalidData("backend exceeded page bytes"))
+    ));
+    assert!(matches!(
+        read(2, n, 3, n, n - 1),
+        Err(StorageError::Limit("snapshot bytes"))
+    ));
 }
 
 #[cfg(feature = "sqlite-storage")]

@@ -1,11 +1,11 @@
 #![doc = include_str!("../docs/STORAGE.md")]
 
-use crate::{index::validate_entry, Engine, IndexError, KnowledgeEntry};
+use crate::{index::validate_entry, input::BoundedWriter, Engine, IndexError, KnowledgeEntry};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    io::{self, Write},
+    io,
 };
 use thiserror::Error;
 
@@ -308,28 +308,10 @@ pub(crate) fn validate_metadata(value: &Value, limits: &StorageLimits) -> Result
     }
     Ok(())
 }
-struct LimitedBytes {
-    bytes: Vec<u8>,
-    limit: usize,
-    exceeded: bool,
-}
-impl Write for LimitedBytes {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if bytes.len() > self.limit.saturating_sub(self.bytes.len()) {
-            self.exceeded = true;
-            return Err(io::Error::other("encoded entry limit"));
-        }
-        self.bytes.extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-pub(crate) fn encode_entry(
+fn validate_stored_entry(
     entry: &KnowledgeEntry,
     limits: &StorageLimits,
-) -> Result<String, StorageError> {
+) -> Result<(), StorageError> {
     validate_id(&entry.id, limits)?;
     if entry.text.len() > limits.max_entry_bytes {
         return Err(StorageError::Limit("entry text bytes"));
@@ -338,18 +320,26 @@ pub(crate) fn encode_entry(
     if let Some(value) = &entry.metadata {
         validate_metadata(value, limits)?;
     }
-    let mut output = LimitedBytes {
-        bytes: Vec::new(),
-        limit: limits.max_entry_bytes,
-        exceeded: false,
-    };
-    let encoded = serde_json::to_writer(&mut output, entry);
-    if output.exceeded {
-        return Err(StorageError::Limit("encoded entry bytes"));
-    }
-    encoded?;
-    String::from_utf8(output.bytes)
-        .map_err(|_| StorageError::InvalidData("encoded entry is not UTF-8"))
+    Ok(())
+}
+
+pub(crate) fn encoded_entry_len(
+    entry: &KnowledgeEntry,
+    limits: &StorageLimits,
+) -> Result<usize, StorageError> {
+    validate_stored_entry(entry, limits)?;
+    BoundedWriter::serialized_len(entry, limits.max_entry_bytes)?
+        .ok_or(StorageError::Limit("encoded entry bytes"))
+}
+
+pub(crate) fn encode_entry(
+    entry: &KnowledgeEntry,
+    limits: &StorageLimits,
+) -> Result<String, StorageError> {
+    validate_stored_entry(entry, limits)?;
+    let bytes = BoundedWriter::serialize(entry, limits.max_entry_bytes, Vec::new())?
+        .ok_or(StorageError::Limit("encoded entry bytes"))?;
+    String::from_utf8(bytes).map_err(|_| StorageError::InvalidData("encoded entry is not UTF-8"))
 }
 fn decode_entry(
     id: &str,
@@ -365,7 +355,7 @@ fn decode_entry(
             "stored row and record IDs differ",
         ));
     }
-    encode_entry(&entry, limits)?;
+    encoded_entry_len(&entry, limits)?;
     Ok(entry)
 }
 fn prepare(
@@ -630,7 +620,7 @@ pub fn read_snapshot(
                 ));
             }
             previous = Some(&entry.id);
-            let encoded_bytes = encode_entry(entry, &limits)?.len();
+            let encoded_bytes = encoded_entry_len(entry, &limits)?;
             page_bytes = page_bytes
                 .checked_add(encoded_bytes)
                 .filter(|n| *n <= limits.max_page_bytes)

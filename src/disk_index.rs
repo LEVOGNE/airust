@@ -4,7 +4,7 @@ use crate::{
         RankingEvidence, RankingKind, RetrievalBatch, RetrievalCandidate, RetrievalError,
         RetrievalOptions, RetrievalSource,
     },
-    storage::{encode_entry, StorageLimits, StoreChange, StoreRevision},
+    storage::{encode_entry, encoded_entry_len, StorageLimits, StoreChange, StoreRevision},
     Context, KnowledgeEntry,
 };
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
@@ -449,7 +449,7 @@ impl DiskIndex {
                 if entry.id != id {
                     return Err(DiskError::Invalid("stored ID mismatch"));
                 }
-                encode_entry(&entry, &self.options.limits)?;
+                encoded_entry_len(&entry, &self.options.limits)?;
                 if options
                     .context
                     .as_ref()
@@ -520,7 +520,7 @@ impl DiskIndex {
                 let body: String = row.get(2)?;
                 let entry: KnowledgeEntry =
                     serde_json::from_str(&body).map_err(crate::input::json_error)?;
-                encode_entry(&entry, &self.options.limits)?;
+                encoded_entry_len(&entry, &self.options.limits)?;
                 if entry.id != id {
                     return Err(DiskError::Invalid("export ID mismatch"));
                 }
@@ -576,7 +576,7 @@ impl DiskIndex {
                 let terms: Option<String> = row.get(3)?;
                 let entry: KnowledgeEntry =
                     serde_json::from_str(&body).map_err(crate::input::json_error)?;
-                encode_entry(&entry, &self.options.limits)?;
+                encoded_entry_len(&entry, &self.options.limits)?;
                 if entry.id != id
                     || terms.as_deref() != Some(crate::text::normalize(&entry.text).as_str())
                 {
