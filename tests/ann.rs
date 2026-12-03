@@ -432,7 +432,24 @@ fn fallback_counts_scores_and_reports_match_exact_search() {
                 };
                 let reference = run(false, None);
                 assert!(reference.0.is_ok());
-                assert_eq!(run(true, None), reference);
+                let actual = run(true, None);
+                if mode == AnnSearchMode::ExactPendingChanges {
+                    use airust::execution::WorkPhase::Ranking;
+                    let progress: Vec<_> = actual
+                        .1
+                        .iter()
+                        .map(|event| (event.phase(), event.completed(), event.total()))
+                        .collect();
+                    assert_eq!(
+                        progress,
+                        [
+                            (Ranking, 0, Some(9)),
+                            (Ranking, 0, Some(9)),
+                            (Ranking, 9, Some(9))
+                        ]
+                    );
+                }
+                assert_eq!(actual, reference);
                 for n in 0..=reference.1.len() {
                     let rejected = run(false, Some(n));
                     assert!(rejected.0.is_err());
