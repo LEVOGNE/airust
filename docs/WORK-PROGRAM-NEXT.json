@@ -1070,19 +1070,21 @@
         2
       ],
       "name": "Validate and count stored entries without building their JSON text",
-      "status": "assigned_2026-12-03_for_0.6.14",
+      "status": "adopted_for_0.6.14",
       "observed": "Read on work-0.6.13 at fed33e8: storage::encode_entry builds the complete JSON text of an entry, and six call sites keep only its length or the validation result: decode_entry (every entry read by the in-memory and SQLite backends), read_snapshot (every entry again, for its byte count), three disk-index paths after parsing (search, export, integrity) and snapshots::validate_record. A snapshot read therefore encodes every entry twice and discards both texts. Unmeasured.",
       "acceptance": "Same validations, errors and order; read_snapshot still counts by itself and trusts no backend; allocations and bytes counted against the base and a separately compiled copy of it for read_snapshot (in-memory and SQLite) and the disk-index paths; outputs and errors byte-identical; a deliberately wrong variant fails the new test.",
-      "source": "Lead developer's read-only scan, 2026-12-03; implementation assigned to the analysis agent."
+      "source": "Lead developer's read-only scan, 2026-12-03; implementation assigned to the analysis agent.",
+      "adopted": "2a716d1 on work-0.6.14 (analysis agent 93d5e21, rebased as 252df30 onto the 0.6.13 head after WEBSAVE1 changed the same writer). DHAT per call about 43-46 % fewer allocations and requested bytes in the 256-entry paths, A = A2; error texts and exports byte-identical; red probe (limit + 1) fails only the new test; quick 20261203T205255Z-b82a234a on 252df30 and 20261203T220240Z-fd21e1ea on the stack; Clippy in four feature configurations."
     },
     {
       "id": "CORESCAN2",
       "priority": "P2",
       "category": 8,
       "name": "Read-only scan of the modules no scan has covered yet",
-      "status": "assigned_2026-12-03",
+      "status": "reported_five_adopted_for_0.6.14_one_closed",
       "scope": "graph, provenance, evidence freshness, retrieval excerpts and assessment, disk index, SQLite storage, quality gates, feedback and adaptive ranking, execution, shared index, reranking process pool.",
-      "source": "Lead developer, after CORESCAN1 and WEBSCAN1 were adopted for 0.6.13."
+      "source": "Lead developer, after CORESCAN1 and WEBSCAN1 were adopted for 0.6.13.",
+      "result": "Report docs/validation-0.6.14/evidence-2026-12-03/corescan2/CORESCAN2-10c1493.md: 13 candidates from the source, all unmeasured before their own counts. Adopted for 0.6.14 with deterministic counts and byte-identical results: FEEDBACKEV1 (a7686e5, evidence scan stops after the key's votes), FRESHEXPORT1 (53ab0ce, evidence receipts stream their fingerprint and borrow the envelope), FEEDBACKQ1 (57ed516, 241804a, 1545285, query normalized once per batch), SQLITEPREP1 (45c50d8, statements prepared once per batch), FEEDBACKJSON1 (2b377d7, ledger export without copies). BWCAP1 (start capacity of BoundedWriter::string) closed without adoption under the rule fixed before the count, no regression for any user: the empty feedback ledger would request 128 instead of 120 bytes and peak at 128 instead of 64 (opt/BWCAP1 759a0f7c, 33 cells, A = A2). DISKCLONE1 and candidate 8 are in progress."
     }
   ],
   "next_action": "0.6.5 to 0.6.11 are published and closed. 0.6.12 passed every check on f95a6c0 that can run before publication and waits for a crates.io token that may publish airust-pdf-backend 0.3.6 (the vault token gets 403 for it). 0.6.13 on work-0.6.13: quick, deep fuzzing of all five targets, the concurrency suite and the stress examples are due on its head, then the package and consumers against 0.6.12; it is published after 0.6.12. The analysis agent writes FUZZMCP1 and then analyses FUZZRATE1. OPT06 step 3 waits for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
