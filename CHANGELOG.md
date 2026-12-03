@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.14 — unreleased
+
+Further removal of avoidable work found by a read-only scan of the modules no earlier scan had covered. Each change keeps results, errors and their order and is supported by a deterministic count against the previous code and a separately compiled copy of it; none claims a speed gain.
+
+- **Storage, snapshot and disk-index validation count the bytes of entries they only check (`storage`, `snapshots`, `disk-index`).** These paths built and discarded the JSON text of every entry; they now count the encoded bytes with the same limit (about 43–46 % fewer allocations in the measured 256-entry paths, DHAT). `read_snapshot` still counts every entry of a foreign backend itself. Errors, limits and data are unchanged.
+- **`FeedbackLedger::evidence` stops scanning once all votes recorded for the key have been found (`feedback`).** An unknown key no longer scans the ledger. Results, order and `truncated` are unchanged.
+- **`FeedbackReranker` normalizes and hashes the query once per batch instead of once per document (`feedback`).** For 128 documents: 1 instead of 128 normalizations and query hashes. Validation order, first error, cancellation before model evaluation and scores are unchanged.
+- **`SqliteStore::apply` prepares its insert and delete statements once per batch instead of once per change (`sqlite-storage`).** A 256-change batch prepares 5 statements instead of 260. Errors, rollback, revision and contents are unchanged; a single-change batch prepares as before.
+
 ## 0.6.13 — unreleased
 
 Less avoidable work across the library, the web terminal and its bots, decided under the owner's decision authority of 2026-11-30. One public item is new (`PdfLoader::pdf_to_knowledge_base_with_preview`); no public item was removed or changed, no stored format changed, there is no new dependency, and default features are unchanged. None of these changes claims a speed gain: each is supported by deterministic counts against the previous code and a separately compiled copy of it, and by tests that compare the outputs with the previous code byte for byte. Details and limits are in the [validation record](docs/validation-0.6.13/README.md).
