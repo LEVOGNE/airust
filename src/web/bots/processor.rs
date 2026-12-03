@@ -14,63 +14,62 @@ pub struct QAPair {
 
 impl ProcessorBot {
     pub fn process(db: &Arc<Database>, config: &BotConfig) -> Result<(i64, i64), String> {
-        let pending = db.get_pending_raw_data()?;
+        let Some(last) = db.last_raw_id()? else {
+            return Ok((0, 0));
+        };
+        let mut pending = Vec::new();
+        let mut next = db.pending_page(last, |raw| pending.push(raw))?;
+        let mut unchecked = next;
+        while let Some(through) = unchecked {
+            unchecked = db.pending_page(through, |_| {})?;
+        }
         let mut items_found: i64 = 0;
         let mut items_added: i64 = 0;
 
-        for raw in &pending {
-            if Self::is_binary_content(&raw.content) {
-                eprintln!("Skipping binary content for raw_data id={}", raw.id);
+        loop {
+            for raw in pending.drain(..) {
+                if Self::is_binary_content(&raw.content) {
+                    eprintln!("Skipping binary content for raw_data id={}", raw.id);
+                    db.approve_raw_data(raw.id)?;
+                    continue;
+                }
+
                 db.approve_raw_data(raw.id)?;
-                continue;
-            }
 
-            db.approve_raw_data(raw.id)?;
+                let cleaned = Self::clean_content(&raw.content);
+                if cleaned.is_empty() {
+                    continue;
+                }
 
-            let cleaned = Self::clean_content(&raw.content);
-            if cleaned.is_empty() {
-                continue;
-            }
+                let mut pairs = match config.strategy.as_str() {
+                    "paragraph" => Self::strategy_paragraph(&cleaned, config.min_length),
+                    "sentence" => Self::strategy_sentence(&cleaned, config.min_length),
+                    _ => Self::strategy_heading_content(&cleaned, config.min_length),
+                };
 
-            let mut pairs = match config.strategy.as_str() {
-                "paragraph" => Self::strategy_paragraph(&cleaned, config.min_length),
-                "sentence" => Self::strategy_sentence(&cleaned, config.min_length),
-                _ => Self::strategy_heading_content(&cleaned, config.min_length),
-            };
+                if let Some(ref title) = raw.title {
+                    let summary_pairs = Self::generate_page_summary_qa(title, &cleaned);
+                    pairs.extend(summary_pairs);
+                }
 
-            if let Some(ref title) = raw.title {
-                let summary_pairs = Self::generate_page_summary_qa(title, &cleaned);
-                pairs.extend(summary_pairs);
-            }
+                items_found += pairs.len() as i64;
 
-            items_found += pairs.len() as i64;
+                for pair in pairs {
+                    let mut hasher = Sha256::new();
+                    hasher.update(format!("{}:{}", pair.input, pair.output).as_bytes());
+                    let hash = format!("{:x}", hasher.finalize());
 
-            for pair in pairs {
-                let mut hasher = Sha256::new();
-                hasher.update(format!("{}:{}", pair.input, pair.output).as_bytes());
-                let hash = format!("{:x}", hasher.finalize());
-
-                let existing = db.insert_raw_data(
-                    raw.bot_run_id,
-                    raw.url.as_deref(),
-                    Some(&pair.input),
-                    &pair.output,
-                    &hash,
-                )?;
-
-                if existing > 0 {
-                    db.insert_approved_data(
-                        Some(raw.id),
-                        &pair.input,
-                        &pair.output,
-                        1.0,
-                        raw.url.as_deref(),
-                    )?;
-                    items_added += 1;
+                    if db.store_processed_pair(&raw, &pair.input, &pair.output, &hash)? {
+                        items_added += 1;
+                    }
                 }
             }
-        }
 
+            let Some(through) = next else {
+                break;
+            };
+            next = db.pending_page(through, |raw| pending.push(raw))?;
+        }
         Ok((items_found, items_added))
     }
 
@@ -398,5 +397,130 @@ impl ProcessorBot {
         }
 
         pairs
+    }
+}
+
+#[cfg(test)]
+mod pair_tests {
+    use super::*;
+    use rusqlite::Connection;
+
+    fn setup() -> (Arc<Database>, BotConfig, i64) {
+        let config = BotConfig {
+            strategy: "sentence".into(),
+            min_length: 1,
+            ..BotConfig::default()
+        };
+        let db = Arc::new(Database::open(":memory:").unwrap());
+        let bot = db.create_bot("reader", "processor", &config).unwrap();
+        let run = db.create_bot_run(bot).unwrap();
+        (db, config, run)
+    }
+
+    fn statuses(conn: &Connection) -> Vec<(i64, String)> {
+        conn.prepare("SELECT id,status FROM raw_data ORDER BY id")
+            .unwrap()
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+            .collect::<rusqlite::Result<_>>()
+            .unwrap()
+    }
+
+    #[test]
+    fn second_approved_failure_preserves_only_complete_pairs_and_restart_state() {
+        let (db, config, run) = setup();
+        db.insert_raw_data(run, Some("url"), None, "First. One. Second. Two.", "seed")
+            .unwrap();
+        db.conn
+            .lock()
+            .unwrap()
+            .execute_batch(
+                "CREATE TEMP TRIGGER fail_second BEFORE INSERT ON approved_data
+            WHEN NEW.output = 'Two.' BEGIN SELECT RAISE(ABORT,'second pair'); END",
+            )
+            .unwrap();
+        let error = ProcessorBot::process(&db, &config).unwrap_err();
+        assert!(error.starts_with("Insert approved data error:") && error.contains("second pair"));
+        {
+            let conn = db.conn.lock().unwrap();
+            assert_eq!(
+                statuses(&conn),
+                [(1, "approved".into()), (2, "pending".into())]
+            );
+            conn.execute_batch("DROP TRIGGER fail_second").unwrap();
+        }
+        let approved = db.get_approved_data().unwrap();
+        assert_eq!(approved.len(), 1);
+        assert_eq!(
+            (
+                approved[0].id,
+                approved[0].raw_data_id,
+                approved[0].output.as_str(),
+                approved[0].source_url.as_deref()
+            ),
+            (1, Some(1), "One.", Some("url"))
+        );
+        assert_eq!(ProcessorBot::process(&db, &config).unwrap(), (0, 0));
+        assert_eq!(
+            statuses(&db.conn.lock().unwrap()),
+            [(1, "approved".into()), (2, "approved".into())]
+        );
+        assert_eq!(db.get_approved_data().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn descending_pages_exclude_new_pending_rows_and_preserve_ids_and_deduplication() {
+        let (db, config, run) = setup();
+        for n in 1..=257 {
+            let body = if n == 1 || n == 257 {
+                "First. Unique."
+            } else {
+                ""
+            };
+            db.insert_raw_data(run, None, None, body, &format!("seed-{n}"))
+                .unwrap();
+        }
+        db.conn.lock().unwrap().execute_batch("CREATE TEMP TRIGGER inject AFTER UPDATE OF status ON raw_data
+            WHEN OLD.id = 257 BEGIN INSERT INTO raw_data(bot_run_id,content,content_hash) VALUES(NEW.bot_run_id,'Next. Later.','external'); END").unwrap();
+        assert_eq!(ProcessorBot::process(&db, &config).unwrap(), (2, 1));
+        let pending = db.get_pending_raw_data().unwrap();
+        assert_eq!(
+            pending
+                .iter()
+                .map(|r| (r.id, r.content.as_str()))
+                .collect::<Vec<_>>(),
+            [(259, "Unique."), (258, "Next. Later.")]
+        );
+        let approved = db.get_approved_data().unwrap();
+        assert_eq!((approved[0].id, approved[0].raw_data_id), (1, Some(257)));
+        assert_eq!(ProcessorBot::process(&db, &config).unwrap(), (1, 1));
+        let approved = db.get_approved_data().unwrap();
+        assert_eq!(
+            approved
+                .iter()
+                .map(|r| (r.id, r.raw_data_id, r.output.as_str()))
+                .collect::<Vec<_>>(),
+            [(2, Some(258), "Later."), (1, Some(257), "Unique.")]
+        );
+    }
+
+    #[test]
+    fn unreadable_later_page_precedes_any_status_change() {
+        let (db, config, run) = setup();
+        for n in 0..257 {
+            db.insert_raw_data(run, None, None, "one", &n.to_string())
+                .unwrap();
+        }
+        db.conn
+            .lock()
+            .unwrap()
+            .execute_batch("UPDATE raw_data SET content=x'ff' WHERE id=1")
+            .unwrap();
+        assert!(ProcessorBot::process(&db, &config)
+            .unwrap_err()
+            .starts_with("Row error:"));
+        assert!(statuses(&db.conn.lock().unwrap())
+            .iter()
+            .all(|(_, s)| s == "pending"));
     }
 }

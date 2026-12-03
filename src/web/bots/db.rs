@@ -185,6 +185,17 @@ impl crate::web::db::Database {
     ) -> Result<i64, String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
 
+        Self::insert_raw_on(&conn, bot_run_id, url, title, content, content_hash)
+    }
+
+    fn insert_raw_on(
+        conn: &rusqlite::Connection,
+        bot_run_id: i64,
+        url: Option<&str>,
+        title: Option<&str>,
+        content: &str,
+        content_hash: &str,
+    ) -> Result<i64, String> {
         let exists: bool = conn
             .query_row(
                 "SELECT COUNT(*) > 0 FROM raw_data WHERE content_hash = ?1",
@@ -229,24 +240,59 @@ impl crate::web::db::Database {
         Ok(result)
     }
 
+    fn raw_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawData> {
+        Ok(RawData {
+            id: row.get(0)?,
+            bot_run_id: row.get(1)?,
+            url: row.get(2)?,
+            title: row.get(3)?,
+            content: row.get(4)?,
+            content_hash: row.get(5)?,
+            status: row.get(6)?,
+            created_at: row.get(7)?,
+        })
+    }
+
+    pub(super) fn last_raw_id(&self) -> Result<Option<i64>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {e}"))?;
+        conn.query_row("SELECT MAX(id) FROM raw_data", [], |row| row.get(0))
+            .map_err(|e| format!("Query error: {e}"))
+    }
+
+    pub(super) fn pending_page(
+        &self,
+        through: i64,
+        mut visit: impl FnMut(RawData),
+    ) -> Result<Option<i64>, String> {
+        const PAGE: u16 = 256;
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {e}"))?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, bot_run_id, url, title, content, content_hash, status, created_at
+             FROM raw_data WHERE status = 'pending' AND id <= ?1 ORDER BY id DESC LIMIT ?2",
+            )
+            .map_err(|e| format!("Query error: {e}"))?;
+        let rows = stmt
+            .query_map(params![through, PAGE], Self::raw_row)
+            .map_err(|e| format!("Query error: {e}"))?;
+        let mut next = None;
+        for (i, row) in rows.enumerate() {
+            let raw = row.map_err(|e| format!("Row error: {e}"))?;
+            if i + 1 == usize::from(PAGE) {
+                next = raw.id.checked_sub(1);
+            }
+            visit(raw);
+        }
+        Ok(next)
+    }
+
     pub fn get_pending_raw_data(&self) -> Result<Vec<RawData>, String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
         let mut stmt = conn
             .prepare("SELECT id, bot_run_id, url, title, content, content_hash, status, created_at FROM raw_data WHERE status = 'pending' ORDER BY id DESC")
             .map_err(|e| format!("Query error: {}", e))?;
         let rows = stmt
-            .query_map([], |row| {
-                Ok(RawData {
-                    id: row.get(0)?,
-                    bot_run_id: row.get(1)?,
-                    url: row.get(2)?,
-                    title: row.get(3)?,
-                    content: row.get(4)?,
-                    content_hash: row.get(5)?,
-                    status: row.get(6)?,
-                    created_at: row.get(7)?,
-                })
-            })
+            .query_map([], Self::raw_row)
             .map_err(|e| format!("Query error: {}", e))?;
         let mut result = Vec::new();
         for r in rows {
@@ -320,12 +366,45 @@ impl crate::web::db::Database {
         source_url: Option<&str>,
     ) -> Result<i64, String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        Self::insert_approved_on(&conn, raw_data_id, input, output, weight, source_url)
+    }
+
+    fn insert_approved_on(
+        conn: &rusqlite::Connection,
+        raw_data_id: Option<i64>,
+        input: &str,
+        output: &str,
+        weight: f64,
+        source_url: Option<&str>,
+    ) -> Result<i64, String> {
         conn.execute(
             "INSERT INTO approved_data (raw_data_id, input, output, weight, source_url) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![raw_data_id, input, output, weight, source_url],
         )
         .map_err(|e| format!("Insert approved data error: {}", e))?;
         Ok(conn.last_insert_rowid())
+    }
+
+    pub(super) fn store_processed_pair(
+        &self,
+        raw: &RawData,
+        input: &str,
+        output: &str,
+        hash: &str,
+    ) -> Result<bool, String> {
+        let mut conn = self.conn.lock().map_err(|e| format!("Lock error: {e}"))?;
+        let tx = conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|e| format!("Pair transaction error: {e}"))?;
+        let url = raw.url.as_deref();
+        if Self::insert_raw_on(&tx, raw.bot_run_id, url, Some(input), output, hash)? <= 0 {
+            tx.rollback()
+                .map_err(|e| format!("Pair rollback error: {e}"))?;
+            return Ok(false);
+        }
+        Self::insert_approved_on(&tx, Some(raw.id), input, output, 1.0, url)?;
+        tx.commit().map_err(|e| format!("Pair commit error: {e}"))?;
+        Ok(true)
     }
 
     pub fn get_approved_data(&self) -> Result<Vec<ApprovedData>, String> {
