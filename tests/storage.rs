@@ -535,6 +535,101 @@ mod sqlite_tests {
         assert_eq!(next.generation(), 0);
         assert_ne!(next.identity(), rev.identity());
     }
+    fn contents(store: &mut dyn StorageBackend) -> (u64, Vec<(String, String)>) {
+        let revision = store.revision().unwrap();
+        let mut rows = Vec::new();
+        let mut after = None;
+        loop {
+            let page = store.page(&revision, after.as_deref(), 1000).unwrap();
+            rows.extend(page.entries.into_iter().map(|e| (e.id, e.text)));
+            match page.next_after {
+                Some(next) => after = Some(next),
+                None => break,
+            }
+        }
+        (revision.generation(), rows)
+    }
+    fn commit(
+        store: &mut dyn StorageBackend,
+        changes: &[StoreChange],
+    ) -> Result<(u64, usize, usize), String> {
+        let revision = store.revision().unwrap();
+        store
+            .apply(&revision, changes)
+            .map(|c| (c.revision.generation(), c.upserts, c.deleted))
+            .map_err(|e| e.to_string())
+    }
+    #[test]
+    fn statements_reused_within_a_batch_match_the_memory_store_and_roll_back_failures() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("store.db");
+        let mut sqlite = SqliteStore::open(&path, "test").unwrap();
+        let mut memory = MemoryStore::new("test").unwrap();
+        let delete = |id: &str| StoreChange::Delete(id.into());
+        let batches: Vec<Vec<StoreChange>> = vec![
+            (0..300)
+                .map(|n| put(&format!("p{n:03}"), &format!("Grüße {n}")))
+                .collect(),
+            vec![
+                delete("absent"),
+                delete("p000"),
+                put("p300", "new"),
+                put("東京", "x"),
+            ],
+            vec![
+                delete("p001"),
+                put("p002", "changed"),
+                delete("missing"),
+                put("p004", "changed"),
+            ],
+            vec![delete("gone-1"), delete("gone-2")],
+            (0..40)
+                .map(|n| {
+                    if n % 3 == 0 {
+                        delete(&format!("p{n:03}"))
+                    } else {
+                        put(&format!("p{n:03}"), "replaced")
+                    }
+                })
+                .collect(),
+        ];
+        for changes in &batches {
+            assert_eq!(commit(&mut sqlite, changes), commit(&mut memory, changes));
+            assert_eq!(contents(&mut sqlite).1, contents(&mut memory).1);
+        }
+        let raw = Connection::open(&path).unwrap();
+        raw.execute_batch("CREATE TRIGGER fail_put BEFORE INSERT ON airust_store_entries WHEN NEW.id='bad-put' BEGIN SELECT RAISE(ABORT,'put refused');END;            CREATE TRIGGER fail_delete BEFORE DELETE ON airust_store_entries WHEN OLD.id='p100' BEGIN SELECT RAISE(ABORT,'delete refused');END;").unwrap();
+        for (changes, message) in [
+            (
+                vec![
+                    put("ok-1", "first"),
+                    put("bad-put", "second"),
+                    put("ok-2", "third"),
+                ],
+                "put refused",
+            ),
+            (
+                vec![delete("p099"), delete("p100"), put("ok-3", "after")],
+                "delete refused",
+            ),
+            (
+                vec![put("ok-4", "x"), delete("p101"), put("bad-put", "y")],
+                "put refused",
+            ),
+        ] {
+            let before = contents(&mut sqlite);
+            let error = commit(&mut sqlite, &changes).unwrap_err();
+            assert!(error.contains(message), "{error}");
+            assert_eq!(contents(&mut sqlite), before);
+        }
+        let changes = vec![
+            put("ok-5", "after failures"),
+            delete("p103"),
+            delete("p103x"),
+        ];
+        assert_eq!(commit(&mut sqlite, &changes), commit(&mut memory, &changes));
+        assert_eq!(contents(&mut sqlite).1, contents(&mut memory).1);
+    }
     #[cfg(unix)]
     #[test]
     fn symlink_paths_are_rejected_without_modifying_the_target() {

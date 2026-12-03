@@ -323,15 +323,26 @@ impl StorageBackend for SqliteStore {
         }
         let next = current.next()?;
         let (mut upserts, mut deleted) = (0, 0);
-        for (id, value) in prepared {
-            if let Some(value) = value {
-                tx.execute("INSERT INTO airust_store_entries(namespace,id,record) VALUES(?1,?2,?3) ON CONFLICT(namespace,id) DO UPDATE SET record=excluded.record",params![self.namespace,id,value])?;
-                upserts += 1;
-            } else {
-                deleted += tx.execute(
-                    "DELETE FROM airust_store_entries WHERE namespace=?1 AND id=?2",
-                    params![self.namespace, id],
-                )?;
+        {
+            let mut upsert = None;
+            let mut delete = None;
+            for (id, value) in prepared {
+                if let Some(value) = value {
+                    let statement = match &mut upsert {
+                        Some(statement) => statement,
+                        None => upsert.insert(tx.prepare("INSERT INTO airust_store_entries(namespace,id,record) VALUES(?1,?2,?3) ON CONFLICT(namespace,id) DO UPDATE SET record=excluded.record")?),
+                    };
+                    statement.execute(params![self.namespace, id, value])?;
+                    upserts += 1;
+                } else {
+                    let statement = match &mut delete {
+                        Some(statement) => statement,
+                        None => delete.insert(tx.prepare(
+                            "DELETE FROM airust_store_entries WHERE namespace=?1 AND id=?2",
+                        )?),
+                    };
+                    deleted += statement.execute(params![self.namespace, id])?;
+                }
             }
         }
         tx.execute(
