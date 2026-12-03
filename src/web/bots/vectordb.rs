@@ -78,20 +78,7 @@ impl VectorDB {
 
         let matches = db.search_vectors(&terms, top_k)?;
 
-        let mut results = Vec::new();
-        for (source_id, score) in matches {
-            if let Some(data) = db.get_approved_data_by_id(source_id)? {
-                results.push(SearchResult {
-                    source_id,
-                    input: data.input,
-                    output: data.output,
-                    score,
-                    source_url: data.source_url,
-                });
-            }
-        }
-
-        Ok(results)
+        db.ranked_sources(&matches)
     }
 }
 
@@ -223,5 +210,93 @@ mod tests {
             .unwrap();
         VectorDB::rebuild_all(&db).unwrap();
         assert!(stored(&db).1 > before.1);
+    }
+}
+
+#[cfg(test)]
+mod ranked_source_tests {
+    use super::*;
+    use rusqlite::params;
+
+    type Hit = (i64, u64, String, String, Option<String>);
+
+    fn original(db: &Database, k: usize) -> Result<Vec<Hit>, String> {
+        let mut hits = Vec::new();
+        for (id, score) in db.search_vectors(&["term".into()], k)? {
+            if let Some(row) = db.get_approved_data_by_id(id)? {
+                hits.push((id, score.to_bits(), row.input, row.output, row.source_url));
+            }
+        }
+        Ok(hits)
+    }
+
+    #[test]
+    fn ranked_hits_match_individual_reads_including_missing_and_invalid_sources() {
+        let db = Arc::new(Database::open(":memory:").unwrap());
+        {
+            let mut conn = db.conn.lock().unwrap();
+            conn.execute_batch("PRAGMA foreign_keys=OFF").unwrap();
+            let tx = conn.transaction().unwrap();
+            for id in 1..=520 {
+                if id != 3 {
+                    tx.execute(
+                        "INSERT INTO approved_data(id,input,output,source_url) VALUES(?,?,?,?)",
+                        params![
+                            id,
+                            format!("Frage {id}"),
+                            format!("Grüße 東京 {id}"),
+                            (id % 2 == 0).then(|| format!("https://example.test/{id}"))
+                        ],
+                    )
+                    .unwrap();
+                }
+                let score = if id == 3 {
+                    100.0
+                } else {
+                    (id % 11) as f64 + 0.1
+                };
+                tx.execute(
+                    "INSERT INTO vectors(source_id,term,tfidf_score) VALUES(?,'term',?)",
+                    params![id, score],
+                )
+                .unwrap();
+            }
+            tx.commit().unwrap();
+        }
+        let search = |k| {
+            VectorDB::search(&db, "term", k).map(|hits| {
+                hits.into_iter()
+                    .map(|h| {
+                        (
+                            h.source_id,
+                            h.score.to_bits(),
+                            h.input,
+                            h.output,
+                            h.source_url,
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            })
+        };
+        for k in [0, 1, 2, 5, 256, 257, 800] {
+            assert_eq!(search(k), original(&db, k));
+        }
+        assert!(search(1).unwrap().is_empty());
+        let rank = db.search_vectors(&["term".into()], 5).unwrap();
+        let conn = db.conn.lock().unwrap();
+        conn.execute(
+            "UPDATE approved_data SET weight=x'ff' WHERE id=?",
+            [rank[1].0],
+        )
+        .unwrap();
+        conn.execute(
+            "UPDATE approved_data SET input=x'fe' WHERE id=?",
+            [rank[2].0],
+        )
+        .unwrap();
+        drop(conn);
+        let err = original(&db, 5).unwrap_err();
+        assert!(err.starts_with("Get approved data error:"));
+        assert_eq!(search(5).unwrap_err(), err);
     }
 }

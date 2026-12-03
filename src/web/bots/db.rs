@@ -534,23 +534,62 @@ impl crate::web::db::Database {
         Ok(result)
     }
 
+    fn approved_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ApprovedData> {
+        Ok(ApprovedData {
+            id: row.get(0)?,
+            raw_data_id: row.get(1)?,
+            input: row.get(2)?,
+            output: row.get(3)?,
+            weight: row.get(4)?,
+            source_url: row.get(5)?,
+            added_to_kb: row.get::<_, i32>(6)? != 0,
+            created_at: row.get(7)?,
+        })
+    }
+
+    pub(super) fn ranked_sources(
+        &self,
+        matches: &[(i64, f64)],
+    ) -> Result<Vec<super::vectordb::SearchResult>, String> {
+        let mut results = Vec::new();
+        for group in matches.chunks(256) {
+            let positions = (0..group.len())
+                .map(|i| format!("({i},?)"))
+                .collect::<Vec<_>>()
+                .join(",");
+            let sql = format!("WITH ranked(position, source) AS (VALUES {positions})
+                SELECT a.id, a.raw_data_id, a.input, a.output, a.weight, a.source_url, a.added_to_kb, a.created_at, ranked.position
+                FROM ranked JOIN approved_data a ON a.id = ranked.source ORDER BY ranked.position");
+            let conn = self.conn.lock().map_err(|e| format!("Lock error: {e}"))?;
+            let read_error = |e| format!("Get approved data error: {e}");
+            let mut statement = conn.prepare(&sql).map_err(read_error)?;
+            let ids = rusqlite::params_from_iter(group.iter().map(|(id, _)| id));
+            let rows = statement
+                .query_map(ids, |row| {
+                    let item = Self::approved_row(row)?;
+                    let position = usize::from(row.get::<_, u16>(8)?);
+                    Ok(super::vectordb::SearchResult {
+                        source_id: item.id,
+                        input: item.input,
+                        output: item.output,
+                        score: group[position].1,
+                        source_url: item.source_url,
+                    })
+                })
+                .map_err(read_error)?;
+            for row in rows {
+                results.push(row.map_err(read_error)?);
+            }
+        }
+        Ok(results)
+    }
+
     pub fn get_approved_data_by_id(&self, id: i64) -> Result<Option<ApprovedData>, String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
         let result = conn.query_row(
             "SELECT id, raw_data_id, input, output, weight, source_url, added_to_kb, created_at FROM approved_data WHERE id = ?1",
             params![id],
-            |row| {
-                Ok(ApprovedData {
-                    id: row.get(0)?,
-                    raw_data_id: row.get(1)?,
-                    input: row.get(2)?,
-                    output: row.get(3)?,
-                    weight: row.get(4)?,
-                    source_url: row.get(5)?,
-                    added_to_kb: row.get::<_, i32>(6)? != 0,
-                    created_at: row.get(7)?,
-                })
-            },
+            Self::approved_row,
         );
         match result {
             Ok(data) => Ok(Some(data)),
