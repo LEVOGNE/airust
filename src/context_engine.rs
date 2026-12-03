@@ -568,22 +568,11 @@ struct Selection<'a, 'o> {
     bundle: ContextBundle<'a>,
 }
 impl<'a> Selection<'a, '_> {
-    fn add(&mut self, id: &str, origin: ContextOrigin<'a>) -> bool {
-        if self.seen.contains(id) {
-            return false;
-        }
-        let Some(entry) = self.index.get(id) else {
-            self.bundle.skipped_missing += 1;
-            return false;
-        };
-        if !self.scope.includes(entry) {
-            self.bundle.skipped_scope += 1;
-            return false;
-        }
-        if self.bundle.node_count >= self.options.max_nodes {
-            self.bundle.skipped_budget += 1;
-            return false;
-        }
+    fn reference(
+        &self,
+        entry: &'a crate::KnowledgeEntry,
+        origin: ContextOrigin<'a>,
+    ) -> ContextReference<'a> {
         #[cfg(feature = "provenance")]
         let (sources, source_status) = {
             use crate::provenance::ProvenanceStatus;
@@ -603,7 +592,7 @@ impl<'a> Selection<'a, '_> {
                 (Vec::new(), ProvenanceStatus::Omitted)
             }
         };
-        let reference = ContextReference {
+        ContextReference {
             id: &entry.id,
             metadata: self
                 .options
@@ -615,13 +604,31 @@ impl<'a> Selection<'a, '_> {
             sources,
             #[cfg(feature = "provenance")]
             source_status,
+        }
+    }
+    fn add(&mut self, id: &str, origin: ContextOrigin<'a>) -> bool {
+        if self.seen.contains(id) {
+            return false;
+        }
+        let Some(entry) = self.index.get(id) else {
+            self.bundle.skipped_missing += 1;
+            return false;
         };
+        if !self.scope.includes(entry) {
+            self.bundle.skipped_scope += 1;
+            return false;
+        }
+        if self.bundle.node_count >= self.options.max_nodes {
+            self.bundle.skipped_budget += 1;
+            return false;
+        }
         let normalized = self.options.deduplicate.then(|| {
             self.index
                 .normalized_text(id)
                 .expect("indexed entry has normalized text")
         });
         if let Some(position) = normalized.and_then(|key| self.content.get(key)).copied() {
+            let reference = self.reference(entry, origin);
             self.bundle.items[position].references.push(reference);
             self.bundle.node_count += 1;
             self.seen.insert(&entry.id);
@@ -637,6 +644,7 @@ impl<'a> Selection<'a, '_> {
             self.bundle.skipped_budget += 1;
             return false;
         }
+        let reference = self.reference(entry, origin);
         self.bundle.used_text_bytes += end - start;
         self.bundle.node_count += 1;
         self.seen.insert(&entry.id);

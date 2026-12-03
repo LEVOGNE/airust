@@ -501,3 +501,44 @@ fn context_never_extrapolates_external_source_offsets_from_knowledge_excerpts() 
         .unwrap()
         .contains("private-source"));
 }
+
+#[cfg(feature = "context-assembly")]
+#[test]
+fn selection_preserves_duplicate_sources_after_budget_and_skips_partial_utf8() {
+    use airust::{
+        context_engine::{ContextAssembler, ContextOptions},
+        Engine, KnowledgeEntry,
+    };
+    let ix = Engine::from_entries([
+        KnowledgeEntry::new("a", "one"),
+        KnowledgeEntry::new("b", "ONE"),
+        KnowledgeEntry::new("u", "東"),
+    ])
+    .unwrap();
+    let mut store = ProvenanceStore::new();
+    for (id, page) in [("a", 1), ("b", 2), ("u", 3)] {
+        store.add(id, source(id, page)).unwrap();
+    }
+    let assembler = ContextAssembler::new(&ix).with_provenance(&store);
+    for cap in [3, 4] {
+        let b = assembler
+            .assemble(["a", "u", "b", "b"], &ContextOptions::new(10, cap))
+            .unwrap();
+        assert_eq!(
+            (
+                b.items().len(),
+                b.node_count(),
+                b.used_text_bytes(),
+                b.skipped_budget()
+            ),
+            (1, 2, 3, 1)
+        );
+        assert_eq!(b.items()[0].text(), "one");
+        let refs = b.items()[0].references();
+        for (r, id) in refs.iter().zip(["a", "b"]) {
+            assert_eq!(r.id(), id);
+            assert_eq!(r.sources().len(), 1);
+            assert!(std::ptr::eq(r.sources()[0], store.source(id).unwrap()));
+        }
+    }
+}
