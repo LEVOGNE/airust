@@ -84,6 +84,7 @@ fn lexical_restart_preserves_exact_search_matching_duplicates_relations_and_orig
     assert_eq!(saved.kind(), CacheKind::Lexical);
     assert_eq!(saved.entries(), 4);
     assert!(saved.dimensions().is_none());
+    let original_bytes = fs::read(cache.path()).unwrap();
     let mut originals = entries();
     originals.reverse();
     let loaded = cache.load(&mut originals).unwrap();
@@ -95,6 +96,8 @@ fn lexical_restart_preserves_exact_search_matching_duplicates_relations_and_orig
     assert_eq!(saved.source_fingerprint_hex().len(), 64);
     assert!(saved.analysis_signature().contains("std="));
     compare(&engine, loaded.index());
+    cache.save(loaded.index()).unwrap();
+    assert_eq!(fs::read(cache.path()).unwrap(), original_bytes);
     let mut originals = entries();
     let again = cache.load(&mut originals).unwrap().into_index();
     compare(&engine, &again);
@@ -311,6 +314,7 @@ fn semantic_cache_retains_vector_bits_scores_and_model_identity_without_inferenc
             .unwrap();
     }
     cache.save_semantic(&index).unwrap();
+    let original_bytes = fs::read(cache.path()).unwrap();
     let mut originals = entries();
     let loaded = cache.load_semantic(&mut originals, &space).unwrap();
     assert!(originals.is_empty());
@@ -343,6 +347,8 @@ fn semantic_cache_retains_vector_bits_scores_and_model_identity_without_inferenc
             .collect::<Vec<_>>()
     };
     assert_eq!(result(&index), result(loaded.index()));
+    cache.save_semantic(loaded.index()).unwrap();
+    assert_eq!(fs::read(cache.path()).unwrap(), original_bytes);
     let wrong = EmbeddingSpace::new("cache-test-v2", 3).unwrap();
     let mut originals = entries();
     assert!(matches!(

@@ -297,7 +297,7 @@ impl IndexCache {
         if vectors.is_some() {
             return Err(CacheError::InvalidData("lexical cache contains vectors"));
         }
-        let prepared = crate::index::prepare_cached_documents(originals, documents)?;
+        let prepared = crate::index::prepare_cached_documents(documents)?;
         let index = prepared.restore(std::mem::take(originals));
         Ok(CacheLoad {
             index,
@@ -346,7 +346,7 @@ impl IndexCache {
         };
         let (metadata, documents, vectors) =
             self.read(originals, CacheKind::Semantic, Some(&expected))?;
-        let prepared = crate::index::prepare_cached_documents(originals, documents)?;
+        let prepared = crate::index::prepare_cached_documents(documents)?;
         let vectors = vectors.ok_or(CacheError::InvalidData("semantic vectors are missing"))?;
         let original_ids: BTreeSet<_> = originals.iter().map(|entry| entry.id.as_str()).collect();
         let mut validated = BTreeMap::new();
@@ -757,7 +757,10 @@ mod tests {
     fn encode<T: Serialize>(out: &mut Vec<u8>, value: &T) {
         postcard::to_io(value, out).unwrap();
     }
-    fn forged(cache: &IndexCache, mutate: impl FnOnce(&mut MetadataWire, &mut Vec<u8>)) {
+    fn forged(
+        cache: &IndexCache,
+        mutate: impl FnOnce(&mut MetadataWire, &mut Vec<u8>),
+    ) -> CacheError {
         cache
             .save(&Engine::from_entries(originals()).unwrap())
             .unwrap();
@@ -778,8 +781,9 @@ mod tests {
         bytes.extend(payload);
         fs::write(cache.path(), bytes).unwrap();
         let mut records = originals();
-        assert!(cache.load(&mut records).is_err());
+        let error = cache.load(&mut records).err().unwrap();
         assert_eq!(records, originals());
+        error
     }
     fn records(out: &mut Vec<u8>, ids: [&str; 2], term: &str, frequency: usize, chars: usize) {
         encode(out, &2usize);
@@ -799,6 +803,44 @@ mod tests {
         }
         encode(out, &0usize);
     }
+    #[test]
+    fn cache_decode_and_prepare_preserve_error_order_and_originals() {
+        let root = tempfile::tempdir().unwrap();
+        let cache = IndexCache::new(
+            root.path().join("cache"),
+            CacheIdentity::new("order").unwrap(),
+        );
+        for (ids, term, frequency, chars, expected) in [
+            (["a", "a"], "alpha", 1, 10, "cached document IDs"),
+            (["a", "b"], "two words", 1, 10, "cached term"),
+            (["a", "b"], "alpha", 2, 10, "cached document length"),
+            (["a", "a"], "two words", 1, 10, "cached term"),
+            (["a", "a"], "invalid term", 2, 9, "cached document header"),
+            (
+                ["a", "absent"],
+                "two words",
+                2,
+                10,
+                "unknown cached source ID",
+            ),
+            (["a", "a"], "alpha", 2, 10, "cached document length"),
+        ] {
+            let error = forged(&cache, |_, body| records(body, ids, term, frequency, chars));
+            assert!(
+                matches!(error, CacheError::InvalidData(message) if message == expected),
+                "{error:?}"
+            );
+        }
+        let mut duplicate_sources = originals();
+        duplicate_sources[1].id = duplicate_sources[0].id.clone();
+        let before = duplicate_sources.clone();
+        assert!(matches!(
+            cache.load(&mut duplicate_sources),
+            Err(CacheError::Index(IndexError::DuplicateId(id))) if id == "a"
+        ));
+        assert_eq!(duplicate_sources, before);
+    }
+
     #[test]
     fn valid_checksums_do_not_bypass_structure_counts_identity_or_analysis_checks() {
         let root = tempfile::tempdir().unwrap();

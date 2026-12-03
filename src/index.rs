@@ -1493,24 +1493,14 @@ pub(crate) struct PreparedCache {
 }
 #[cfg(feature = "cache")]
 pub(crate) fn prepare_cached_documents(
-    originals: &[KnowledgeEntry],
     documents: Vec<CacheDocument>,
 ) -> Result<PreparedCache, crate::cache::CacheError> {
     use crate::cache::CacheError;
-    let ids: BTreeSet<_> = originals.iter().map(|entry| entry.id.as_str()).collect();
-    if documents.len() != originals.len() || ids.len() != originals.len() {
-        return Err(CacheError::InvalidData("cached document count"));
-    }
     let mut prepared = BTreeMap::new();
     let mut total_tokens = 0usize;
     for document in documents {
-        if !ids.contains(document.id.as_str()) || prepared.contains_key(&document.id) {
+        if prepared.contains_key(&document.id) {
             return Err(CacheError::InvalidData("cached document IDs"));
-        }
-        if document.normalized.trim().is_empty()
-            || document.char_length != document.normalized.chars().count()
-        {
-            return Err(CacheError::InvalidData("cached normalized text"));
         }
         let mut length = 0usize;
         for (term, &frequency) in &document.terms {
@@ -1522,7 +1512,7 @@ pub(crate) fn prepare_cached_documents(
                 .checked_add(frequency)
                 .ok_or(CacheError::InvalidData("cached token count overflow"))?;
         }
-        if length != document.length || length > document.char_length {
+        if length != document.length {
             return Err(CacheError::InvalidData("cached document length"));
         }
         total_tokens = total_tokens
