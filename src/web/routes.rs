@@ -19,6 +19,7 @@ impl FieldLimit {
     const CONTENT: usize = 1024 * 1024;
     const SETTINGS: usize = 256;
     const TATOEBA_ROWS: usize = 200_000;
+    const KNOWLEDGE_FILE: usize = 64 * 1024 * 1024;
 
     fn check(field: &str, value: &str, max_bytes: usize) -> Result<(), (StatusCode, String)> {
         if value.len() > max_bytes {
@@ -494,8 +495,7 @@ pub async fn load_knowledge(
     State(state): State<SharedState>,
     Json(req): Json<LoadRequest>,
 ) -> Result<Json<LoadResponse>, (StatusCode, String)> {
-    let kb = KnowledgeBase::load(safe_path(&req.path)?)
-        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+    let kb = workspace_knowledge(safe_path(&req.path)?, FieldLimit::KNOWLEDGE_FILE)?;
 
     let mut s = state.write().await;
     let count = kb.get_examples().len();
@@ -987,6 +987,14 @@ fn rebuild_kb_from_db(s: &mut crate::web::state::AppState) -> Result<(), String>
 
 pub fn rebuild_kb_from_db_public(s: &mut crate::web::state::AppState) -> Result<(), String> {
     rebuild_kb_from_db(s)
+}
+
+fn workspace_knowledge(
+    path: std::path::PathBuf,
+    max_bytes: usize,
+) -> Result<KnowledgeBase, (StatusCode, String)> {
+    KnowledgeBase::load_bounded(path, max_bytes)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))
 }
 
 fn safe_path(input: &str) -> Result<std::path::PathBuf, (StatusCode, String)> {
@@ -1704,6 +1712,25 @@ pub async fn import_tatoeba(
 #[cfg(test)]
 mod security_tests {
     use super::*;
+
+    #[test]
+    fn workspace_knowledge_files_are_bounded_and_must_be_regular_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.json");
+        let mut kb = KnowledgeBase::new();
+        kb.add_example("Grüße".into(), "東京".to_string(), 1.0);
+        kb.save(Some(path.clone())).unwrap();
+        let bytes = std::fs::metadata(&path).unwrap().len() as usize;
+        let loaded = workspace_knowledge(path.clone(), bytes).unwrap();
+        assert_eq!(loaded.get_examples().len(), 1);
+        let (status, _) = workspace_knowledge(path, bytes - 1).err().unwrap();
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let (status, _) = workspace_knowledge(dir.path().to_path_buf(), bytes)
+            .err()
+            .unwrap();
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(FieldLimit::KNOWLEDGE_FILE, 64 * 1024 * 1024);
+    }
 
     #[test]
     fn file_paths_reject_traversal_hidden_names_and_existing_symlink_ancestors() {
