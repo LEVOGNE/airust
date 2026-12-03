@@ -124,10 +124,12 @@ impl KnowledgeBase {
         for example in self.examples.iter() {
             example.validate()?;
         }
-        let json = serde_json::to_string_pretty(self.examples.as_ref())?;
-        crate::persistence::atomic_write(&path, json.as_bytes())?;
-
-        Ok(())
+        crate::persistence::atomic_write_pretty(
+            &path,
+            true,
+            self.get_examples(),
+            AgentError::SerializationError,
+        )
     }
 
     pub fn add_example(&mut self, input: String, output: impl Into<ResponseFormat>, weight: f32) {

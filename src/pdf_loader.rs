@@ -820,10 +820,9 @@ impl PdfLoader {
                 .validate()
                 .map_err(|e| PdfError::PdfError(e.to_string()))?;
         }
-        let bytes = serde_json::to_vec_pretty(kb.get_examples())
-            .map_err(|e| PdfError::PdfError(e.to_string()))?;
-        crate::persistence::atomic_write_new(path.as_ref(), &bytes)?;
-        Ok(())
+        crate::persistence::atomic_write_pretty(path.as_ref(), false, kb.get_examples(), |error| {
+            PdfError::PdfError(error.to_string())
+        })
     }
 }
 

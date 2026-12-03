@@ -14,11 +14,12 @@ impl Drop for PendingFile {
     }
 }
 
+#[cfg(any(feature = "web", all(test, feature = "cache")))]
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     atomic_write_with(path, true, true, |file| file.write_all(bytes))
 }
 
-#[cfg(any(feature = "pdf", test))]
+#[cfg(test)]
 pub(crate) fn atomic_write_new(path: &Path, bytes: &[u8]) -> io::Result<()> {
     atomic_write_with(path, false, false, |file| file.write_all(bytes))
 }
@@ -31,34 +32,62 @@ pub(crate) fn atomic_write_private_with(
     atomic_write_with(path, false, true, write_content)
 }
 
-fn atomic_write_with(
+pub(crate) fn atomic_write_pretty<E: From<io::Error>>(
+    path: &Path,
+    replace: bool,
+    examples: &[crate::agent::TrainingExample],
+    serialization_error: impl FnOnce(serde_json::Error) -> E,
+) -> Result<(), E> {
+    atomic_write_with(path, replace, replace, |file| {
+        write_pretty(file, examples, serialization_error)
+    })
+}
+
+fn write_pretty<E: From<io::Error>>(
+    writer: impl Write,
+    examples: &[crate::agent::TrainingExample],
+    serialization_error: impl FnOnce(serde_json::Error) -> E,
+) -> Result<(), E> {
+    let mut buffer = io::BufWriter::new(writer);
+    serde_json::to_writer_pretty(&mut buffer, examples).map_err(|error| {
+        if error.is_io() {
+            E::from(io::Error::from(error))
+        } else {
+            serialization_error(error)
+        }
+    })?;
+    Ok(buffer.flush()?)
+}
+
+fn atomic_write_with<E: From<io::Error>>(
     path: &Path,
     preserve_permissions: bool,
     replace: bool,
-    write_content: impl FnOnce(&mut fs::File) -> io::Result<()>,
-) -> io::Result<()> {
+    write_content: impl FnOnce(&mut fs::File) -> Result<(), E>,
+) -> Result<(), E> {
     let previous = match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "refusing to replace a symbolic link",
-            ));
+            )
+            .into());
         }
         Ok(metadata) if !metadata.is_file() => {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 "destination must be a regular file",
-            ));
+            )
+            .into());
         }
         Ok(metadata) => Some(metadata),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(error),
+        Err(error) => return Err(error.into()),
     };
     if previous.is_some() && !replace {
-        return Err(io::Error::new(
-            io::ErrorKind::AlreadyExists,
-            "destination already exists",
-        ));
+        return Err(
+            io::Error::new(io::ErrorKind::AlreadyExists, "destination already exists").into(),
+        );
     }
     let parent = path
         .parent()
@@ -84,7 +113,7 @@ fn atomic_write_with(
         let mut file = match options.open(&temporary) {
             Ok(file) => file,
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(error),
+            Err(error) => return Err(error.into()),
         };
         let pending = PendingFile(temporary);
         write_content(&mut file)?;
@@ -110,7 +139,8 @@ fn atomic_write_with(
     Err(io::Error::new(
         io::ErrorKind::AlreadyExists,
         "could not allocate an exclusive temporary file",
-    ))
+    )
+    .into())
 }
 
 #[cfg(test)]
@@ -286,5 +316,37 @@ mod tests {
             }
         })
         .unwrap();
+    }
+}
+
+#[cfg(test)]
+mod pretty_write_tests {
+    use super::*;
+    use crate::agent::AgentError;
+
+    struct FlushFailure<'a>(&'a mut fs::File);
+
+    impl Write for FlushFailure<'_> {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            self.0.write(bytes)
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::from(io::ErrorKind::StorageFull))
+        }
+    }
+
+    #[test]
+    fn pretty_flush_error_discards_staged_bytes_and_preserves_old_target() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("old.json");
+        fs::write(&path, b"old bytes").unwrap();
+        let error = atomic_write_with(&path, true, true, |file| {
+            write_pretty(FlushFailure(file), &[], AgentError::SerializationError)
+        })
+        .unwrap_err();
+        assert!(matches!(error, AgentError::IoError(e) if e.kind() == io::ErrorKind::StorageFull));
+        assert_eq!(fs::read(&path).unwrap(), b"old bytes");
+        assert_eq!(root.path().read_dir().unwrap().count(), 1);
     }
 }
