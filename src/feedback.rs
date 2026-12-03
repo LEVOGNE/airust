@@ -388,7 +388,7 @@ impl Reranker for FeedbackReranker<'_> {
         if documents.len() > 1000 {
             return Err(RerankError::Budget("feedback document count"));
         }
-        let mut keys = Vec::with_capacity(documents.len());
+        let mut keys = Vec::new();
         for document in documents {
             let item = key_cached(self.namespace.clone(), query, document, keys.first()).map_err(
                 |error| match error {
