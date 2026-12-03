@@ -164,6 +164,53 @@ fn seeded_updates_match_independent_full_scan() {
     }
 }
 #[test]
+fn batch_validation_precedes_scoring_and_preserves_the_first_error() {
+    let ledger = FeedbackLedger::default();
+    let mut model = Base::default();
+    let expanded = "ﷺ".repeat(5400);
+    let long_doc = "d".repeat(65537);
+    let huge_query = "q".repeat(16385);
+    let mut scorer =
+        FeedbackReranker::new(&mut model, &ledger, "n", FeedbackOptions::default()).unwrap();
+    assert!(scorer.score(&expanded, &[]).unwrap().is_empty());
+    assert!(matches!(
+        scorer.score(&expanded, &[""; 1001]),
+        Err(RerankError::Budget("feedback document count"))
+    ));
+    for (query, docs, expected) in [
+        ("ok", vec!["valid", " "], "invalid feedback query/document"),
+        (
+            "ok",
+            vec!["valid", &long_doc, " "],
+            "feedback query/document",
+        ),
+        (
+            huge_query.as_str(),
+            vec![" "],
+            "invalid feedback query/document",
+        ),
+        (
+            expanded.as_str(),
+            vec![" "],
+            "invalid feedback query/document",
+        ),
+        (expanded.as_str(), vec!["d", " "], "feedback query/document"),
+    ] {
+        match scorer.score(query, &docs).unwrap_err() {
+            RerankError::Output(msg) if expected.starts_with("invalid") => {
+                assert_eq!(msg, expected)
+            }
+            RerankError::Budget(msg) if !expected.starts_with("invalid") => {
+                assert_eq!(msg, expected)
+            }
+            err => panic!("unexpected error {err}"),
+        }
+        assert!(scorer.last_adjustments().is_empty());
+    }
+    assert_eq!(model.calls, 0);
+}
+
+#[test]
 fn smoothed_bias_is_inspectable_bounded_and_scoped() {
     let mut l = FeedbackLedger::default();
     for i in 0..3 {

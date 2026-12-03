@@ -388,15 +388,16 @@ impl Reranker for FeedbackReranker<'_> {
         if documents.len() > 1000 {
             return Err(RerankError::Budget("feedback document count"));
         }
-        let keys = documents
-            .iter()
-            .map(|document| {
-                key(self.namespace.clone(), query, document).map_err(|error| match error {
+        let mut keys = Vec::with_capacity(documents.len());
+        for document in documents {
+            let item = key_cached(self.namespace.clone(), query, document, keys.first()).map_err(
+                |error| match error {
                     FeedbackError::Limit(_) => RerankError::Budget("feedback query/document"),
                     _ => RerankError::Output("invalid feedback query/document"),
-                })
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+                },
+            )?;
+            keys.push(item);
+        }
         if self.base.recipe() != self.base_recipe {
             return Err(RerankError::RecipeChanged);
         }
@@ -441,6 +442,14 @@ impl Reranker for FeedbackReranker<'_> {
     }
 }
 fn key(namespace: String, query: &str, document: &str) -> Result<FeedbackKey, FeedbackError> {
+    key_cached(namespace, query, document, None)
+}
+fn key_cached(
+    namespace: String,
+    query: &str,
+    document: &str,
+    first: Option<&FeedbackKey>,
+) -> Result<FeedbackKey, FeedbackError> {
     if !crate::text::Identifier::label(&namespace, 128) {
         return Err(FeedbackError::InvalidData("namespace"));
     }
@@ -450,13 +459,18 @@ fn key(namespace: String, query: &str, document: &str) -> Result<FeedbackKey, Fe
     if query.len() > 16384 || document.len() > 65536 {
         return Err(FeedbackError::Limit("query/document bytes"));
     }
-    let normalized = crate::text::normalize(query);
-    if normalized.len() > 65536 {
-        return Err(FeedbackError::Limit("normalized query bytes"));
-    }
+    let fingerprint = if let Some(first) = first {
+        first.query.clone()
+    } else {
+        let normalized = crate::text::normalize(query);
+        if normalized.len() > 65536 {
+            return Err(FeedbackError::Limit("normalized query bytes"));
+        }
+        digest_parts(&[b"query-nfkc-v1", normalized.as_bytes()])
+    };
     Ok(FeedbackKey {
         namespace,
-        query: digest_parts(&[b"query-nfkc-v1", normalized.as_bytes()]),
+        query: fingerprint,
         document: digest_parts(&[b"document-raw-v1", document.as_bytes()]),
     })
 }
