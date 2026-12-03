@@ -34,7 +34,7 @@ None of these changes claims a speed gain. Each is supported by a deterministic 
 
 ## Robustness: bounded web knowledge files
 
-A review of the inputs that no fuzzing target covers found that `POST /api/knowledge/load` read the named workspace file completely, without a size limit. It now loads through `KnowledgeBase::load_bounded` with 64 MiB, the default limit for memory snapshots, and refuses non-regular files with 400 (`8908203`). A module test checks a file at the limit, one byte over it and a directory. The same review proposed new or wider fuzzing campaigns for text-search syntax, MCP sessions over stdio and raw knowledge JSON; they are prepared separately.
+A review of the inputs that no fuzzing target covers found that `POST /api/knowledge/load` read the named workspace file completely, without a size limit. It now loads through `KnowledgeBase::load_bounded` with 64 MiB, the default limit for memory snapshots, and refuses non-regular files with 400 (`8908203`). A module test checks a file at the limit, one byte over it and a directory. The same review proposed new or wider fuzzing campaigns for text-search syntax, MCP sessions over stdio and raw knowledge JSON. Three test-only changes from it are included: free text queries in the lexical campaign with phrase spans compared against a brute-force search (`FUZZTEXT1`), the exact byte limit for every raw knowledge payload (`FUZZKB1`), and the short PDF fuzzing run triggered by changes of the backend source (`FUZZTRIG1`). An MCP session campaign is not part of this version.
 
 ## Faults found on the branch and corrected before any release
 
