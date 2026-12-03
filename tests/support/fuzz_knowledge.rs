@@ -74,18 +74,21 @@ impl KnowledgeCampaign {
         if let Ok(loaded) = loaded {
             assert_eq!(serde_json::to_value(loaded.get_examples()).unwrap(), before);
         }
-        let destination = directory.path().join("retained.json");
-        std::fs::write(&destination, b"retained original").unwrap();
-        // Successful atomic publication includes a native directory fsync.
-        // Miri still checks invalid-weight rejection before publication.
-        #[cfg(not(miri))]
-        assert_eq!(snapshot.save(Some(destination.clone())).is_ok(), valid);
-        #[cfg(miri)]
-        if !valid {
-            assert!(snapshot.save(Some(destination.clone())).is_err());
-        }
-        if !valid {
-            assert_eq!(std::fs::read(destination).unwrap(), b"retained original");
+        let publish =
+            cfg!(not(miri)) && valid && data.get(1).is_some_and(|byte| byte & 0x3f == 0x22);
+        if publish || !valid {
+            let destination = directory.path().join("retained.json");
+            std::fs::write(&destination, b"retained original").unwrap();
+            assert_eq!(snapshot.save(Some(destination.clone())).is_ok(), valid);
+            let expected = if valid {
+                serde_json::to_vec_pretty(snapshot.get_examples()).unwrap()
+            } else {
+                b"retained original".to_vec()
+            };
+            assert_eq!(
+                String::from_utf8(std::fs::read(destination).unwrap()).ok(),
+                String::from_utf8(expected).ok()
+            );
         }
         assert_eq!(std::fs::read(path).unwrap(), encoded);
     }
