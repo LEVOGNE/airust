@@ -79,5 +79,21 @@ fn saved_examples_match_pretty_json_and_preserve_destinations_on_errors() {
         kb.save(Some(root.path().join("missing/target"))),
         Err(AgentError::InvalidInputError(_))
     ));
+    let last = kb.get_examples().len() - 1;
+    kb.remove_example(last).unwrap();
+    let before: Vec<_> = std::fs::read_dir(root.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert!(matches!(
+        kb.save(Some(root.path().join("missing/target"))),
+        Err(AgentError::IoError(e)) if e.kind() == std::io::ErrorKind::NotFound
+    ));
+    let after: Vec<_> = std::fs::read_dir(root.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(after, before);
+    assert!(!root.path().join("missing").exists());
     assert_eq!(std::fs::read(path).unwrap(), old);
 }
