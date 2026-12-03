@@ -519,6 +519,21 @@
       ]
     },
     {
+      "id": "PDFSLOW1",
+      "priority": "P1",
+      "category": 2,
+      "also_categories": [
+        1
+      ],
+      "name": "Quadratic rescans of unterminated strings in the PDF backend's content parser",
+      "status": "found_by_fuzzing_blocks_0.6.12_fix_in_progress",
+      "observed": "2026-12-03, quick candidate run 20261202T230001Z-ea001c07 on 66f45d1: fuzz-pdf/short retained a slow unit (11,391 bytes, one page; 7.1 to 7.4 s per run under ASAN on a quiet host, about 165 ms per call in a release build). The PDF path is unchanged since v0.6.11, so the finding is old. Cause, located by the analysis agent: after a literal-string scan fails to find its closing parenthesis, the content parser skips one byte and tries again, and the fast parser (content/parser.rs parse_literal_string_fast) and the lexer (lexer.rs parse_literal_string) each scan to the end of the stream again; text-span extraction and character extraction repeat the parse. About 94 million failed-scan iterations for 16,384 decoded content bytes, against 32 for a harmless control of the same size. The existing limits (consecutive errors, operators) do not bound the sum, so the work grows with the square of the stream length; the web terminal accepts PDF uploads of up to 8 MB, and a Flate stream may expand to 256 MB.",
+      "decision": "2026-12-03, lead developer: no error on exhaustion. A per-stream counter of failed delimiter scans keeps today's recovery below 16 times the stream length plus 65,536 iterations; beyond it the next failed scan ends the stream regularly, as if the string ran to its end. Well-formed streams and inputs below the bound give byte-identical text; total work becomes linear. Change in the copied backend with provenance records, published as airust-pdf-backend 0.3.6, then AIRust against it.",
+      "evidence": [
+        "local-lab/fuzz-pdf-slow/ (input, probe, traces)"
+      ]
+    },
+    {
       "id": "OPT02",
       "priority": "P2",
       "category": 8,
