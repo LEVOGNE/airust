@@ -329,7 +329,6 @@ impl PdfLoader {
         self.training_examples_from_pages(path, &doc, count)
     }
 
-    #[cfg(feature = "cli")]
     pub fn pdf_to_knowledge_base_with_preview(
         &self,
         path: &Path,

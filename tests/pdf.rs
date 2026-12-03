@@ -1239,7 +1239,6 @@ fn verbose_cli_publishes_the_same_examples_and_preview() {
     }
 }
 
-#[cfg(feature = "cli")]
 #[test]
 fn replacing_pdf_after_raw_preview_preserves_open_document() {
     use std::fs;
