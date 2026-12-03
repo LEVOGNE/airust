@@ -477,22 +477,22 @@ impl SemanticIndex {
         self.space.require(provider.space())?;
         let mut ids = BTreeSet::new();
         let mut prepared = Vec::with_capacity(entries.len());
-        for entry in entries {
-            if !ids.insert(entry.id.clone()) {
-                return Err(IndexError::DuplicateId(entry.id).into());
+        for entry in &entries {
+            if !ids.insert(entry.id.as_str()) {
+                return Err(IndexError::DuplicateId(entry.id.clone()).into());
             }
-            let normalized = validate_entry(&entry)?;
-            prepared.push((entry, normalized));
+            prepared.push(validate_entry(entry)?);
         }
+        drop(ids);
         let mut embeddings = Vec::with_capacity(prepared.len());
-        for batch in prepared.chunks(batch_size) {
+        for batch in entries.chunks(batch_size) {
             self.space.require(provider.space())?;
-            let texts: Vec<_> = batch.iter().map(|(entry, _)| entry.text.as_str()).collect();
+            let texts: Vec<_> = batch.iter().map(|entry| entry.text.as_str()).collect();
             embeddings.extend(embed_batch(provider, &texts, EmbeddingPurpose::Document)?);
             self.space.require(provider.space())?;
         }
         let count = prepared.len();
-        for ((entry, normalized), embedding) in prepared.into_iter().zip(embeddings) {
+        for ((entry, normalized), embedding) in entries.into_iter().zip(prepared).zip(embeddings) {
             self.vectors
                 .insert(entry.id.clone(), StoredVector::validated(embedding.values));
             self.lexical.insert_validated(entry, normalized);

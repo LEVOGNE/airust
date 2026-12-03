@@ -560,3 +560,43 @@ fn stored_norms_keep_score_bits_ties_thresholds_scopes_and_replacements() {
         }
     }
 }
+
+#[test]
+fn batch_duplicate_precedes_validation_only_at_the_same_position() {
+    use airust::IndexError;
+    let mut index = SemanticIndex::new(space());
+    let mut provider = Provider::new();
+    index
+        .upsert(KnowledgeEntry::new("β", "before"), &mut provider)
+        .unwrap();
+    let before = index.lexical().to_json().unwrap();
+    let values = index.embedding("β").unwrap().to_vec();
+    for invalid_first in [true, false] {
+        let first = if invalid_first { "" } else { "valid" };
+        let batch = vec![
+            KnowledgeEntry::new("β", first),
+            KnowledgeEntry::new("β", ""),
+        ];
+        let error = index.upsert_batch(batch, &mut provider, 1).unwrap_err();
+        match error {
+            EmbeddingError::Index(IndexError::EmptyText(id)) if invalid_first => {
+                assert_eq!(id, "β")
+            }
+            EmbeddingError::Index(IndexError::DuplicateId(id)) if !invalid_first => {
+                assert_eq!(id, "β")
+            }
+            other => panic!("unexpected error: {other:?}"),
+        }
+        assert_eq!(provider.calls, 1);
+        assert_eq!(index.lexical().to_json().unwrap(), before);
+        assert_eq!(index.embedding("β").unwrap(), values);
+    }
+    let batch = vec![
+        KnowledgeEntry::new("β", "Rust"),
+        KnowledgeEntry::new("新", "Python"),
+    ];
+    assert_eq!(index.upsert_batch(batch, &mut provider, 1).unwrap(), 2);
+    assert_eq!(provider.batches, [1, 1, 1]);
+    assert_eq!(index.embedding("β").unwrap(), [1., 0., 0.]);
+    assert_eq!(index.embedding("新").unwrap(), [0., 1., 0.]);
+}
