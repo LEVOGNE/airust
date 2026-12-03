@@ -322,16 +322,9 @@ impl HnswIndex {
             AnnSearchMode::Hnsw
         };
         if mode != AnnSearchMode::Hnsw {
-            let results = self.semantic.search_embedding(query, &options.semantic)?;
-            let candidates_scored = if mode == AnnSearchMode::Empty {
-                0
-            } else {
-                self.semantic
-                    .lexical()
-                    .entries()
-                    .filter(|e| options.semantic.context().is_none_or(|c| c.includes(e)))
-                    .count()
-            };
+            let (results, candidates_scored) = self
+                .semantic
+                .search_embedding_counted(query, &options.semantic)?;
             return Ok(AnnOutcome {
                 results,
                 mode,

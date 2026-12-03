@@ -326,3 +326,119 @@ fn narrow_large_index_search_includes_new_best_and_excludes_replaced_deleted_bas
         }
     }
 }
+
+#[cfg(feature = "execution")]
+#[test]
+fn fallback_counts_scores_and_reports_match_exact_search() {
+    use airust::execution::{CancellationToken, ProgressEvent, WorkControl};
+    use std::sync::{Arc, Mutex};
+    let q = vector([1.0, 0.0, 0.0]);
+    for mode in [
+        AnnSearchMode::Empty,
+        AnnSearchMode::ExactScope,
+        AnnSearchMode::ExactSmallIndex,
+        AnnSearchMode::ExactResultWindow,
+        AnnSearchMode::ExactPendingChanges,
+    ] {
+        let mut ix = SemanticIndex::new(space());
+        for i in 0..10 {
+            ix.upsert_embedded(
+                KnowledgeEntry::new(format!("i{i}"), "text").with_metadata(json!({"n":i})),
+                vector([-1.0, 0.0, 0.0]),
+            )
+            .unwrap();
+        }
+        let mut ann = HnswIndex::from_semantic(
+            ix,
+            config()
+                .with_exact_threshold(if mode == AnnSearchMode::ExactSmallIndex {
+                    10
+                } else {
+                    0
+                })
+                .with_max_pending(0),
+        );
+        if mode == AnnSearchMode::ExactPendingChanges {
+            ann.remove("i9");
+        }
+        let k = if mode == AnnSearchMode::Empty { 0 } else { 3 };
+        let scopes = if mode == AnnSearchMode::ExactScope {
+            vec![
+                Some(Context::new().with_entry("absent")),
+                Some(Context::new().with_metadata("n", 0)),
+                Some(Context::new()),
+            ]
+        } else {
+            vec![None]
+        };
+        for scope in scopes {
+            for threshold in [-1.0, 1.0] {
+                let scored = if k == 0 {
+                    0
+                } else {
+                    ann.semantic()
+                        .lexical()
+                        .entries()
+                        .filter(|e| scope.as_ref().is_none_or(|s| s.includes(e)))
+                        .count()
+                };
+                let run = |use_ann: bool, cancel: Option<usize>| {
+                    let events = Arc::new(Mutex::new(Vec::new()));
+                    let log = events.clone();
+                    let token = CancellationToken::new();
+                    if cancel == Some(0) {
+                        token.cancel();
+                    }
+                    let trigger = token.clone();
+                    let ctrl =
+                        WorkControl::new(token).with_observer(move |event: &ProgressEvent| {
+                            let mut log = log.lock().unwrap();
+                            log.push(*event);
+                            if cancel == Some(log.len()) {
+                                trigger.cancel();
+                            }
+                        });
+                    let mut opts = SemanticSearchOptions::new(k)
+                        .with_min_score(threshold)
+                        .unwrap()
+                        .with_control(ctrl);
+                    if let Some(s) = &scope {
+                        opts = opts.with_context(s.clone());
+                    }
+                    let result = if use_ann {
+                        let opts = AnnSearchOptions::new(k)
+                            .with_ef_search(if mode == AnnSearchMode::ExactResultWindow {
+                                1
+                            } else {
+                                16
+                            })
+                            .unwrap()
+                            .with_semantic_options(opts);
+                        ann.search_embedding(&q, &opts)
+                            .map(|v| {
+                                assert_eq!(v.mode(), mode);
+                                assert_eq!(v.candidates_scored(), scored);
+                                signature(v.results())
+                            })
+                            .map_err(|e| e.to_string())
+                    } else {
+                        ann.semantic()
+                            .search_embedding(&q, &opts)
+                            .map(|v| signature(&v))
+                            .map_err(|e| e.to_string())
+                    };
+                    let events = events.lock().unwrap().clone();
+                    (result, events)
+                };
+                let reference = run(false, None);
+                assert!(reference.0.is_ok());
+                assert_eq!(run(true, None), reference);
+                for n in 0..=reference.1.len() {
+                    let rejected = run(false, Some(n));
+                    assert!(rejected.0.is_err());
+                    assert_eq!(run(true, Some(n)), rejected);
+                }
+            }
+        }
+    }
+}

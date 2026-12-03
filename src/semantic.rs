@@ -537,11 +537,20 @@ impl SemanticIndex {
         query: &Embedding,
         options: &SemanticSearchOptions,
     ) -> Result<Vec<SemanticResult<'_>>, EmbeddingError> {
+        self.search_embedding_counted(query, options)
+            .map(|(results, _)| results)
+    }
+
+    pub(crate) fn search_embedding_counted(
+        &self,
+        query: &Embedding,
+        options: &SemanticSearchOptions,
+    ) -> Result<(Vec<SemanticResult<'_>>, usize), EmbeddingError> {
         options.checkpoint()?;
         self.space.require(query.space())?;
         let mut results = TopK::new(options.limit);
         if options.limit == 0 {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), 0));
         }
         let query_norm = vector_norm(query.values(), query.values().len())?;
         #[cfg(feature = "execution")]
@@ -550,6 +559,7 @@ impl SemanticIndex {
             0,
             Some(self.vectors.len()),
         );
+        let mut scored = self.vectors.len();
         for (position, (id, vector)) in self.vectors.iter().enumerate() {
             #[cfg(not(feature = "execution"))]
             let _ = position;
@@ -571,6 +581,7 @@ impl SemanticIndex {
                 .as_ref()
                 .is_some_and(|context| !context.includes(entry))
             {
+                scored -= 1;
                 continue;
             }
             let score =
@@ -588,7 +599,7 @@ impl SemanticIndex {
             Some(self.vectors.len()),
         );
         options.checkpoint()?;
-        Ok(results)
+        Ok((results, scored))
     }
 }
 
