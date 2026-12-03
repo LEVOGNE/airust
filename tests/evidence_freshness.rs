@@ -246,3 +246,70 @@ fn receipt_envelope_has_the_same_byte_limit_for_capture_export_and_import() {
         Err(FreshnessError::Budget)
     ));
 }
+
+#[cfg(feature = "feedback")]
+#[test]
+fn receipt_and_ledger_match_fixtures_from_0_6_13() {
+    use airust::feedback::{FeedbackEvent, FeedbackLedger, FeedbackLimits, Rating};
+
+    let facts: Vec<_> = [
+        ("Straße", "東京\"q"),
+        ("東京\"q", "end\\x"),
+        ("end\\x", "Ziel"),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(i, (from, to))| {
+        Fact::new(format!("f{i}"), Statement::new(from, "edge", to).unwrap())
+            .unwrap()
+            .with_sources(["s\"é".into()])
+            .unwrap()
+    })
+    .collect();
+    let rules = rules();
+    let sources = [SourceVersion::new("s\"é", "v\"東京").unwrap()];
+    let reasoning = ReasoningOptions::new("r1", ["s\"é".into()]).unwrap();
+    let view = EvidenceView::new("r1", &facts, &rules, &sources).unwrap();
+    let options = FreshnessOptions::default();
+    let receipt =
+        capture_evidence(&infer(&facts, &rules, &reasoning).unwrap(), &view, &options).unwrap();
+    let expected = include_str!("fixtures/testpin/evidence-receipt.json");
+    let fingerprint = include_str!("fixtures/testpin/evidence-receipt.fingerprint");
+    for item in [
+        receipt,
+        EvidenceReceipt::from_json(expected, &options).unwrap(),
+    ] {
+        assert_eq!(item.to_json(&options).unwrap(), expected);
+        assert_eq!(item.fingerprint().unwrap(), fingerprint);
+    }
+
+    let mut filled = FeedbackLedger::default();
+    for (id, ns, query, doc, rating) in [
+        (
+            "東京-1",
+            "café\"\\",
+            "  Straße  Q ",
+            "Doc é",
+            Rating::Helpful,
+        ),
+        ("a\"b", "tenant", "é", "文", Rating::Unhelpful),
+    ] {
+        filled
+            .record(FeedbackEvent::new(id, ns, query, doc, rating).unwrap())
+            .unwrap();
+    }
+    for (ledger, expected) in [
+        (
+            FeedbackLedger::default(),
+            include_str!("fixtures/testpin/feedback-ledger-empty.json"),
+        ),
+        (
+            filled,
+            include_str!("fixtures/testpin/feedback-ledger.json"),
+        ),
+    ] {
+        assert_eq!(ledger.to_json().unwrap(), expected);
+        let restored = FeedbackLedger::from_json(expected, FeedbackLimits::default()).unwrap();
+        assert_eq!(restored.to_json().unwrap(), expected);
+    }
+}
