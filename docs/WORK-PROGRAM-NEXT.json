@@ -1061,6 +1061,28 @@
       "design": "A sixth fuzz target drives McpServer::serve, the path of serve_stdio, over tokio::io::duplex with a fresh session and two fixed knowledge entries per input. Up to eight actions from at most 4 KiB: initialize, initialized, tool calls with valid, unknown, mistyped and oversized arguments, raw lines, split writes and EOF inside a line. Oracles: every answerable request answered exactly once with its id, notifications unanswered, JSON-RPC errors, MCP tool errors and transport ends distinguished, an outer timeout for hangs, and the two known entries and the entry count unchanged at the end of regular sessions.",
       "conditions": "tokio only in fuzz/Cargo.toml behind a feature mcp = [airust/mcp, dep:tokio]; every crate new to fuzz/Cargo.lock at the version and checksum of the root Cargo.lock; RustSec audit of fuzz/Cargo.lock; the existing five targets build unchanged; a deliberately wrong server variant fails the new oracle.",
       "source": "Analysis agent's review of inputs without fuzzing coverage, 2026-12-03; design accepted by the lead developer."
+    },
+    {
+      "id": "STOREVAL1",
+      "priority": "P2",
+      "category": 8,
+      "also_categories": [
+        2
+      ],
+      "name": "Validate and count stored entries without building their JSON text",
+      "status": "assigned_2026-12-03_for_0.6.14",
+      "observed": "Read on work-0.6.13 at fed33e8: storage::encode_entry builds the complete JSON text of an entry, and six call sites keep only its length or the validation result: decode_entry (every entry read by the in-memory and SQLite backends), read_snapshot (every entry again, for its byte count), three disk-index paths after parsing (search, export, integrity) and snapshots::validate_record. A snapshot read therefore encodes every entry twice and discards both texts. Unmeasured.",
+      "acceptance": "Same validations, errors and order; read_snapshot still counts by itself and trusts no backend; allocations and bytes counted against the base and a separately compiled copy of it for read_snapshot (in-memory and SQLite) and the disk-index paths; outputs and errors byte-identical; a deliberately wrong variant fails the new test.",
+      "source": "Lead developer's read-only scan, 2026-12-03; implementation assigned to the analysis agent."
+    },
+    {
+      "id": "CORESCAN2",
+      "priority": "P2",
+      "category": 8,
+      "name": "Read-only scan of the modules no scan has covered yet",
+      "status": "assigned_2026-12-03",
+      "scope": "graph, provenance, evidence freshness, retrieval excerpts and assessment, disk index, SQLite storage, quality gates, feedback and adaptive ranking, execution, shared index, reranking process pool.",
+      "source": "Lead developer, after CORESCAN1 and WEBSCAN1 were adopted for 0.6.13."
     }
   ],
   "next_action": "0.6.5 to 0.6.11 are published and closed. 0.6.12 passed every check on f95a6c0 that can run before publication and waits for a crates.io token that may publish airust-pdf-backend 0.3.6 (the vault token gets 403 for it). 0.6.13 on work-0.6.13: quick, deep fuzzing of all five targets, the concurrency suite and the stress examples are due on its head, then the package and consumers against 0.6.12; it is published after 0.6.12. The analysis agent writes FUZZMCP1 and then analyses FUZZRATE1. OPT06 step 3 waits for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
