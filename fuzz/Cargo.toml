@@ -10,6 +10,7 @@ serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 sha2 = "0.10"
 tempfile = "3"
+tokio = { version = "1", optional = true, features = ["rt", "io-util", "time"] }
 airust = { path = "..", default-features = false }
 
 [features]
@@ -24,6 +25,7 @@ lexical = [
 ]
 pdf = ["airust/pdf"]
 memory = ["airust/memory"]
+mcp = ["airust/mcp", "dep:tokio"]
 
 [[bin]]
 name = "lexical"
@@ -62,6 +64,14 @@ path = "fuzz_targets/model_worker.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "mcp"
+path = "fuzz_targets/mcp.rs"
+test = false
+doc = false
+bench = false
+required-features = ["mcp"]
 
 [profile.release]
 opt-level = 3
