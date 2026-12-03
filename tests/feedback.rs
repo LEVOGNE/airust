@@ -243,3 +243,46 @@ fn scope_filter_precedes_feedback_provider_and_retraction_restores_order() {
     let out = rerank("q", &docs, &mut s, &options).unwrap();
     assert_eq!(out.results()[0].entry().id, "a");
 }
+
+#[test]
+fn evidence_lists_only_matching_ids_after_replace_retract_and_reload() {
+    let mut ledger = FeedbackLedger::default();
+    for (id, query, rating) in [
+        ("a", "q", Rating::Helpful),
+        ("b", "other", Rating::Helpful),
+        ("c", "q", Rating::Unhelpful),
+        ("z", "other", Rating::Helpful),
+    ] {
+        ledger.record(event(id, "n", query, "d", rating)).unwrap();
+    }
+    ledger
+        .record(event("b", "n", "q", "d", Rating::Helpful))
+        .unwrap();
+    ledger.retract("a").unwrap();
+    let loaded =
+        FeedbackLedger::from_json(&ledger.to_json().unwrap(), FeedbackLimits::default()).unwrap();
+    for book in [&ledger, &loaded] {
+        for (limit, ids, truncated) in [
+            (0, vec![], true),
+            (1, vec!["b"], true),
+            (2, vec!["b", "c"], false),
+            (usize::MAX, vec!["b", "c"], false),
+        ] {
+            let evidence = book.evidence("n", "q", "d", limit).unwrap();
+            assert_eq!(
+                (evidence.helpful, evidence.unhelpful, evidence.truncated),
+                (1, 1, truncated)
+            );
+            assert_eq!(evidence.event_ids, ids);
+        }
+        let missing = book.evidence("n", "unknown", "d", 12).unwrap();
+        assert!(missing.event_ids.is_empty() && !missing.truncated);
+    }
+    ledger.retract("z").unwrap();
+    let last = ledger.evidence("n", "other", "d", 1000).unwrap();
+    assert_eq!(
+        (last.helpful, last.unhelpful, last.truncated),
+        (0, 0, false)
+    );
+    assert!(last.event_ids.is_empty());
+}

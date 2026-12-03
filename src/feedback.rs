@@ -202,7 +202,7 @@ impl FeedbackLedger {
             .events
             .values()
             .filter(|event| event.key == key)
-            .take(max_ids.min(1000))
+            .take(max_ids.min(1000).min(votes.helpful + votes.unhelpful))
             .map(|event| event.id.clone())
             .collect::<Vec<_>>();
         Ok(FeedbackEvidence {
