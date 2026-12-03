@@ -1265,3 +1265,29 @@ fn replacing_pdf_after_raw_preview_preserves_open_document() {
         serde_json::to_vec(expected.get_examples()).unwrap()
     );
 }
+
+#[test]
+fn preview_conversion_rejects_missing_and_non_file_inputs_before_opening() {
+    use airust::PdfImportLimits;
+    let temp = tempfile::tempdir().unwrap();
+    let missing = temp.path().join("missing.pdf");
+    let directory = temp.path().join("folder.pdf");
+    std::fs::create_dir(&directory).unwrap();
+    let limited = PdfLoader::new().with_limits(PdfImportLimits::default());
+    for loader in [PdfLoader::new(), limited] {
+        for path in [&missing, &directory] {
+            let mut previewed = false;
+            let preview = loader.pdf_to_knowledge_base_with_preview(path, 3, |_| previewed = true);
+            assert!(
+                matches!(preview, Err(PdfError::InvalidPath(_))),
+                "{path:?}: {:?}",
+                preview.err()
+            );
+            assert!(!previewed);
+            assert!(matches!(
+                loader.pdf_to_knowledge_base(path),
+                Err(PdfError::InvalidPath(_))
+            ));
+        }
+    }
+}

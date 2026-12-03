@@ -341,6 +341,10 @@ impl PdfLoader {
         preview: impl FnOnce(&[PageContent]),
     ) -> Result<KnowledgeBase, PdfError> {
         Self::validate_preview_maximum(maximum)?;
+        self.config.validate()?;
+        if !path.is_file() {
+            return Err(PdfError::InvalidPath(path.to_string_lossy().to_string()));
+        }
         let (doc, count) = self.open_pages(path)?;
         let raw_loader = Self {
             config: PdfLoaderConfig {
