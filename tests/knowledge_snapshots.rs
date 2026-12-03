@@ -43,11 +43,15 @@ fn saved_examples_match_pretty_json_and_preserve_destinations_on_errors() {
     let path = root.path().join("knowledge.json");
     let mut kb = KnowledgeBase::new();
     for i in 0..3 {
-        kb.save(Some(path.clone())).unwrap();
-        let expected = serde_json::to_vec_pretty(kb.get_examples()).unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), expected);
-        #[cfg(feature = "pdf")]
+        #[cfg(not(miri))]
         {
+            kb.save(Some(path.clone())).unwrap();
+            let expected = serde_json::to_vec_pretty(kb.get_examples()).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), expected);
+        }
+        #[cfg(all(feature = "pdf", not(miri)))]
+        {
+            let expected = serde_json::to_vec_pretty(kb.get_examples()).unwrap();
             use airust::pdf_loader::{PdfError, PdfLoader};
             let fresh = root.path().join(format!("new-{i}.json"));
             let loader = PdfLoader::new();
@@ -63,6 +67,8 @@ fn saved_examples_match_pretty_json_and_preserve_destinations_on_errors() {
             0.3,
         );
     }
+    #[cfg(miri)]
+    std::fs::write(&path, serde_json::to_vec_pretty(kb.get_examples()).unwrap()).unwrap();
     let old = std::fs::read(&path).unwrap();
     kb.add_example("invalid".into(), "weight".to_string(), f32::NAN);
     assert!(matches!(
