@@ -326,7 +326,7 @@ impl PdfLoader {
         }
 
         let (doc, count) = self.open_pages(path)?;
-        self.training_examples_from_pages(path, &doc, count)
+        self.training_examples_from_pages(path, doc, count)
     }
 
     pub fn pdf_to_knowledge_base_with_preview(
@@ -347,14 +347,14 @@ impl PdfLoader {
         let pages = raw_loader.preview_open_pages(&doc, count, maximum)?;
         preview(&pages);
         drop(pages);
-        self.training_examples_from_pages(path, &doc, count)
+        self.training_examples_from_pages(path, doc, count)
             .map(KnowledgeBase::from_examples)
     }
 
     fn training_examples_from_pages(
         &self,
         path: &Path,
-        doc: &pdf_oxide::PdfDocument,
+        doc: pdf_oxide::PdfDocument,
         count: usize,
     ) -> Result<Vec<TrainingExample>, PdfError> {
         let filename = path
@@ -365,11 +365,12 @@ impl PdfLoader {
 
         let mut chunked_pages = Vec::new();
         let mut budget = ChunkBudget::new(self.limits);
-        self.visit_open_pages(doc, count, |page| {
+        self.visit_open_pages(&doc, count, |page| {
             let chunks = self.split_text_into_chunks_with_budget(&page.text, &mut budget)?;
             chunked_pages.push((page.page_number, chunks));
             Ok(true)
         })?;
+        drop(doc);
         let mut examples = Vec::new();
         for (page_number, chunks) in chunked_pages {
             let mut page_examples = self.chunks_to_training_examples(chunks, &filename);
