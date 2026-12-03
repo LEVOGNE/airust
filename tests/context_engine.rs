@@ -462,3 +462,62 @@ fn selection_keeps_seen_without_dedup_and_uses_graph_seeds_only_for_expansion() 
         }
     }
 }
+
+#[test]
+fn empty_bundle_preserves_every_field_and_does_not_open_inputs() {
+    struct Untouched;
+    impl IntoIterator for Untouched {
+        type Item = &'static str;
+        type IntoIter = std::iter::Empty<Self::Item>;
+        fn into_iter(self) -> Self::IntoIter {
+            panic!("unexpected iterator construction")
+        }
+    }
+    let (ix, mut provider) = semantic();
+    let assembler = ContextAssembler::from_semantic(&ix);
+    let empty = serde_json::to_value(airust::context_engine::ContextBundle::default()).unwrap();
+    let ranker = SemanticSearchOptions::new(4)
+        .with_context(Context::new().with_entry("other").with_entry("car"));
+    let scoped = |o: ContextOptions| {
+        o.with_semantic(ranker.clone())
+            .with_scope(Context::new().with_entry("car").with_entry("missing"))
+    };
+    for opts in [
+        ContextOptions::new(0, 40),
+        ContextOptions::new(4, 0),
+        ContextOptions::new(4, 40).with_item_bytes(0),
+    ] {
+        let o = scoped(opts);
+        assert_eq!(
+            serde_json::to_value(assembler.assemble(Untouched, &o).unwrap()).unwrap(),
+            empty
+        );
+        assert_eq!(
+            serde_json::to_value(assembler.query("car", Some(&mut provider), &o).unwrap()).unwrap(),
+            empty
+        );
+    }
+    let opts = scoped(ContextOptions::default());
+    assert_eq!(
+        serde_json::to_value(assembler.query(" \t", Some(&mut provider), &opts).unwrap()).unwrap(),
+        empty
+    );
+    assert_eq!(provider.calls, 0);
+    let only = ContextOptions::default()
+        .with_semantic(SemanticSearchOptions::new(4))
+        .with_scope(Context::new().with_entry("car"));
+    for query in [true, false] {
+        let mut results = Vec::new();
+        for o in [&opts, &only] {
+            let b = if query {
+                assembler.query("car", Some(&mut provider), o)
+            } else {
+                assembler.assemble(["other", "missing", "car"], o)
+            }
+            .unwrap();
+            assert_eq!(ids(&b), ["car"]);
+            results.push(serde_json::to_vec(&b).unwrap());
+        }
+        assert_eq!(results[0], results[1]);
+    }
+}

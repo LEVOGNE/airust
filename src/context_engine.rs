@@ -360,12 +360,12 @@ impl<'a> ContextAssembler<'a> {
         provider: Option<&mut dyn EmbeddingProvider>,
         options: &ContextOptions,
     ) -> Result<ContextBundle<'a>, ContextError> {
-        let Some(scope) = options.effective_scope() else {
-            return Ok(ContextBundle::default());
-        };
         if options.empty_budget() || query.trim().is_empty() {
             return Ok(ContextBundle::default());
         }
+        let Some(scope) = options.effective_scope() else {
+            return Ok(ContextBundle::default());
+        };
         let mut semantic_used = false;
         let mut fallback_reason = None;
         let seeds: Vec<_> = match options.mode {
@@ -447,12 +447,12 @@ impl<'a> ContextAssembler<'a> {
         ranked_ids: impl IntoIterator<Item = impl AsRef<str>>,
         options: &ContextOptions,
     ) -> Result<ContextBundle<'a>, ContextError> {
-        let Some(scope) = options.effective_scope() else {
-            return Ok(ContextBundle::default());
-        };
         if options.empty_budget() {
             return Ok(ContextBundle::default());
         }
+        let Some(scope) = options.effective_scope() else {
+            return Ok(ContextBundle::default());
+        };
         let mut missing = 0usize;
         let mut excluded = 0usize;
         let seeds = ranked_ids.into_iter().enumerate().filter_map(|(rank, id)| {
