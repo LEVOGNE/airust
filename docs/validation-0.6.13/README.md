@@ -32,6 +32,10 @@ None of these changes claims a speed gain. Each is supported by a deterministic 
 | Grouped split reads digest bytes (`LRSPLIT1`) | `e50f16a` | 120 hex formats and parses fewer for 120 examples | [lrsplit1](evidence-2026-12-03/lrsplit1/handover.de.md) |
 | PDF preview and conversion from one open document (`PDF2KBONE1`) | `407df64`, `d496b11`, `25eebe5`, `ae705de` | `pdf2kb --verbose`: 2 → 1 opens, 1,828 → 914 bytes read | [pdf2kbone1](evidence-2026-12-03/pdf2kbone1/handover.de.md), [pdfpeak1](evidence-2026-12-03/pdfpeak1/handover.de.md) |
 
+## Robustness: bounded web knowledge files
+
+A review of the inputs that no fuzzing target covers found that `POST /api/knowledge/load` read the named workspace file completely, without a size limit. It now loads through `KnowledgeBase::load_bounded` with 64 MiB, the default limit for memory snapshots, and refuses non-regular files with 400 (`8908203`). A module test checks a file at the limit, one byte over it and a directory. The same review proposed new or wider fuzzing campaigns for text-search syntax, MCP sessions over stdio and raw knowledge JSON; they are prepared separately.
+
 ## Faults found on the branch and corrected before any release
 
 - **A test saved knowledge files under Miri.** The interpreter cannot synchronize a directory, so the Miri group `training-properties` failed on the combined branch. The successful saves of that test now run natively only, like the other training fixtures, and its validation and error paths run in both (`c68a080`).
