@@ -498,25 +498,27 @@
         2
       ],
       "name": "Read-only scan of the web terminal and bot paths for avoidable work",
-      "status": "three_accepted_for_0.6.12_four_recorded",
+      "status": "three_accepted_for_0.6.12_four_recorded_then_adopted_for_0.6.13",
       "source": "Analysis agent, 2026-12-02, read on work-0.6.12 at 3c56989 after OPT06 step 2 and BOTVEC1; every effect was derived from the code and unmeasured.",
       "adopted": [
         "WEBTRAIN1 (f73f324, on work-0.6.12 as f5b7442): the nine retraining call sites train the agents from the knowledge base instead of a deep copy made under the write lock; train_all keeps its signature. DHAT, 512 examples, four agents, development profile: peak live heap of add_to_kb 6,140,378 bytes for A and its copy A2, 5,475,802 for B; extra heap at the peak 1,329,152 to 664,576. Route transcripts of separately built programs identical (SHA-256 8a9b8aba); quick candidate run 20261202T203154Z-430fffb7.",
         "VECTOK1 (00ebbaf, as 4cc55dd): compute_embedding_for_storage tokenizes each existing text once and the new text once, 2N+3 to N+1 tokenizer runs for N entries (counted in lab copies for N = 0 to 9); ten stored embedding_json values byte-identical between base and candidate; the route test uses the previous public functions as its reference; a deliberately wrong variant fails on a repeated word. Quick candidate run 20261202T213936Z-d35849bf. No time measured.",
         "CRAWL1 (fbcd79f, as 7e56e90), with the lead developer's decision that links come from the response whose text is stored: one request instead of two per page below the depth limit in links_follow mode; first 100 same-host links before the visited check and the visiting order unchanged; the test seam exists only under cfg(test) behind the public_url check. The regression test fails on the base (requests /, /, /changed instead of /, /second, /first). Quick candidate run 20261202T214655Z-8fe42f4f."
       ],
-      "recorded_not_acted_on": [
-        "Knowledge list route collects (index, reference) for all matches before paginating to at most 20 entries (src/web/routes.rs, list route): small effect, not above 5 % measurable on this host.",
-        "Bot vector search loads each hit's approved row with a query of its own (VectorDB::search): six statements for five hits; a join before LIMIT could let other hits move up when a source is missing.",
-        "Every terminal question reads the theme setting under the write lock before the /settings prefix is checked: one SELECT per question.",
-        "Processor bot loads all pending raw texts at once and writes raw and approved rows in separate autocommits; a bounded batch or one transaction per input would change which prefix survives a failure. Needs a decision on the failure contract first."
+      "adopted_for_0.6.13": [
+        "WEBSMALL1 (8f4c974, c8c0c8a), from the first and third recorded items: the knowledge list counts its matches and keeps only the requested page (peak heap 65,981 to 445 bytes for 4,096 examples without a filter, JSON byte-identical), and the theme setting is read only for settings commands (9 to 8 statements per question). Counted, not timed.",
+        "BOTSEARCH1 (dbbf591), from the second recorded item: ranked hits are read in groups of up to 256 instead of one query each, keeping the ranking and the skip of a missing source after the limit; 521 to 4 statements for 520 ranked hits, results identical.",
+        "PROCBOT1 (fb5539b), from the fourth recorded item, with the lead developer's decision on the failure contract: pending rows in pages of 256, one transaction per new pair, so a failed write leaves the earlier pairs and nothing of the failed pair; peak heap 4,582,390 to 575,006 bytes for 2,048 pending rows, 128 to 64 commits for 64 pairs."
       ],
       "evidence": [
         "docs/validation-0.6.12/evidence-2026-12-02/web-scan/",
         "src/web/state.rs",
         "src/web/vectordb.rs",
         "src/web/bots/crawler.rs (module test)",
-        "src/web/routes.rs (vector_route_tests)"
+        "src/web/routes.rs (vector_route_tests)",
+        "docs/validation-0.6.13/evidence-2026-12-03/websmall1/",
+        "docs/validation-0.6.13/evidence-2026-12-03/botsearch1/",
+        "docs/validation-0.6.13/evidence-2026-12-03/procbot1/"
       ]
     },
     {
@@ -544,20 +546,23 @@
         2
       ],
       "name": "Read-only scan of MCP, document intake and snapshots for avoidable work",
-      "status": "three_accepted_for_0.6.12_three_recorded",
+      "status": "three_accepted_for_0.6.12_three_recorded_then_adopted_for_0.6.13",
       "source": "Analysis agent, 2026-12-02, read on work-0.6.12 at 7e56e90; effects derived from the code, then counted with DHAT in separately built programs.",
       "adopted": [
         "MEMSAVE1 (bcddc07d, as b2e4bac): memory snapshots serialized in place; allocations per write of 2,048 records 8,414 to 29 (no claims) and 36,063 to 30 (four claims); heap above the level before the call 1,960,329 to 1,572,864 and 3,827,542 to 2,621,440 bytes; bytes identical; quick candidate run 20261202T230350Z-6b011b0e.",
         "MEMLOADSET1 (c89c3322, as cbbc155): sorted ID sequences compared instead of a temporary set; 191 fewer allocations (103,552 bytes) per load of 2,048 records; errors and order unchanged; 11.5 s under Miri; quick candidate run 20261202T233043Z-eec60ff6.",
         "PDFCLEAN1 (7b676f62, as 943245e): cleaning keeps unchanged text; two allocations and 8,704 to 9,472 bytes less per page of 4.4 KB, peak heap 256 bytes higher where the line-break rule matches; output identical; quick candidate run 20261202T231416Z-d95dfe3b."
       ],
-      "recorded_not_acted_on": [
-        "pdf2kb and KnowledgeBase::save build the complete pretty JSON before writing it: a streaming writer would save one buffer of the file size, but changes the I/O failure contract, to be decided separately.",
-        "McpServer::new serializes each entry's metadata only to count its bytes: small effect at start-up.",
-        "Cache loading checks source IDs and character lengths twice (decoder and prepare_cached_documents): one text pass and a temporary ID set, but the error order has to be kept."
+      "adopted_for_0.6.13": [
+        "KBSAVE1 (e5f86dc), from the first recorded item, with the failure contract kept: KnowledgeBase::save and pdf2kb write through a buffered writer into the temporary file of the atomic write path; a failed write or flush removes the temporary file. Extra heap per save of 2,048 examples 2,097,457 to 8,441 bytes; bytes, permissions and error kinds unchanged.",
+        "MCPMETA1 (fedbde1), from the second recorded item: metadata bytes are counted into a sink by the same bounded serializer; 14,623 to 12,063 allocations and 3.44 to 1.81 MB requested for 512 entries; errors and their order unchanged.",
+        "CACHELOAD1 (c765d4c), from the third recorded item: the second check of source IDs and character lengths is removed, the decoder's checks run first and unchanged, so every error and its order stay the same; 29,610 character checks and a temporary set of 2,048 IDs fewer per load."
       ],
       "evidence": [
-        "docs/validation-0.6.12/evidence-2026-12-03/core-counts/"
+        "docs/validation-0.6.12/evidence-2026-12-03/core-counts/",
+        "docs/validation-0.6.13/evidence-2026-12-03/kbsave1/",
+        "docs/validation-0.6.13/evidence-2026-12-03/mcpmeta1/",
+        "docs/validation-0.6.13/evidence-2026-12-03/cacheload1/"
       ]
     },
     {
