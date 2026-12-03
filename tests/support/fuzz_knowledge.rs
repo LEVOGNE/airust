@@ -46,20 +46,19 @@ impl KnowledgeCampaign {
         let directory = tempfile::tempdir().expect("owned knowledge fixture");
         let arbitrary = directory.path().join("arbitrary.json");
         std::fs::write(&arbitrary, data).unwrap();
-        let maximum = if selector % 2 == 0 {
-            data.len()
-        } else {
-            data.len().saturating_sub(1)
-        };
-        let result = KnowledgeBase::load_bounded(arbitrary.clone(), maximum);
-        if data.len() > maximum {
-            assert!(result.is_err());
-        }
-        if let Ok(loaded) = result {
-            assert!(loaded
-                .get_examples()
-                .iter()
-                .all(|example| example.validate().is_ok()));
+        let exact = KnowledgeBase::load_bounded(arbitrary.clone(), data.len());
+        let expected = std::str::from_utf8(data)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Vec<TrainingExample>>(text).ok())
+            .filter(|examples| examples.iter().all(|example| example.validate().is_ok()));
+        assert_eq!(
+            exact
+                .ok()
+                .map(|kb| serde_json::to_value(kb.get_examples()).unwrap()),
+            expected.map(|examples| serde_json::to_value(examples).unwrap())
+        );
+        if let Some(short) = data.len().checked_sub(1) {
+            assert!(KnowledgeBase::load_bounded(arbitrary.clone(), short).is_err());
         }
         assert_eq!(std::fs::read(&arbitrary).unwrap(), data);
 
