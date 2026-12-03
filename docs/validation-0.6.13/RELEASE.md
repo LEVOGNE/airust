@@ -12,15 +12,15 @@
 
 - **Fresh checks on the release commit:**
   - `quick --candidate` and the `full` profile of the [test control](../TESTPLAN.md), run isolated
-  - every deep check that the test control reports as due after the source and version change: all Miri groups, the repeated concurrency suite, the stress examples and the deep fuzz runs of all five targets, in several commands of less than two hours each
+  - every deep check that the test control reports as due after the source and version change: all Miri groups, the repeated concurrency suite, the stress examples and the deep fuzz runs of all six targets, including the new MCP session target with its memory recorded over time, in several commands of less than two hours each
   - a clean `cargo package` and dry run, with a content inspection: no file below `docs/measurements/` or `docs/validation-<version>/` other than Markdown and the listed data file
   - a RustSec audit of all three lock files
   - a public-API comparison against 0.6.12 from crates.io: exactly one added item, nothing removed or changed
   - extracted-package consumers with Rust 1.89 and 1.92: the README example, the memory guide example, the marker example, the three quickstart examples, the tracked-ID bound, float metadata bit for bit, and the new preview method from a consumer built with `pdf` only
   - snapshot compatibility in both directions with 0.6.12 from crates.io, because the memory and versioned snapshot writers changed: byte-identical snapshots for the same data
   - a cache consumer that saves lexical and semantic caches with 0.6.12 and 0.6.13 from the same index and compares the files, and loads each version's file with the other
-  - a web consumer built once against the extracted package and once against 0.6.12 from crates.io, comparing knowledge-list answers, vector search hits, bot search hits and the processor bot's stored pairs on the same data
-  - a PDF consumer comparing `pdf2kb` output with and without `--verbose` against 0.6.12 for the reference PDFs
+  - a web consumer built once against the extracted package and once against 0.6.12 from crates.io, comparing knowledge-list answers, terminal answers and chat rows, vector search hits, bot search hits and the processor bot's stored pairs and row states on the same data, with more pending rows than one page
+  - a PDF consumer comparing pages, training examples, raw previews and knowledge bases against 0.6.12 for the reference PDFs, the combined preview method against separate calls, and `pdf2kb` plain, verbose, bounded and supervised against 0.6.12: exit code, output file and console text byte for byte, with only the measured worker time of supervised runs replaced by a placeholder
   - the real native worker with Rust 1.92, as for 0.6.12
   - the start guides (README, STARTUP, quickstart) executed verbatim against the extracted package with Rust 1.89 and 1.92
   - the Linux size and idle-memory figures of the README measured again on the release source under the frozen SIZE1 rule, because the web code changed
