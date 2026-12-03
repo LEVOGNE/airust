@@ -3,8 +3,14 @@ use crate::agent::{
 };
 use crate::{text, Bm25Config, Engine, KnowledgeEntry, SearchError, SearchOptions};
 
+struct TrainedResponse {
+    output: ResponseFormat,
+    weight: f32,
+    metadata: Option<serde_json::Value>,
+}
+
 pub struct TfidfAgent {
-    docs: Vec<TrainingExample>,
+    docs: Vec<TrainedResponse>,
     index: Engine,
     bm25_k1: f32,
     bm25_b: f32,
@@ -120,7 +126,11 @@ impl TrainableAgent for TfidfAgent {
                     .upsert(KnowledgeEntry::new(id, &example.input))
                     .expect("nonempty historical input and generated ID are valid");
             }
-            self.docs.push(example.clone());
+            self.docs.push(TrainedResponse {
+                output: example.output.clone(),
+                weight: example.weight,
+                metadata: example.metadata.clone(),
+            });
         }
     }
 }
@@ -410,5 +420,39 @@ mod tests {
         agent.train(&tech_data());
         let results = agent.predict_top_n("quantum physics", 5);
         assert!(results.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod trained_response_tests {
+    use super::*;
+    #[test]
+    fn empty_inputs_keep_response_positions_across_train_and_append() {
+        let blank = TrainingExample {
+            input: "  ".into(),
+            output: ResponseFormat::Text("unused".into()),
+            metadata: None,
+            weight: 1.0,
+        };
+        let row = TrainingExample {
+            input: "Grüße".into(),
+            output: ResponseFormat::Json(serde_json::json!({"n":1})),
+            metadata: Some(serde_json::json!({"tag":"元"})),
+            weight: 2.0,
+        };
+        let mut a = TfidfAgent::new();
+        a.train(std::slice::from_ref(&blank));
+        assert_eq!(
+            String::from(a.predict("unknown")),
+            "No matching answer found."
+        );
+        a.append(std::slice::from_ref(&row));
+        assert_eq!(a.scored_docs("Grüße")[0].0, 1);
+        let result = a.predict_with_metadata("Grüße");
+        assert_eq!(result.response.to_string(), row.output.to_string());
+        assert_eq!(result.metadata, row.metadata);
+        let bits = result.confidence.to_bits();
+        a.train(&[blank, row]);
+        assert_eq!(a.predict_with_metadata("Grüße").confidence.to_bits(), bits);
     }
 }
