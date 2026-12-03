@@ -1,0 +1,38 @@
+# AIRust 0.6.14 validation record (in preparation)
+
+0.6.14 follows 0.6.13. It removes further avoidable work found by a read-only scan of the modules that no earlier scan had covered (`CORESCAN2`), under the owner's decision authority of 2026-11-30. No public item is added, removed or changed, no stored format changes, there is no new dependency, and default features are unchanged.
+
+The scan and the implementations come from a second automated agent. A review thread read every diff and its evidence before acceptance, and the lead developer read every product diff before taking it over. This is the project's own work, not independent review.
+
+Host: Linux x86_64 (Ubuntu 26.04, 32 logical CPUs), shared with other agents.
+
+## How the changes are supported
+
+None of these changes claims a speed gain. Each is supported by a deterministic count in separately built programs and by a test that compares results and errors with the previous behaviour at the exact limit and one byte or one item beyond it. Heap figures compare A (the base), A2 (a separately compiled copy of the base, which must count the same as A) and B (the change); `SQLITEPREP1` counts statement preparations on the base and the change with the same instrumented rusqlite. Every change has a deliberately wrong variant that passes the old tests and fails the new one. The scan report with all 13 candidates is in [corescan2](evidence-2026-12-03/corescan2/CORESCAN2-10c1493.md); the hand-overs with the counts and the checksums of the original files are below `evidence-2026-12-03/`, one folder per change.
+
+| Change | Commit | Count (A = A2 → B) | Evidence |
+| --- | --- | --- | --- |
+| Stored entries validated by counting their bytes (`STOREVAL1`) | `2a716d1` | 256 entries: memory snapshot 9,526 → 5,430 allocations, SQLite snapshot 10,047 → 5,951, disk-index export 7,179 → 5,131, integrity check 7,685 → 5,637 | [storeval1](evidence-2026-12-03/storeval1/handover.de.md) |
+| Evidence scan stops after the key's votes (`FEEDBACKEV1`) | `a7686e5` | unknown key: 128 → 0 ledger events visited | hand-over pending |
+| Query normalized once per feedback batch (`FEEDBACKQ1`) | `57ed516`, `241804a`, `1545285` | 128 documents: 128 → 1 normalizations and query hashes | [feedbackq1](evidence-2026-12-03/feedbackq1/handover.de.md) |
+| SQLite statements prepared once per batch (`SQLITEPREP1`) | `45c50d8` | 256 changes: 260 → 5 statement preparations | [sqliteprep1](evidence-2026-12-03/sqliteprep1/handover.de.md) |
+| Evidence receipts streamed and borrowed (`FRESHEXPORT1`) | `53ab0ce` | receipt over 64 sourced facts: export 661 → 13 allocations, peak 61,816 → 39,488 bytes | [freshexport1](evidence-2026-12-03/freshexport1/handover.de.md) |
+| Feedback ledger exported without copies (`FEEDBACKJSON1`) | `2b377d7` | 1,000 events: 4,013 → 16 allocations, peak 512,144 → 262,144 bytes | [feedbackjson1](evidence-2026-12-03/feedbackjson1/handover.de.md) |
+
+## Small costs that remain
+
+- The export of an empty evidence receipt needs one more allocation (+49 requested bytes, +50 bytes peak), and the export of an empty feedback ledger needs 4 instead of 1 allocation (peak 128 → 64 bytes; with a limit one byte too small 8 instead of 1, peak 128 → 187 bytes), because the bounded writer starts with an empty buffer.
+- A larger start capacity for that buffer (`BWCAP1`) was counted for all its users and closed without adoption under the rule fixed before the count: the empty feedback ledger would request 128 instead of 120 bytes and peak at 128 instead of 64.
+
+## Checks
+
+To be completed on the release commit. On the branch so far:
+
+- Quick candidate run `20261203T220240Z-fd21e1ea` on `71faf5d` (all changes above except `FEEDBACKJSON1`): 275 default and 1,058 all-feature tests, Clippy, contracts, test control, PDF backend. The checkout had no earlier run record, so no risk-triggered fuzz short run was selected; `fuzz-knowledge/short` is due on the head.
+- Each change passed its own quick candidate run on its own commit (run identities in the hand-overs).
+
+## Known limits
+
+- **One host.** All counts and tests ran on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
+- **No timing claims.** The changes remove allocations, copies, preparations and scans; their effect on wall time was not measured.
+- **Independent review** stands at 0 of 50.

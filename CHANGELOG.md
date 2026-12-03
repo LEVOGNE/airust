@@ -2,7 +2,7 @@
 
 ## 0.6.14 — unreleased
 
-Further removal of avoidable work found by a read-only scan of the modules no earlier scan had covered. Each change keeps results, errors and their order and is supported by a deterministic count; none claims a speed gain. Heap figures compare the base, a separately compiled copy of it and the change; `SQLITEPREP1` counts statement preparations on the base and the change with the same instrumented rusqlite.
+Further removal of avoidable work found by a read-only scan of the modules no earlier scan had covered. Each change keeps results, errors and their order and is supported by a deterministic count; none claims a speed gain. Heap figures compare the base, a separately compiled copy of it and the change; `SQLITEPREP1` counts statement preparations on the base and the change with the same instrumented rusqlite. Details and limits are in the [validation record](docs/validation-0.6.14/README.md).
 
 - **Storage, snapshot and disk-index validation count the bytes of entries they only check (`storage`, `snapshots`, `disk-index`).** These paths built and discarded the JSON text of every entry; they now count the encoded bytes with the same limit (256 entries, DHAT: memory snapshot 9,526 → 5,430 allocations, SQLite snapshot 10,047 → 5,951, disk-index export 7,179 → 5,131, integrity check 7,685 → 5,637; each peak 64 bytes lower). `read_snapshot` still counts every entry of a foreign backend itself. Errors, limits and data are unchanged.
 - **`FeedbackLedger::evidence` stops scanning once all votes recorded for the key have been found (`feedback`).** An unknown key no longer scans the ledger. Results, order and `truncated` are unchanged.
