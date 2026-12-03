@@ -408,3 +408,181 @@ fn bounded_export_pages_preserve_records_and_reject_mixed_generations() {
         Err(DiskError::Conflict)
     ));
 }
+
+#[test]
+fn borrowed_batch_staging_keeps_rows_errors_and_rollbacks() {
+    use std::collections::BTreeMap;
+    let folder = tempfile::tempdir().unwrap();
+    let mut db = DiskIndex::open(
+        folder.path().join("index.db"),
+        "n",
+        DiskOptions::new(300, 1 << 20, 64).unwrap(),
+    )
+    .unwrap();
+    let mut model: BTreeMap<String, KnowledgeEntry> = BTreeMap::new();
+    let contents = |db: &mut DiskIndex| {
+        let revision = db.revision().unwrap();
+        let mut rows = Vec::new();
+        let mut cursor = None;
+        loop {
+            let page = db.page(&revision, cursor.as_deref(), 1000).unwrap();
+            rows.extend(
+                page.entries
+                    .iter()
+                    .map(|e| serde_json::to_string(e).unwrap()),
+            );
+            cursor = page.next_after;
+            if cursor.is_none() {
+                break;
+            }
+        }
+        rows
+    };
+    let expected = |model: &BTreeMap<String, KnowledgeEntry>| {
+        model
+            .values()
+            .map(|e| serde_json::to_string(e).unwrap())
+            .collect::<Vec<_>>()
+    };
+    let delete = |id: &str| StoreChange::Delete(id.into());
+    let entry = |id: &str, text: &str| {
+        KnowledgeEntry::new(id, text).with_metadata(serde_json::json!({"källa": id, "n": 1.5}))
+    };
+    let batches: Vec<Vec<StoreChange>> = vec![
+        (0..256)
+            .map(|i| StoreChange::Put(entry(&format!("id{i:03}"), &format!("Häuser {i} 東京"))))
+            .collect(),
+        vec![
+            delete("id000"),
+            delete("absent"),
+            StoreChange::Put(entry("id001", &"lang ".repeat(2000))),
+            StoreChange::Put(entry("neu/é", "Grüße")),
+        ],
+        (0..40)
+            .map(|i| {
+                let id = format!("id{:03}", 2 + i);
+                if i % 2 == 0 {
+                    delete(&id)
+                } else {
+                    StoreChange::Put(entry(&id, "ersetzt Häuser"))
+                }
+            })
+            .collect(),
+    ];
+    for changes in &batches {
+        let before = db.revision().unwrap();
+        let after = db.apply(&before, changes, &DiskWork::default()).unwrap();
+        assert_eq!(after.generation(), before.generation() + 1);
+        for change in changes {
+            match change {
+                StoreChange::Put(e) => {
+                    model.insert(e.id.clone(), e.clone());
+                }
+                StoreChange::Delete(id) => {
+                    model.remove(id);
+                }
+            }
+        }
+        assert_eq!(contents(&mut db), expected(&model));
+    }
+    let hits = db
+        .search("ersetzt", &DiskSearchOptions::new(100).unwrap())
+        .unwrap();
+    assert_eq!(hits.hits().len(), 20);
+    for (query, found) in [("källa", 0), ("東京", 214), ("grüße", 1)] {
+        let hits = db
+            .search(query, &DiskSearchOptions::new(1000).unwrap())
+            .unwrap();
+        assert_eq!(hits.hits().len(), found, "{query}");
+    }
+    let current = db.revision().unwrap();
+    let stale = db
+        .apply(
+            &current,
+            &[StoreChange::Put(entry("later", "x"))],
+            &DiskWork::default(),
+        )
+        .unwrap();
+    model.insert("later".into(), entry("later", "x"));
+    let stable = contents(&mut db);
+    for (changes, wanted) in [
+        (
+            vec![
+                StoreChange::Put(entry("dup", "a")),
+                StoreChange::Put(entry("dup", "b")),
+            ],
+            "duplicate batch ID",
+        ),
+        (
+            vec![StoreChange::Put(entry("dup", "a")), delete("dup")],
+            "delete/batch ID",
+        ),
+        (
+            vec![delete(" "), StoreChange::Put(entry("ok", "a"))],
+            "delete/batch ID",
+        ),
+    ] {
+        let error = db
+            .apply(&current, &changes, &DiskWork::default())
+            .unwrap_err();
+        assert!(
+            matches!(error, DiskError::Invalid(message) if message == wanted),
+            "{error:?}"
+        );
+        assert_eq!(db.revision().unwrap(), stale);
+    }
+    let error = db
+        .apply(
+            &current,
+            &[
+                StoreChange::Put(entry("dup", "a")),
+                StoreChange::Put(entry("dup", &"x".repeat(1024 * 1024 + 1))),
+            ],
+            &DiskWork::default(),
+        )
+        .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            DiskError::Storage(airust::storage::StorageError::Limit("entry text bytes"))
+        ),
+        "{error:?}"
+    );
+    assert!(matches!(
+        db.apply(
+            &current,
+            &[StoreChange::Put(entry("fresh", "a"))],
+            &DiskWork::default()
+        ),
+        Err(DiskError::Conflict)
+    ));
+    let free = 300 - model.len();
+    let overflow = (0..free + 1)
+        .map(|i| StoreChange::Put(entry(&format!("over{i:03}"), "voll")))
+        .collect::<Vec<_>>();
+    assert!(matches!(
+        db.apply(&stale, &overflow, &DiskWork::default()),
+        Err(DiskError::Limit(_))
+    ));
+    assert_eq!(db.revision().unwrap(), stale);
+    assert_eq!(contents(&mut db), stable);
+    assert_eq!(stable, expected(&model));
+    #[cfg(feature = "execution")]
+    {
+        use airust::execution::*;
+        let token = CancellationToken::new();
+        token.cancel();
+        let work = DiskWork::default().with_control(WorkControl::new(token));
+        assert!(matches!(
+            db.apply(
+                &stale,
+                &[delete("id001"), StoreChange::Put(entry("x", "y"))],
+                &work
+            ),
+            Err(DiskError::Execution(ExecutionError::Cancelled))
+        ));
+        assert_eq!(db.revision().unwrap(), stale);
+        assert_eq!(contents(&mut db), stable);
+    }
+    db.integrity_check(&DiskWork::default()).unwrap();
+}

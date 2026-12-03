@@ -297,19 +297,19 @@ impl DiskIndex {
                     bytes = bytes
                         .checked_add(body.len())
                         .ok_or(DiskError::Limit("batch bytes"))?;
-                    if !seen.insert(e.id.clone()) {
+                    if !seen.insert(e.id.as_str()) {
                         return Err(DiskError::Invalid("duplicate batch ID"));
                     }
-                    staged.push((e.id.clone(), Some((body, e.text.clone()))));
+                    staged.push((e.id.as_str(), Some((body, e.text.as_str()))));
                 }
                 StoreChange::Delete(id) => {
-                    if id.trim().is_empty() || id.len() > 4096 || !seen.insert(id.clone()) {
+                    if id.trim().is_empty() || id.len() > 4096 || !seen.insert(id.as_str()) {
                         return Err(DiskError::Invalid("delete/batch ID"));
                     }
                     bytes = bytes
                         .checked_add(id.len())
                         .ok_or(DiskError::Limit("batch bytes"))?;
-                    staged.push((id.clone(), None));
+                    staged.push((id.as_str(), None));
                 }
             }
             if bytes > self.options.limits.max_batch_bytes() {
@@ -333,7 +333,7 @@ impl DiskIndex {
             let old: Option<(i64, i64)> = tx
                 .query_row(
                     "SELECT rowid,length(CAST(body AS BLOB))FROM records WHERE id=?1",
-                    [&id],
+                    [id],
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()?;
@@ -364,7 +364,7 @@ impl DiskIndex {
                     .checked_add(body.len() as u64)
                     .ok_or(DiskError::Limit("encoded bytes"))?;
                 check_limits(&state, &self.options)?;
-                let terms = crate::text::normalize(&text);
+                let terms = crate::text::normalize(text);
                 if terms.len() > 4 * 1024 * 1024 {
                     return Err(DiskError::Limit("normalized text bytes"));
                 }
