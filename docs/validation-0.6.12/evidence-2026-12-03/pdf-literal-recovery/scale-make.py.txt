@@ -1,0 +1,33 @@
+import sys
+from pathlib import Path
+
+
+class Pdf:
+    def __init__(self, content):
+        self.content = content
+
+    def bytes(self):
+        objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+                b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+                b"<< /Length %d >>\nstream\n" % len(self.content) + self.content + b"\nendstream",
+                b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+        data = bytearray(b"%PDF-1.4\n")
+        offsets = []
+        for n, o in enumerate(objs, 1):
+            offsets.append(len(data))
+            data += b"%d 0 obj\n" % n + o + b"\nendobj\n"
+        x = len(data)
+        data += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+        for off in offsets:
+            data += b"%010d 00000 n \n" % off
+        data += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+        return bytes(data)
+
+
+if __name__ == "__main__":
+    out = Path(sys.argv[1])
+    for n in (2000, 4000, 8000, 16000, 32000):
+        content = b"BT /F1 12 Tf 72 700 Td (start of page) Tj ET\n" + b"( " * n + b"\nBT /F1 12 Tf 72 680 Td (end of page) Tj ET"
+        (out / f"stray-{n}.pdf").write_bytes(Pdf(content).bytes())
+    (out / "control.pdf").write_bytes(Pdf(b"BT /F1 12 Tf 72 700 Td (start of page) Tj ET\nBT /F1 12 Tf 72 680 Td (end of page) Tj ET").bytes())

@@ -526,11 +526,37 @@
         1
       ],
       "name": "Quadratic rescans of unterminated strings in the PDF backend's content parser",
-      "status": "found_by_fuzzing_blocks_0.6.12_fix_in_progress",
+      "status": "fixed_in_backend_0.3.6_for_0.6.12",
       "observed": "2026-12-03, quick candidate run 20261202T230001Z-ea001c07 on 66f45d1: fuzz-pdf/short retained a slow unit (11,391 bytes, one page; 7.1 to 7.4 s per run under ASAN on a quiet host, about 165 ms per call in a release build). The PDF path is unchanged since v0.6.11, so the finding is old. Cause, located by the analysis agent: after a literal-string scan fails to find its closing parenthesis, the content parser skips one byte and tries again, and the fast parser (content/parser.rs parse_literal_string_fast) and the lexer (lexer.rs parse_literal_string) each scan to the end of the stream again; text-span extraction and character extraction repeat the parse. About 94 million failed-scan iterations for 16,384 decoded content bytes, against 32 for a harmless control of the same size. The existing limits (consecutive errors, operators) do not bound the sum, so the work grows with the square of the stream length; the web terminal accepts PDF uploads of up to 8 MB, and a Flate stream may expand to 256 MB.",
       "decision": "2026-12-03, lead developer: no error on exhaustion. A per-stream counter of failed delimiter scans keeps today's recovery below 16 times the stream length plus 65,536 iterations; beyond it the next failed scan ends the stream regularly, as if the string ran to its end. Well-formed streams and inputs below the bound give byte-identical text; total work becomes linear. Change in the copied backend with provenance records, published as airust-pdf-backend 0.3.6, then AIRust against it.",
+      "fixed": "Branch commit aa1bd643 of the analysis agent, on work-0.6.12 as fdea804, version commit 6676b0d (backend 0.3.6). As decided: per-traversal allowance of 16 times the stream length plus 65,536 failed-scan steps covering literal and hex strings, arrays, dictionaries, inline images and operand runs; exhaustion ends the stream regularly. 17 page texts of the 14 reference PDFs byte-identical; the fuzzing input gives 50 instead of 57 bytes. Constructed pages of 4 to 64 KB: counted steps linear and just above the allowance, previous backend 6.2 to 730.7 ms per call, new 1.0 to 2.8 ms (plausibility only). Quick candidate run 20261203T001917Z-e5df3d8a and fuzz-pdf/short 20261203T001919Z-5c4041ba on the branch passed. Not compared: the historical malformed set and the large manuals, which are not on this host.",
       "evidence": [
-        "local-lab/fuzz-pdf-slow/ (input, probe, traces)"
+        "docs/validation-0.6.12/evidence-2026-12-03/pdf-literal-recovery/",
+        "crates/airust-pdf-backend/tests/regressions.rs"
+      ]
+    },
+    {
+      "id": "CORESCAN1",
+      "priority": "P2",
+      "category": 8,
+      "also_categories": [
+        2
+      ],
+      "name": "Read-only scan of MCP, document intake and snapshots for avoidable work",
+      "status": "three_accepted_for_0.6.12_three_recorded",
+      "source": "Analysis agent, 2026-12-02, read on work-0.6.12 at 7e56e90; effects derived from the code, then counted with DHAT in separately built programs.",
+      "adopted": [
+        "MEMSAVE1 (bcddc07d, as b2e4bac): memory snapshots serialized in place; allocations per write of 2,048 records 8,414 to 29 (no claims) and 36,063 to 30 (four claims); heap above the level before the call 1,960,329 to 1,572,864 and 3,827,542 to 2,621,440 bytes; bytes identical; quick candidate run 20261202T230350Z-6b011b0e.",
+        "MEMLOADSET1 (c89c3322, as cbbc155): sorted ID sequences compared instead of a temporary set; 191 fewer allocations (103,552 bytes) per load of 2,048 records; errors and order unchanged; 11.5 s under Miri; quick candidate run 20261202T233043Z-eec60ff6.",
+        "PDFCLEAN1 (7b676f62, as 943245e): cleaning keeps unchanged text; two allocations and 8,704 to 9,472 bytes less per page of 4.4 KB, peak heap 256 bytes higher where the line-break rule matches; output identical; quick candidate run 20261202T231416Z-d95dfe3b."
+      ],
+      "recorded_not_acted_on": [
+        "pdf2kb and KnowledgeBase::save build the complete pretty JSON before writing it: a streaming writer would save one buffer of the file size, but changes the I/O failure contract, to be decided separately.",
+        "McpServer::new serializes each entry's metadata only to count its bytes: small effect at start-up.",
+        "Cache loading checks source IDs and character lengths twice (decoder and prepare_cached_documents): one text pass and a temporary ID set, but the error order has to be kept."
+      ],
+      "evidence": [
+        "docs/validation-0.6.12/evidence-2026-12-03/core-counts/"
       ]
     },
     {

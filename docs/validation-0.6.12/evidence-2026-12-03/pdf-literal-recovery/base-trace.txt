@@ -1,0 +1,33 @@
+       0.197 ms airust_pdf_backend::document Regular xref parsing failed: Invalid cross-reference table, attempting reconstruction
+       0.237 ms airust_pdf_backend::xref_reconstruction Reconstructing xref table by scanning file...
+       1.193 ms airust_pdf_backend::xref_reconstruction Reconstructed xref with 18 objects
+       1.560 ms airust_pdf_backend::xref_reconstruction Successfully parsed trailer dictionary (last /Root-bearing occurrence)
+       1.565 ms airust_pdf_backend::document Successfully reconstructed xref table
+from_bytes 1.576038ms ok true
+page_count 31.82µs -> Some(1)
+       1.731 ms airust_pdf_backend::decoders::flate FlateDecode partial recovery: extracted 16384 bytes before corruption: corrupt deflate stream
+       1.748 ms airust_pdf_backend::document Object 8 not in xref table. Total entries: 11. First 20 objects: [11, 5, 2, 7, 14, 12, 13, 1, 4, 3, 6]
+       1.750 ms airust_pdf_backend::document Object 8 gen 0 not found (xref + file scan failed), treating as Null per §7.3.10
+       1.759 ms airust_pdf_backend::document Failed to load font 'F1.0': Failed to parse object at byte 0: Font object is not a dictionary. Text using this
+       1.762 ms airust_pdf_backend::document Object 9 not in xref table. Total entries: 11. First 20 objects: [11, 5, 2, 7, 14, 12, 13, 1, 4, 3, 6]
+       1.764 ms airust_pdf_backend::document Object 9 gen 0 not found (xref + file scan failed), treating as Null per §7.3.10
+       1.766 ms airust_pdf_backend::document Failed to load font 'F2.0': Failed to parse object at byte 0: Font object is not a dictionary. Text using this
+       1.768 ms airust_pdf_backend::document Object 10 not in xref table. Total entries: 11. First 20 objects: [11, 5, 2, 7, 14, 12, 13, 1, 4, 3, 6]
+       1.770 ms airust_pdf_backend::document Object 10 gen 0 not found (xref + file scan failed), treating as Null per §7.3.10
+       1.773 ms airust_pdf_backend::document Failed to load font 'F3.0': Failed to parse object at byte 0: Font object is not a dictionary. Text using this
+       1.814 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 10 bytes, using Latin-1 fallback (PDF spec compliant)
+       1.826 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 38 bytes, using Latin-1 fallback (PDF spec compliant)
+      60.513 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 0 bytes, using Latin-1 fallback (PDF spec compliant)
+      77.104 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 3 bytes, using Latin-1 fallback (PDF spec compliant)
+      77.484 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 3 bytes, using Latin-1 fallback (PDF spec compliant)
+      77.765 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 0 bytes, using Latin-1 fallback (PDF spec compliant)
+      78.272 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 3 bytes, using Latin-1 fallback (PDF spec compliant)
+      78.539 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 3 bytes, using Latin-1 fallback (PDF spec compliant)
+      78.846 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 3 bytes, using Latin-1 fallback (PDF spec compliant)
+      79.263 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 0 bytes, using Latin-1 fallback (PDF spec compliant)
+      79.787 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 3 bytes, using Latin-1 fallback (PDF spec compliant)
+      79.801 ms airust_pdf_backend::fonts::unicode_decode ⚠️  No font provided for 3 bytes, using Latin-1 fallback (PDF spec compliant)
+     158.948 ms airust_pdf_backend::pipeline::reading_order::xycut XY-cut: horizontal projection width 351792 exceeds MAX_PROJECTION_SIZE 100000, skipping region (degenerate CTM
+extract_text page 0 attempt 0 157.421266ms -> 57 bytes
+     159.078 ms airust_pdf_backend::pipeline::reading_order::xycut XY-cut: horizontal projection width 351792 exceeds MAX_PROJECTION_SIZE 100000, skipping region (degenerate CTM
+extract_text page 0 attempt 1 71.25µs -> 57 bytes

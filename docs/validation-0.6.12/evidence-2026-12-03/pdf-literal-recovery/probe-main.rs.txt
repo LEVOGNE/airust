@@ -1,0 +1,95 @@
+use airust::{PdfImportLimits, PdfLoader};
+use std::time::Instant;
+
+struct Probe;
+
+impl Probe {
+    fn run(path: &str) {
+        let path = std::path::Path::new(path);
+        let limits = PdfImportLimits::new(262_144, 32, 1_048_576, 256).expect("pdf limits");
+        let loader = PdfLoader::new().with_limits(limits);
+        let start = Instant::now();
+        let pages = loader.extract_pages_from_pdf(path);
+        println!(
+            "extract {:?} -> {}",
+            start.elapsed(),
+            match &pages {
+                Ok(pages) => format!("{} pages", pages.len()),
+                Err(error) => format!("error: {error}"),
+            }
+        );
+        let start = Instant::now();
+        let preview = loader.preview_pages_from_pdf(path, 2);
+        println!("preview {:?} -> ok {}", start.elapsed(), preview.is_ok());
+        let start = Instant::now();
+        let examples = loader.pdf_to_training_examples(path);
+        println!(
+            "examples {:?} -> {}",
+            start.elapsed(),
+            match &examples {
+                Ok(examples) => format!("{} examples", examples.len()),
+                Err(error) => format!("error: {error}"),
+            }
+        );
+    }
+}
+
+struct Trace {
+    start: Instant,
+}
+
+impl log::Log for Trace {
+    fn enabled(&self, _: &log::Metadata) -> bool {
+        true
+    }
+
+    fn log(&self, record: &log::Record) {
+        if record.target() != "airust_pdf_backend::scan_budget" {
+            return;
+        }
+        let text = record.args().to_string();
+        println!("  {:>10.3} ms {} {}", self.start.elapsed().as_secs_f64() * 1e3, record.target(), &text[..text.len().min(110)]);
+    }
+
+    fn flush(&self) {}
+}
+
+struct Phases;
+
+impl Phases {
+    fn run(path: &str) {
+        let bytes = std::fs::read(path).unwrap();
+        if std::env::args().nth(3).as_deref() == Some("trace") {
+            log::set_boxed_logger(Box::new(Trace { start: Instant::now() })).unwrap();
+            log::set_max_level(log::LevelFilter::Trace);
+        }
+        let start = Instant::now();
+        let doc = pdf_oxide::PdfDocument::from_bytes(bytes);
+        println!("from_bytes {:?} ok {}", start.elapsed(), doc.is_ok());
+        let Ok(doc) = doc else { return };
+        let start = Instant::now();
+        let count = doc.page_count();
+        println!("page_count {:?} -> {:?}", start.elapsed(), count.as_ref().ok());
+        for page in 0..count.unwrap_or(0) {
+            for attempt in 0..2 {
+                let start = Instant::now();
+                let text = doc.extract_text(page);
+                println!(
+                    "extract_text page {page} attempt {attempt} {:?} -> {}",
+                    start.elapsed(),
+                    match &text {
+                        Ok(text) => format!("{} bytes", text.len()),
+                        Err(error) => format!("error: {error}"),
+                    }
+                );
+            }
+        }
+    }
+}
+
+fn main() {
+    if std::env::args().nth(2).as_deref() == Some("phases") {
+        return Phases::run(&std::env::args().nth(1).unwrap());
+    }
+    Probe::run(&std::env::args().nth(1).expect("usage: probe <pdf>"));
+}
