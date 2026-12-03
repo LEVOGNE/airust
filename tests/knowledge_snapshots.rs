@@ -28,6 +28,9 @@ fn training_restore_covers_legacy_json_unicode_and_malformed_inputs() {
         br#"{"examples":[]}"#,
         "Straße 東京 🦀".as_bytes(),
         &[0xFF, 0, 0xA7],
+        &[0x08, 0x22],
+        &[0x03, 0x22],
+        &[0x0b, 0x19],
     ] {
         fuzz_knowledge::KnowledgeCampaign::exercise(input);
     }

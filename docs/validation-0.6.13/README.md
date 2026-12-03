@@ -53,6 +53,9 @@ To be completed on the release commit. On the branch so far:
 
 - Full profile `20261203T073148Z-48b387b9` on `de81d4e`, every check fresh: 275 default and 1,044 all-feature tests, the complete `test.sh` (1,621 test passes), Rust 1.89, the PDF backend checks, deep fuzzing of the knowledge, lexical, memory and model-worker targets, and seven Miri groups.
 - Quick candidate run `20261203T091448Z-f1d9be29` on `fa35814`; all 14 Miri groups on `fa35814` (nightly runs `20261203T092826Z-a2014ec2` and `20261203T095835Z-271a4607`).
+- Quick candidate run `20261203T200616Z-0ff4f06a` on `c46adc7` (the preview path check, the save test and the three fuzzing additions): 275 default and 1,049 all-feature tests, fuzz short runs of the lexical, knowledge and PDF targets.
+- Quick candidate run `20261203T204738Z-2b4ab453` on `89811ed` (with `FUZZMCP1` and `WEBSAVE1`) failed in `fuzz-knowledge/short` with a libFuzzer timeout: a 3-byte input waited more than 10 seconds in `fsync` of a durable save while the shared disk was busy. Every other check of the run passed (275 and 1,052 tests, the short concurrency suite, five fuzz short runs). The repeat `20261203T214449Z-b73ff818` on `47cd007` (one Markdown file later) passed, including all six fuzz short runs; Miri `core-heavy`, `pilot` and `stability-state` passed on `47cd007` in `20261203T220139Z-f64be272`.
+- `FUZZRATE1` (`99d6953`) was checked by the analysis agent in quick `20261203T221354Z-5dbb8b6f` and Miri `training-properties` on its own commit; the deep checks of the release head follow.
 - Branch CI on Linux and macOS: every test passed; `cargo package` stops until `airust-pdf-backend` 0.3.6 is in the registry.
 
 ## Not part of this version
@@ -63,4 +66,6 @@ To be completed on the release commit. On the branch so far:
 
 - **One host.** All counts and tests ran on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
 - **No timing claims.** The changes remove allocations, copies, statements and scans; their effect on wall time was not measured.
+- **Web save status code.** The save route answers 400 for every `FileTooLarge` error, so a file-size limit of the operating system below 64 MiB (for example `RLIMIT_FSIZE`) is also reported as 400; the message that the existing file is unchanged stays correct. No second error path was added for this edge case.
+- **Fuzzing on a busy disk.** The knowledge campaign saves durably for every valid input. On the shared host's rotating disk under load one input of 3 bytes took over 10 seconds in `fsync`, and the quick run `20261203T204738Z-2b4ab453` failed with a timeout in `fuzz-knowledge/short`. The repeat `20261203T214449Z-b73ff818` passed; the campaign is changed for this version so that the successful durable save runs only for a fixed share of inputs (`FUZZRATE1`).
 - **Independent review** stands at 0 of 50.
