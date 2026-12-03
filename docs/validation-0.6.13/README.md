@@ -63,4 +63,6 @@ To be completed on the release commit. On the branch so far:
 
 - **One host.** All counts and tests ran on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
 - **No timing claims.** The changes remove allocations, copies, statements and scans; their effect on wall time was not measured.
+- **Web save status code.** The save route answers 400 for every `FileTooLarge` error, so a file-size limit of the operating system below 64 MiB (for example `RLIMIT_FSIZE`) is also reported as 400; the message that the existing file is unchanged stays correct. No second error path was added for this edge case.
+- **Fuzzing on a busy disk.** The knowledge campaign saves durably for every valid input. On the shared host's rotating disk under load one input of 3 bytes took over 10 seconds in `fsync`, and the quick run `20261203T204738Z-2b4ab453` failed with a timeout in `fuzz-knowledge/short`. The repeat `20261203T214449Z-b73ff818` passed; the campaign is changed for this version so that the successful durable save runs only for a fixed share of inputs (`FUZZRATE1`).
 - **Independent review** stands at 0 of 50.
