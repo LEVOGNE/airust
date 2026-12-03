@@ -16,6 +16,10 @@ pub struct LexicalCampaign;
 
 impl LexicalCampaign {
     pub fn exercise(data: &[u8]) {
+        if let Some(query) = data.strip_prefix(b"?") {
+            TextQueries::run(query);
+            return;
+        }
         let mut input = Input::new(data);
         ParsedCorpus::run(&mut input);
         SparseScore::run();
@@ -777,6 +781,88 @@ impl CacheProbe {
                 let mut kept = entries;
                 assert!(cache.load(&mut kept).is_err());
             }
+        }
+    }
+}
+
+struct TextQueries;
+
+impl TextQueries {
+    const DOCUMENTS: [(&str, &str); 3] = [
+        ("one", "café rot rot rot grün"),
+        ("two", "rot grün café"),
+        ("three", "grün rot café rot"),
+    ];
+    const WORDS: [&str; 4] = ["rot", "grün", "café", "fern"];
+
+    fn run(data: &[u8]) {
+        let index = TextIndex::from_entries(
+            AnalyzerConfig::default(),
+            Self::DOCUMENTS.map(|(id, text)| KnowledgeEntry::new(id, text)),
+        )
+        .unwrap();
+        let data = &data[..data.len().min(256)];
+        let raw = String::from_utf8_lossy(data);
+        let mut input = Input::new(data);
+        let phrase_len = 1 + usize::from(input.byte() % 3);
+        let free_len = usize::from(input.byte() % 3);
+        let mut next_word = || Self::WORDS[usize::from(input.byte() % 4)];
+        let phrase: Vec<_> = (0..phrase_len).map(|_| next_word()).collect();
+        let free: Vec<_> = (0..free_len).map(|_| next_word()).collect();
+        let query = format!("\"{}\" {}", phrase.join(" "), free.join(" "));
+
+        for operator in [TermOperator::Any, TermOperator::All] {
+            let options = TextSearchOptions::new(Self::DOCUMENTS.len()).with_operator(operator);
+            if let Ok(hits) = index.search(&raw, &options) {
+                for hit in hits {
+                    for evidence in hit.phrases {
+                        for span in evidence.spans {
+                            assert!(span.start < span.end);
+                            assert!(hit.entry.text.get(span.start..span.end).is_some());
+                        }
+                    }
+                }
+            }
+
+            let hits = index.search(&query, &options).unwrap();
+            let mut expected_count = 0;
+            for (id, text) in Self::DOCUMENTS {
+                let words: Vec<_> = text.split_whitespace().collect();
+                let accepts_free = free.is_empty()
+                    || match operator {
+                        TermOperator::Any => free.iter().any(|term| words.contains(term)),
+                        TermOperator::All => free.iter().all(|term| words.contains(term)),
+                        _ => unreachable!(),
+                    };
+                let expected: Vec<_> = words
+                    .windows(phrase.len())
+                    .enumerate()
+                    .filter(|(_, window)| *window == phrase.as_slice())
+                    .map(|(i, window)| {
+                        let start: usize = words[..i].iter().map(|word| word.len() + 1).sum();
+                        let len =
+                            window.iter().map(|word| word.len()).sum::<usize>() + window.len() - 1;
+                        (start, start + len)
+                    })
+                    .collect();
+                let hit = hits.iter().find(|hit| hit.entry.id == id);
+                if !accepts_free || expected.is_empty() {
+                    assert!(hit.is_none());
+                    continue;
+                }
+                expected_count += 1;
+                let evidence = &hit.expect("known phrase match").phrases;
+                assert_eq!(evidence.len(), 1);
+                assert_eq!(evidence[0].terms, phrase);
+                assert!(!evidence[0].truncated);
+                let actual: Vec<_> = evidence[0]
+                    .spans
+                    .iter()
+                    .map(|span| (span.start, span.end))
+                    .collect();
+                assert_eq!(actual, expected);
+            }
+            assert_eq!(hits.len(), expected_count);
         }
     }
 }
