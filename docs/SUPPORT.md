@@ -70,7 +70,7 @@ Compatibility paths preserve existing callers. They are not silently removed. Th
 
 The application owns durable storage, source acquisition and authorization. Scope filters do not implement accounts. MCP exposes its complete loaded collection to the connected client. Native providers and damaged-document parsing retain the limits documented by their own contracts.
 
-The separately maintained PDF backend stays pinned at 0.3.5. Its exact source provenance, owned regressions, C ABI boundary and upstream replacement gates are in [PDF-MAINTENANCE.md](PDF-MAINTENANCE.md). Original knowledge, rejected trials and raw measurements are retained. Regenerable build output can be removed after its evidence is archived.
+The separately maintained PDF backend is pinned at 0.3.6. Its exact source provenance, owned regressions, C ABI boundary and upstream replacement gates are in [PDF-MAINTENANCE.md](PDF-MAINTENANCE.md). Original knowledge, rejected trials and raw measurements are retained. Regenerable build output can be removed after its evidence is archived.
 
 The 0.6 milestone preserves the existing public calls and readable versioned formats. Changes to an exposed format or incompatible call require a separately identified compatibility boundary and migration instructions. A development branch and CI results do not publish a new registry version.
 
