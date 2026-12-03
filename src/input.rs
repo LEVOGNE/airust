@@ -223,6 +223,14 @@ impl<W: io::Write> BoundedWriter<W> {
         limit: usize,
         inner: W,
     ) -> Result<Option<W>, serde_json::Error> {
+        Ok(Self::serialize_into(value, limit, inner)?.map(|writer| writer.inner))
+    }
+
+    fn serialize_into(
+        value: &impl serde::Serialize,
+        limit: usize,
+        inner: W,
+    ) -> Result<Option<Self>, serde_json::Error> {
         let mut writer = Self {
             inner,
             remaining: limit,
@@ -233,7 +241,17 @@ impl<W: io::Write> BoundedWriter<W> {
             return Ok(None);
         }
         result?;
-        Ok(Some(writer.inner))
+        Ok(Some(writer))
+    }
+}
+
+#[cfg(feature = "mcp")]
+impl BoundedWriter<io::Sink> {
+    pub(crate) fn serialized_len(
+        value: &impl serde::Serialize,
+        limit: usize,
+    ) -> Result<Option<usize>, serde_json::Error> {
+        Ok(Self::serialize_into(value, limit, io::sink())?.map(|writer| limit - writer.remaining))
     }
 }
 

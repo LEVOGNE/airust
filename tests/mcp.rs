@@ -947,3 +947,37 @@ async fn final_reply_budget_reports_error_progress_and_allows_recovery() {
     assert_eq!(data(&status)["read_only"], true);
     client.finish().await;
 }
+
+#[test]
+fn startup_counts_encoded_metadata_and_keeps_error_precedence() {
+    use airust::mcp::McpError;
+    let meta = json!({"ä\n": [null, true, {"東京": "🙂\t\"\\"}]});
+    let size = serde_json::to_vec(&meta).unwrap().len();
+    let mut entry = KnowledgeEntry::new("x", "ü");
+    entry.metadata = Some(meta);
+    let total = size + entry.id.len() + entry.text.len();
+    let run = |e: KnowledgeEntry, m, d| match McpServer::new(
+        [e],
+        [],
+        McpLimits {
+            max_metadata_bytes: m,
+            max_dataset_bytes: d,
+            ..Default::default()
+        },
+    ) {
+        Ok(_) => "ok",
+        Err(McpError::Data(message)) => message,
+        Err(error) => panic!("{error}"),
+    };
+    assert_eq!(run(entry.clone(), size, total), "ok");
+    assert_eq!(run(entry.clone(), size - 1, total), "metadata bytes");
+    assert_eq!(run(entry.clone(), size, total - 1), "total dataset bytes");
+    assert_eq!(run(entry.clone(), size - 1, total - 1), "metadata bytes");
+    assert_eq!(run(entry.clone(), 1, 1), "total dataset bytes");
+    let mut nested = json!(null);
+    for _ in 0..65 {
+        nested = json!([nested]);
+    }
+    entry.metadata = Some(nested);
+    assert_eq!(run(entry, 1, total), "metadata depth or node count");
+}

@@ -290,10 +290,11 @@ impl McpServer {
                 if !metadata_safe(meta) {
                     return Err(McpError::Data("metadata depth or node count"));
                 }
-                let encoded = bounded_json(meta, limits.max_metadata_bytes)
-                    .map_err(|_| McpError::Data("metadata encoding"))?
-                    .ok_or(McpError::Data("metadata bytes"))?;
-                add_size(&mut total, encoded.len(), limits.max_dataset_bytes)?;
+                let bytes =
+                    crate::input::BoundedWriter::serialized_len(meta, limits.max_metadata_bytes)
+                        .map_err(|_| McpError::Data("metadata encoding"))?
+                        .ok_or(McpError::Data("metadata bytes"))?;
+                add_size(&mut total, bytes, limits.max_dataset_bytes)?;
             }
             records.push(entry);
         }
