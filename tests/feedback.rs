@@ -54,6 +54,44 @@ fn duplicate_update_retract_preserve_revision_and_exact_document_version() {
     assert!(l.is_empty());
 }
 #[test]
+fn ledger_export_preserves_event_order_unicode_and_exact_byte_limit() {
+    let first = event("a", "scope", "q", "doc", Rating::Helpful);
+    let last = event("東京", "café\"\\", "é", "文", Rating::Unhelpful);
+    for (events, revision, ordered) in [
+        (vec![], 0, String::new()),
+        (
+            vec![last.clone(), first.clone()],
+            2,
+            format!(
+                "{},{}",
+                serde_json::to_string(&first).unwrap(),
+                serde_json::to_string(&last).unwrap()
+            ),
+        ),
+    ] {
+        let expected =
+            format!(r#"{{"schema_version":1,"revision":{revision},"events":[{ordered}]}}"#);
+        for max_bytes in [expected.len(), expected.len() - 1] {
+            let limits = FeedbackLimits::new(2, max_bytes).unwrap();
+            let mut ledger = FeedbackLedger::with_limits(limits);
+            for item in &events {
+                ledger.record(item.clone()).unwrap();
+            }
+            if max_bytes == expected.len() {
+                assert_eq!(ledger.to_json().unwrap(), expected);
+                let restored = FeedbackLedger::from_json(&expected, limits).unwrap();
+                assert_eq!(restored.to_json().unwrap(), expected);
+            } else {
+                assert!(matches!(
+                    ledger.to_json(),
+                    Err(FeedbackError::Limit("JSON bytes"))
+                ));
+            }
+        }
+    }
+}
+
+#[test]
 fn namespace_fingerprint_and_strict_roundtrip() {
     let mut l = FeedbackLedger::default();
     l.record(event(

@@ -129,10 +129,16 @@ pub struct FeedbackLedger {
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct LedgerData {
+struct LedgerData<T = Vec<FeedbackEvent>> {
     schema_version: u32,
     revision: u64,
-    events: Vec<FeedbackEvent>,
+    events: T,
+}
+struct EventSequence<'a>(&'a BTreeMap<String, FeedbackEvent>);
+impl Serialize for EventSequence<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.values())
+    }
 }
 impl FeedbackLedger {
     pub fn with_limits(limits: FeedbackLimits) -> Self {
@@ -231,13 +237,10 @@ impl FeedbackLedger {
         let data = LedgerData {
             schema_version: 1,
             revision: self.revision,
-            events: self.events.values().cloned().collect(),
+            events: EventSequence(&self.events),
         };
-        let json = serde_json::to_string(&data)?;
-        if json.len() > self.limits.json_bytes {
-            return Err(FeedbackError::Limit("JSON bytes"));
-        }
-        Ok(json)
+        crate::input::BoundedWriter::string(&data, self.limits.json_bytes)?
+            .ok_or(FeedbackError::Limit("JSON bytes"))
     }
     pub fn from_json(json: &str, limits: FeedbackLimits) -> Result<Self, FeedbackError> {
         if json.len() > limits.json_bytes {
