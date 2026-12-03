@@ -171,6 +171,7 @@ pub mod object;
 pub mod objstm;
 pub mod parser;
 // AIRust modification: bounded object-loading adapter; see UPSTREAM.md.
+mod airust_scan_budget;
 mod airust_small_object;
 /// Parser configuration options
 pub mod parser_config;

@@ -547,6 +547,9 @@ class FuzzRunner(CommandRunner):
                f"-artifact_prefix={artifacts}/", str(corpus)]
         if spec.get("seeds") and (workspace.root / spec["seeds"]).is_dir():
             run.append(str(workspace.root / spec["seeds"]))
+        backend_fixtures = workspace.root / "crates/airust-pdf-backend/tests/fixtures"
+        if spec["target"] == "pdf" and backend_fixtures.is_dir():
+            run.append(str(backend_fixtures))
         before = len(list(corpus.iterdir()))
         with open(log_path, "ab") as log:
             result, code = self.spawn(build, workspace.root, env, log, deadline)

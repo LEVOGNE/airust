@@ -12,3 +12,5 @@ The original C ABI module is opt-in through `c-api`; default Rust use exports no
 
 
 Maintained 0.3.5 changes also touch `src/extractors/text.rs`: propagate existing recursion/budget errors through Form processing, restore local state before propagation and avoid caching failed Form spans. Keep the existing ten-level/500-attempt limits. In `src/document.rs`, propagate fallback page-count recursion exhaustion rather than treating it as an empty branch. Existing public error types remain; no new exhaustive-enum variant is added. All three modified upstream files and the owned helper appear in `upstream.patch`; all 381 upstream source files remain identified by their original hashes.
+
+PDFLIT1 bounds recovery after unsuccessful delimiter scans in the content parser and lexer. Each content traversal owns its allowance, including when a Form invokes a nested traversal. Exhaustion finishes the current stream at its normal end and preserves operators already delivered. The upstream file hashes identify the original distribution; the maintained file hashes identify the local patch. Backend versioning is independent of this change.

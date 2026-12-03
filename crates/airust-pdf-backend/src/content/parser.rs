@@ -13,6 +13,7 @@
 //! ET
 //! ```
 
+use crate::airust_scan_budget::ScanBudget;
 use crate::content::operators::{Operator, TextElement};
 use crate::error::Result;
 use crate::object::Object;
@@ -105,13 +106,14 @@ fn push_operator_cap_warning() {
 /// Includes safety limits: bails out after `MAX_OPERATORS` operators or
 /// `MAX_CONSECUTIVE_ERRORS` consecutive parse failures.
 pub fn parse_content_stream(data: &[u8]) -> Result<Vec<Operator>> {
+    let _budget = ScanBudget::enter(data);
     let estimated_capacity = data.len() / 20;
     let mut operators = Vec::with_capacity(estimated_capacity.min(100_000));
     let mut input = data;
     let mut consecutive_errors: usize = 0;
 
     // Parse until we consume all input
-    while !input.is_empty() {
+    while !input.is_empty() && !ScanBudget::stopped() {
         // Skip whitespace
         if let Ok((rest, _)) = multispace0::<&[u8], nom::error::Error<&[u8]>>.parse(input) {
             input = rest;
@@ -174,6 +176,7 @@ pub fn parse_content_stream(data: &[u8]) -> Result<Vec<Operator>> {
 /// `Object::Real` for each numeric operand. Common operators like `m`, `l`, `c`,
 /// `re`, `cm`, `rg` are parsed entirely from raw bytes.
 pub fn parse_content_stream_paths_only(data: &[u8]) -> Result<Vec<Operator>> {
+    let _budget = ScanBudget::enter(data);
     let estimated_capacity = data.len() / 20;
     let mut operators = Vec::with_capacity(estimated_capacity.min(100_000));
     let len = data.len();
@@ -181,7 +184,7 @@ pub fn parse_content_stream_paths_only(data: &[u8]) -> Result<Vec<Operator>> {
     let mut operand_start: usize = 0;
     let mut consecutive_errors: usize = 0;
 
-    loop {
+    while !ScanBudget::stopped() {
         // Bulk-skip whitespace, digits, dots, signs
         while i < len && BYTE_CLASS[data[i] as usize] == SCAN_SKIP {
             i += 1;
@@ -413,7 +416,7 @@ pub fn parse_content_stream_paths_only(data: &[u8]) -> Result<Vec<Operator>> {
                 // Array — skip to matching ']'
                 i += 1;
                 let mut depth = 1u32;
-                while i < len && depth > 0 {
+                while i < len && depth > 0 && !ScanBudget::stopped() {
                     match data[i] {
                         b'[' => depth += 1,
                         b']' => depth -= 1,
@@ -481,13 +484,14 @@ pub fn parse_content_stream_paths_only(data: &[u8]) -> Result<Vec<Operator>> {
             this parser"
 )]
 pub fn parse_content_stream_text_only(data: &[u8]) -> Result<Vec<Operator>> {
+    let _budget = ScanBudget::enter(data);
     let estimated_capacity = data.len() / 40;
     let mut operators = Vec::with_capacity(estimated_capacity.min(50_000));
     let mut input = data;
     let mut consecutive_errors: usize = 0;
     let mut inside_text = false;
 
-    while !input.is_empty() {
+    while !input.is_empty() && !ScanBudget::stopped() {
         if let Ok((rest, _)) = multispace0::<&[u8], nom::error::Error<&[u8]>>.parse(input) {
             input = rest;
         }
@@ -561,7 +565,7 @@ pub fn parse_content_stream_text_only(data: &[u8]) -> Result<Vec<Operator>> {
                     // of the outer loop re-enters scan_graphics_region which returns
                     // the trigger via FoundBT / InlineImage / NeedFullParse.
                     let mut remaining = deferred_start;
-                    while remaining.len() > trigger_start.len() {
+                    while remaining.len() > trigger_start.len() && !ScanBudget::stopped() {
                         match parse_operator_with_operands(remaining) {
                             Ok((rest2, op)) => {
                                 operators.push(op);
@@ -1394,6 +1398,7 @@ pub fn parse_and_execute_text_only<F>(data: &[u8], mut handler: F) -> Result<()>
 where
     F: FnMut(Operator) -> Result<()>,
 {
+    let _budget = ScanBudget::enter(data);
     // For large streams (>256KB), use SIMD pre-scan to identify text regions.
     // This avoids byte-by-byte scanning of megabytes of path/color operators.
     if data.len() > 256 * 1024 {
@@ -1402,6 +1407,9 @@ where
                 PrescanResult::Empty => return Ok(()),
                 PrescanResult::Regions(regions) => {
                     for (start, end) in &regions {
+                        if ScanBudget::stopped() {
+                            break;
+                        }
                         parse_region_text_only(&data[*start..*end], &mut handler, false)?;
                     }
                     return Ok(());
@@ -1414,6 +1422,9 @@ where
                     // Each region is wrapped in SaveState/RestoreState so state
                     // from one region doesn't leak into the next.
                     for (i, (start, end)) in regions.iter().enumerate() {
+                        if ScanBudget::stopped() {
+                            break;
+                        }
                         let state = &region_states[i];
                         let (a, b, c, d, e, f) = state.ctm;
                         handler(Operator::SaveState)?;
@@ -1442,7 +1453,7 @@ where
     let mut inside_text = false;
     let mut op_count: usize = 0;
 
-    while !input.is_empty() {
+    while !input.is_empty() && !ScanBudget::stopped() {
         // Skip leading whitespace (inline — both fast parser and scan_graphics
         // also handle whitespace, but this covers the initial entry and error
         // recovery paths without nom overhead).
@@ -1527,7 +1538,7 @@ where
                     trigger_start,
                 } => {
                     let mut remaining = deferred_start;
-                    while remaining.len() > trigger_start.len() {
+                    while remaining.len() > trigger_start.len() && !ScanBudget::stopped() {
                         match parse_operator_with_operands(remaining) {
                             Ok((rest2, op)) => {
                                 handler(op)?;
@@ -1621,7 +1632,7 @@ where
         handler(op)
     };
 
-    while !input.is_empty() {
+    while !input.is_empty() && !ScanBudget::stopped() {
         while !input.is_empty() && input[0].is_ascii_whitespace() {
             input = &input[1..];
         }
@@ -1695,7 +1706,7 @@ where
                     trigger_start,
                 } => {
                     let mut remaining = deferred_start;
-                    while remaining.len() > trigger_start.len() {
+                    while remaining.len() > trigger_start.len() && !ScanBudget::stopped() {
                         match parse_operator_with_operands(remaining) {
                             Ok((rest2, op)) => {
                                 call(op, handler)?;
@@ -1750,12 +1761,13 @@ where
 /// `cm`, `q`, `Q`, `Do`, `BI`/`ID`/`EI` (inline images).
 /// All text and graphics drawing operators are skipped.
 pub fn parse_content_stream_images_only(data: &[u8]) -> Result<Vec<Operator>> {
+    let _budget = ScanBudget::enter(data);
     let mut operators = Vec::with_capacity(256);
     let mut input = data;
     let mut consecutive_errors: usize = 0;
     let mut inside_text = false;
 
-    while !input.is_empty() {
+    while !input.is_empty() && !ScanBudget::stopped() {
         if let Ok((rest, _)) = multispace0::<&[u8], nom::error::Error<&[u8]>>.parse(input) {
             input = rest;
         }
@@ -1808,7 +1820,7 @@ pub fn parse_content_stream_images_only(data: &[u8]) -> Result<Vec<Operator>> {
                     trigger_start,
                 } => {
                     let mut remaining = deferred_start;
-                    while remaining.len() > trigger_start.len() {
+                    while remaining.len() > trigger_start.len() && !ScanBudget::stopped() {
                         match parse_operator_with_operands(remaining) {
                             Ok((rest2, op)) => {
                                 operators.push(op);
@@ -1901,11 +1913,15 @@ fn parse_operator_with_operands(input: &[u8]) -> IResult<&[u8], Operator> {
     let mut remaining = input;
 
     loop {
+        if ScanBudget::stopped() {
+            return Err(nom::Err::Error(nom::error::Error::new(remaining, nom::error::ErrorKind::Eof)));
+        }
         // Skip whitespace
         let (inp, _) = multispace0.parse(remaining)?;
         remaining = inp;
 
         if remaining.is_empty() {
+            ScanBudget::failed(input, input.len());
             return Err(nom::Err::Error(nom::error::Error::new(
                 remaining,
                 nom::error::ErrorKind::Eof,
@@ -2437,6 +2453,7 @@ fn parse_inline_image(input: &[u8]) -> IResult<&[u8], Operator> {
         remaining = inp;
 
         if remaining.is_empty() {
+            ScanBudget::failed(input, input.len());
             return Err(nom::Err::Error(nom::error::Error::new(
                 remaining,
                 nom::error::ErrorKind::Eof,
@@ -2508,6 +2525,7 @@ fn find_ei_operator(input: &[u8]) -> IResult<&[u8], usize> {
         }
     }
 
+    ScanBudget::failed(input, input.len().saturating_sub(2));
     Err(nom::Err::Error(nom::error::Error::new(input, nom::error::ErrorKind::Tag)))
 }
 
@@ -2843,9 +2861,12 @@ fn is_color_op_bytes(op: &[u8]) -> bool {
 // recovery).
 
 fn skip_literal_string_raw(data: &[u8], mut i: usize) -> Option<usize> {
+    let start = i;
+    let mut steps = 0usize;
     i += 1; // past opening '('
     let mut depth: u32 = 1;
     while i < data.len() && depth > 0 {
+        steps += 1;
         match data[i] {
             b'\\' if i + 1 < data.len() => i += 2,
             b'(' => {
@@ -2862,11 +2883,13 @@ fn skip_literal_string_raw(data: &[u8], mut i: usize) -> Option<usize> {
     if depth == 0 {
         Some(i)
     } else {
+        ScanBudget::failed(&data[start..], steps);
         None
     }
 }
 
 fn skip_hex_string_raw(data: &[u8], mut i: usize) -> Option<usize> {
+    let start = i;
     i += 1; // past opening '<'
     while i < data.len() {
         if data[i] == b'>' {
@@ -2874,6 +2897,7 @@ fn skip_hex_string_raw(data: &[u8], mut i: usize) -> Option<usize> {
         }
         i += 1;
     }
+    ScanBudget::failed(&data[start..], data.len() - start - 1);
     None
 }
 
@@ -2947,6 +2971,7 @@ fn skip_array_raw(data: &[u8], i: usize) -> Option<usize> {
     if depth == 0 {
         Some(pos)
     } else {
+        ScanBudget::failed(&data[i..], pos - i);
         None
     }
 }
@@ -2993,6 +3018,7 @@ fn skip_dict_raw(data: &[u8], i: usize) -> Option<usize> {
     if depth == 0 {
         Some(pos)
     } else {
+        ScanBudget::failed(&data[i..], pos - i);
         None
     }
 }
@@ -3064,7 +3090,9 @@ fn parse_literal_string_fast(data: &[u8], start: usize) -> Option<(Vec<u8>, usiz
     // Fast path: scan for simple strings without escapes or nested parens.
     // Most PDF strings are simple ASCII text like "(Hello)" or single chars like "(A)".
     let scan_start = i;
+    let mut steps = 0usize;
     while i < data.len() {
+        steps += 1;
         match data[i] {
             b')' => {
                 // Simple string — no escapes, no nesting
@@ -3079,6 +3107,7 @@ fn parse_literal_string_fast(data: &[u8], start: usize) -> Option<(Vec<u8>, usiz
     i = scan_start;
     let mut result = Vec::new();
     while i < data.len() && depth > 0 {
+        steps += 1;
         match data[i] {
             b'\\' if i + 1 < data.len() => {
                 match data[i + 1] {
@@ -3165,6 +3194,7 @@ fn parse_literal_string_fast(data: &[u8], start: usize) -> Option<(Vec<u8>, usiz
     if depth == 0 {
         Some((result, i))
     } else {
+        ScanBudget::failed(&data[start..], steps);
         None
     }
 }
@@ -3196,6 +3226,7 @@ fn parse_hex_string_fast(data: &[u8], start: usize) -> Option<(Vec<u8>, usize)> 
         // Skip whitespace and other non-hex chars
         i += 1;
     }
+    ScanBudget::failed(&data[start..], data.len() - start - 1);
     None
 }
 
@@ -3219,6 +3250,7 @@ fn parse_tj_array_fast(data: &[u8], start: usize) -> Option<(Vec<TextElement>, u
             i += 1;
         }
         if i >= data.len() {
+            ScanBudget::failed(&data[start..], i - start);
             return None;
         }
 
@@ -3796,7 +3828,7 @@ fn scan_graphics_region<'a>(data: &'a [u8], consecutive_errors: &mut usize) -> S
         while i < len && BYTE_CLASS[data[i] as usize] == SCAN_SKIP {
             i += 1;
         }
-        if i >= len {
+        if i >= len || ScanBudget::stopped() {
             return ScanResult::EndOfData;
         }
 

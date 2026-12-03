@@ -244,7 +244,9 @@ fn parse_literal_string(input: &[u8]) -> IResult<&[u8], Token<'_>> {
     let mut pos = 0;
 
     // Scan through the string tracking parenthesis depth
+    let mut steps = 0usize;
     while depth > 0 && pos < remaining.len() {
+        steps += 1;
         match remaining[pos] {
             b'\\' => {
                 // Skip escape sequence
@@ -280,6 +282,7 @@ fn parse_literal_string(input: &[u8]) -> IResult<&[u8], Token<'_>> {
     }
 
     if depth != 0 {
+        crate::airust_scan_budget::ScanBudget::failed(input, steps);
         // Unbalanced parentheses
         return Err(nom::Err::Error(nom::error::Error::new(input, nom::error::ErrorKind::Tag)));
     }
@@ -304,8 +307,12 @@ fn parse_hex_string(input: &[u8]) -> IResult<&[u8], Token<'_>> {
         return Err(nom::Err::Error(nom::error::Error::new(input, nom::error::ErrorKind::Tag)));
     }
 
-    delimited(char('<'), map(take_while(|c: u8| c != b'>'), Token::HexString), char('>'))
-        .parse(input)
+    let result = delimited(char('<'), map(take_while(|c: u8| c != b'>'), Token::HexString), char('>'))
+        .parse(input);
+    if result.is_err() && input.first() == Some(&b'<') {
+        crate::airust_scan_budget::ScanBudget::failed(input, input.len() - 1);
+    }
+    result
 }
 
 /// Decode #XX escape sequences in PDF names.

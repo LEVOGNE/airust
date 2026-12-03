@@ -427,3 +427,83 @@ fn fallback_page_count_rejects_depth_exhaustion() {
         }
     }
 }
+
+#[path = "../src/airust_scan_budget.rs"]
+mod scan_budget;
+
+#[test]
+fn failed_scan_budget_is_linear_stream_local_and_restored_after_nested_calls() {
+    use scan_budget::ScanBudget;
+    for n in [1_000usize, 2_000, 4_000, 8_000] {
+        let data = vec![0; n];
+        let limit = 16 * n + 65_536;
+        let _outer = ScanBudget::enter(&data);
+        let mut charged = 0;
+        while charged < limit {
+            ScanBudget::failed(&data, n);
+            charged += n;
+            assert!(!ScanBudget::stopped());
+        }
+        let other = [0; 1];
+        ScanBudget::failed(&other, 1);
+        assert!(!ScanBudget::stopped());
+        {
+            let _inner = ScanBudget::enter(&other);
+            ScanBudget::failed(&other, 1);
+            assert!(!ScanBudget::stopped());
+        }
+        ScanBudget::failed(&data, n);
+        assert!(ScanBudget::stopped());
+        assert!(charged + n <= limit + 2 * n);
+    }
+    assert!(!ScanBudget::stopped());
+}
+
+struct RecoveryLog;
+
+thread_local! {
+    static STOPPED_STREAMS: std::cell::Cell<Vec<String>> = const { std::cell::Cell::new(Vec::new()) };
+}
+
+impl log::Log for RecoveryLog {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.target() == "airust_pdf_backend::scan_budget"
+    }
+
+    fn log(&self, record: &log::Record) {
+        if self.enabled(record.metadata()) {
+            let line = record.args().to_string();
+            if line.ends_with("stopped=true") {
+                let mut lines = STOPPED_STREAMS.take();
+                lines.push(line);
+                STOPPED_STREAMS.set(lines);
+            }
+        }
+    }
+
+    fn flush(&self) {}
+}
+
+#[test]
+fn literal_recovery_finishes_the_page_and_caches_the_normal_prefix() {
+    log::set_logger(&RecoveryLog).unwrap();
+    log::set_max_level(log::LevelFilter::Trace);
+    let doc = PdfDocument::from_bytes(include_bytes!("fixtures/literal-recovery.pdf").to_vec())
+        .expect("retained one-page PDF");
+    let expected = "Sample PDF\nThis is a simple PDF Þle. Fun fun fun.";
+    assert_eq!(doc.extract_text(0).unwrap().as_bytes(), expected.as_bytes());
+    assert_eq!(doc.extract_text(0).unwrap().as_bytes(), expected.as_bytes());
+    let stops = STOPPED_STREAMS.take();
+    assert_eq!(stops.len(), 2);
+    for stream in stops {
+        let steps: usize = stream
+            .strip_prefix("stream_bytes=16384 failed_steps=")
+            .unwrap()
+            .strip_suffix(" stopped=true")
+            .unwrap()
+            .parse()
+            .unwrap();
+        let limit = 16 * 16_384 + 65_536;
+        assert!((limit..=limit + 4 * 16_384).contains(&steps));
+    }
+}
