@@ -86,11 +86,7 @@ impl RawLine {
             } else {
                 RawReply::InvalidRequest
             }
-        } else if serde_json::Deserializer::from_slice(json)
-            .into_iter::<Value>()
-            .next()
-            .is_some_and(|first| first.is_ok())
-        {
+        } else if Value::deserialize(&mut serde_json::Deserializer::from_slice(json)).is_ok() {
             RawReply::Optional
         } else {
             RawReply::Silent

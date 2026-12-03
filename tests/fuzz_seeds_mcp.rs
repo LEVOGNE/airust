@@ -29,6 +29,7 @@ fn raw_mcp_frames_preserve_the_next_ping() {
         b"{",
         b"[]",
         b"{}",
+        b"0x",
         br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
         br#"{"jsonrpc":"2.0","method":"ping","id":5e1}"#,
         b"\xef\xbb\xbf{\"jsonrpc\":\"2.0\",\"method\":\"p\ning\",\"id\":\"raw\"}\r",
