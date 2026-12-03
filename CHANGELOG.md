@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.13 — unreleased
+
+- **Knowledge files are written without building the whole file in memory.** `KnowledgeBase::save` and `pdf2kb` serialized the complete pretty-printed JSON into a buffer before writing it. They now write through a buffered writer into the temporary file of the existing atomic write path. The bytes, file permissions, the behaviour for an existing target and the error kinds are unchanged; a failed write or flush removes the temporary file and leaves the previous file byte for byte. Counted with DHAT for 2,048 examples (1,103,702 bytes): the heap above the level before the call falls from 2,097,457 to 8,441 bytes when replacing and from 2,097,368 to 8,352 bytes when creating; the temporary file receives 137 writes of the 8 KB buffer instead of one.
+- **Loading an index cache checks each document once (`cache`).** Source IDs, document count and character lengths were checked by the decoder and again while preparing the documents. The second check is removed; the decoder's checks run first and are unchanged, so every error and its order stay the same, and a failed load leaves the caller's records in place. For 2,048 documents a load skips 29,610 character checks and a temporary set of 2,048 IDs.
+
 ## 0.6.12 — 2026-12-03: less work in the web terminal, leaner memory snapshots and a bounded PDF parser
 
 Optimizations of what exists and one robustness fix found by fuzzing, decided under the owner's decision authority of 2026-11-30. No public item and no stored format changed, there is no new dependency, and default features are unchanged; the optional PDF backend moves to 0.3.6. Checks and measurements are in the [validation record](docs/validation-0.6.12/README.md).
