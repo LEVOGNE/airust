@@ -470,9 +470,11 @@ pub async fn save_knowledge(
     Json(req): Json<SaveRequest>,
 ) -> Result<Json<SaveResponse>, (StatusCode, String)> {
     let s = state.read().await;
-    s.knowledge_base
-        .save(Some(safe_path(&req.path)?))
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    workspace_save(
+        &s.knowledge_base,
+        safe_path(&req.path)?,
+        FieldLimit::KNOWLEDGE_FILE,
+    )?;
 
     Ok(Json(SaveResponse {
         success: true,
@@ -995,6 +997,25 @@ fn workspace_knowledge(
 ) -> Result<KnowledgeBase, (StatusCode, String)> {
     KnowledgeBase::load_bounded(path, max_bytes)
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))
+}
+
+fn workspace_save(
+    kb: &KnowledgeBase,
+    path: std::path::PathBuf,
+    max_bytes: usize,
+) -> Result<(), (StatusCode, String)> {
+    kb.save_bounded(Some(path), Some(max_bytes))
+        .map_err(|error| match error {
+            crate::agent::AgentError::IoError(error)
+                if error.kind() == std::io::ErrorKind::FileTooLarge =>
+            {
+                (
+                    StatusCode::BAD_REQUEST,
+                    format!("{error}; the existing file is unchanged"),
+                )
+            }
+            error => (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
+        })
 }
 
 fn safe_path(input: &str) -> Result<std::path::PathBuf, (StatusCode, String)> {
@@ -1730,6 +1751,46 @@ mod security_tests {
             .unwrap();
         assert_eq!(status, StatusCode::BAD_REQUEST);
         assert_eq!(FieldLimit::KNOWLEDGE_FILE, 64 * 1024 * 1024);
+    }
+
+    #[test]
+    fn workspace_saves_stay_loadable_and_keep_the_old_file_above_the_limit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.json");
+        let mut kb = KnowledgeBase::new();
+        for i in 0..4 {
+            kb.add_example(format!("Grüße {i}"), format!("東京 {i}"), 1.0);
+        }
+        let compact = serde_json::to_vec(kb.get_examples()).unwrap();
+        let pretty = serde_json::to_vec_pretty(kb.get_examples()).unwrap();
+        assert!(compact.len() < pretty.len());
+        let examples = |kb: &KnowledgeBase| serde_json::to_vec(kb.get_examples()).unwrap();
+        let names = || {
+            let mut names: Vec<_> = std::fs::read_dir(dir.path())
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+                .collect();
+            names.sort();
+            names
+        };
+        std::fs::write(&path, &compact).unwrap();
+        let imported = workspace_knowledge(path.clone(), compact.len()).unwrap();
+        assert_eq!(examples(&imported), compact);
+        for limit in [compact.len(), pretty.len() - 1] {
+            let (status, message) = workspace_save(&imported, path.clone(), limit).unwrap_err();
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+            assert!(message.contains(&limit.to_string()), "{message}");
+            assert!(message.contains("unchanged"), "{message}");
+            assert_eq!(std::fs::read(&path).unwrap(), compact);
+            assert_eq!(names(), ["knowledge.json"]);
+            let kept = workspace_knowledge(path.clone(), compact.len()).unwrap();
+            assert_eq!(examples(&kept), compact);
+        }
+        workspace_save(&imported, path.clone(), pretty.len()).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), pretty);
+        assert_eq!(names(), ["knowledge.json"]);
+        let reloaded = workspace_knowledge(path.clone(), pretty.len()).unwrap();
+        assert_eq!(examples(&reloaded), compact);
     }
 
     #[test]

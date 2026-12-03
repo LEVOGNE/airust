@@ -887,9 +887,13 @@ impl PdfLoader {
                 .validate()
                 .map_err(|e| PdfError::PdfError(e.to_string()))?;
         }
-        crate::persistence::atomic_write_pretty(path.as_ref(), false, kb.get_examples(), |error| {
-            PdfError::PdfError(error.to_string())
-        })
+        crate::persistence::atomic_write_pretty(
+            path.as_ref(),
+            false,
+            kb.get_examples(),
+            None,
+            |error| PdfError::PdfError(error.to_string()),
+        )
     }
 }
 

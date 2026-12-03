@@ -117,6 +117,14 @@ impl KnowledgeBase {
     }
 
     pub fn save(&self, path: Option<PathBuf>) -> Result<(), AgentError> {
+        self.save_bounded(path, None)
+    }
+
+    pub(crate) fn save_bounded(
+        &self,
+        path: Option<PathBuf>,
+        max_bytes: Option<usize>,
+    ) -> Result<(), AgentError> {
         let path = path
             .or_else(|| self.file_path.clone())
             .ok_or_else(|| AgentError::InvalidInputError("No path provided".to_string()))?;
@@ -128,6 +136,7 @@ impl KnowledgeBase {
             &path,
             true,
             self.get_examples(),
+            max_bytes,
             AgentError::SerializationError,
         )
     }

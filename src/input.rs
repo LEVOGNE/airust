@@ -193,14 +193,12 @@ pub(crate) fn json_error(error: serde_json::Error) -> serde_json::Error {
     ))
 }
 
-#[cfg(any(feature = "retrieval", feature = "versioning"))]
 pub(crate) struct BoundedWriter<W> {
     inner: W,
     remaining: usize,
     exceeded: bool,
 }
 
-#[cfg(any(feature = "retrieval", feature = "versioning"))]
 impl<W: io::Write> io::Write for BoundedWriter<W> {
     fn write(&mut self, b: &[u8]) -> io::Result<usize> {
         if b.len() > self.remaining {
@@ -213,6 +211,20 @@ impl<W: io::Write> io::Write for BoundedWriter<W> {
     }
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
+    }
+}
+
+impl<W> BoundedWriter<W> {
+    pub(crate) fn new(inner: W, limit: usize) -> Self {
+        Self {
+            inner,
+            remaining: limit,
+            exceeded: false,
+        }
+    }
+
+    pub(crate) fn exceeded(&self) -> bool {
+        self.exceeded
     }
 }
 
@@ -231,11 +243,7 @@ impl<W: io::Write> BoundedWriter<W> {
         limit: usize,
         inner: W,
     ) -> Result<Option<Self>, serde_json::Error> {
-        let mut writer = Self {
-            inner,
-            remaining: limit,
-            exceeded: false,
-        };
+        let mut writer = Self::new(inner, limit);
         let result = serde_json::to_writer(&mut writer, value);
         if writer.exceeded {
             return Ok(None);

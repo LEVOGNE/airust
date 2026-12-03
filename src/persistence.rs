@@ -36,14 +36,36 @@ pub(crate) fn atomic_write_pretty<E: From<io::Error>>(
     path: &Path,
     replace: bool,
     examples: &[crate::agent::TrainingExample],
+    max_bytes: Option<usize>,
     serialization_error: impl FnOnce(serde_json::Error) -> E,
 ) -> Result<(), E> {
     atomic_write_with(path, replace, replace, |file| {
-        write_pretty(file, examples, serialization_error)
+        write_pretty(file, examples, max_bytes, serialization_error)
     })
 }
 
 fn write_pretty<E: From<io::Error>>(
+    writer: impl Write,
+    examples: &[crate::agent::TrainingExample],
+    max_bytes: Option<usize>,
+    serialization_error: impl FnOnce(serde_json::Error) -> E,
+) -> Result<(), E> {
+    let Some(limit) = max_bytes else {
+        return write_pretty_unbounded(writer, examples, serialization_error);
+    };
+    let mut bounded = crate::input::BoundedWriter::new(writer, limit);
+    let result = write_pretty_unbounded(&mut bounded, examples, serialization_error);
+    if bounded.exceeded() {
+        return Err(io::Error::new(
+            io::ErrorKind::FileTooLarge,
+            format!("knowledge file would exceed its limit of {limit} bytes"),
+        )
+        .into());
+    }
+    result
+}
+
+fn write_pretty_unbounded<E: From<io::Error>>(
     writer: impl Write,
     examples: &[crate::agent::TrainingExample],
     serialization_error: impl FnOnce(serde_json::Error) -> E,
@@ -342,7 +364,12 @@ mod pretty_write_tests {
         let path = root.path().join("old.json");
         fs::write(&path, b"old bytes").unwrap();
         let error = atomic_write_with(&path, true, true, |file| {
-            write_pretty(FlushFailure(file), &[], AgentError::SerializationError)
+            write_pretty(
+                FlushFailure(file),
+                &[],
+                None,
+                AgentError::SerializationError,
+            )
         })
         .unwrap_err();
         assert!(matches!(error, AgentError::IoError(e) if e.kind() == io::ErrorKind::StorageFull));
