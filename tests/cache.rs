@@ -454,6 +454,46 @@ fn semantic_wire_image_after_replacement_and_removal() {
             Err(CacheError::Limit("file bytes"))
         ));
         assert_eq!(fs::read(cache.path()).unwrap(), bytes);
-        println!("wire {empty} {:x}", Sha256::digest(&bytes));
+        let (baseline, pinned_hash): (&[u8], &str) = if empty {
+            (
+                include_bytes!("fixtures/testpin/cache-empty.bin"),
+                "2d34741b3970a053eb9953a28d67ab482f7b7109175690cca0c9958d1fbe7456",
+            )
+        } else {
+            (
+                include_bytes!("fixtures/testpin/cache-filled.bin"),
+                "93e1cbd9ff95fa33e3e9ee06e6691d1210e318fcd9cc3e1ecf53ab8709642154",
+            )
+        };
+        assert_eq!(format!("{:x}", Sha256::digest(baseline)), pinned_hash);
+        let expected = cache_image_for_current_versions(baseline);
+        assert_eq!(Sha256::digest(&bytes), Sha256::digest(&expected));
     }
+}
+
+#[cfg(feature = "embeddings")]
+fn cache_image_for_current_versions(baseline: &[u8]) -> Vec<u8> {
+    use sha2::{Digest, Sha256};
+    let (header, payload) = baseline.split_at(64);
+    let (old_producer, tail) = postcard::take_from_bytes::<&str>(payload).unwrap();
+    let (_, after_identity) = postcard::take_from_bytes::<CacheIdentity>(tail).unwrap();
+    let (old_analysis, suffix) = postcard::take_from_bytes::<&str>(after_identity).unwrap();
+    let producer = concat!("airust/", env!("CARGO_PKG_VERSION"));
+    let analysis = format!(
+        "airust-text-v1:std={:?}:nfkc={:?}",
+        char::UNICODE_VERSION,
+        unicode_normalization::UNICODE_VERSION
+    );
+    if producer == old_producer && analysis == old_analysis {
+        return baseline.to_vec();
+    }
+    let mut payload = postcard::to_allocvec(producer).unwrap();
+    payload.extend_from_slice(&tail[..tail.len() - after_identity.len()]);
+    payload.extend(postcard::to_allocvec(&analysis).unwrap());
+    payload.extend_from_slice(suffix);
+    let mut expected = header.to_vec();
+    expected[24..32].copy_from_slice(&(payload.len() as u64).to_le_bytes());
+    expected[32..64].copy_from_slice(&Sha256::digest(&payload));
+    expected.extend(payload);
+    expected
 }
