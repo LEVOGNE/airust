@@ -1,0 +1,15 @@
+diff --git a/src/knowledge.rs b/src/knowledge.rs
+index 9e6bf64..25ae198 100644
+--- a/src/knowledge.rs
++++ b/src/knowledge.rs
+@@ -108,7 +108,9 @@ impl KnowledgeBase {
+         let examples: Vec<TrainingExample> =
+             serde_json::from_str(text).map_err(crate::input::json_error)?;
+         for example in &examples {
+-            example.validate()?;
++            if example.metadata.is_some() {
++                example.validate()?;
++            }
+         }
+         Ok(Self {
+             examples: Arc::new(examples),

@@ -1,0 +1,1 @@
+nice -n 19 cargo test --offline --locked -j 4 --no-default-features --features retrieval\,advanced-search\,documents\,shared-index\,execution\,cache --test fuzz_seeds text_query_mode_checks_overlaps_unicode_and_mixed_operators -- --exact 

@@ -1,0 +1,13 @@
+diff --git a/src/text_search.rs b/src/text_search.rs
+index d215964..a4f9f35 100644
+--- a/src/text_search.rs
++++ b/src/text_search.rs
+@@ -372,7 +372,7 @@ impl Phrase {
+                     start: tokens[i + 1 - j].span.start,
+                     end: token.span.end,
+                 });
+-                j = self.prefix[j - 1];
++                j = 0;
+             }
+         }
+         (spans, false)
