@@ -664,13 +664,16 @@ impl TextIndex {
         };
         checkpoint()?;
         let plan = Plan::new(query, &self.analyzer, options)?;
+        let any_unquoted = options.operator == TermOperator::Any && plan.phrases.is_empty();
         let results = self.index.search_analyzed_checked(
             &plan.terms,
             &options.search,
             |id| {
-                self.tokens
-                    .get(id)
-                    .is_some_and(|tokens| plan.includes(tokens, options.operator))
+                any_unquoted
+                    || self
+                        .tokens
+                        .get(id)
+                        .is_some_and(|tokens| plan.includes(tokens, options.operator))
             },
             checkpoint,
             #[cfg(feature = "execution")]

@@ -1124,3 +1124,49 @@ fn fuzzy_and_token_matches_keep_complete_similarity_evidence_after_length_prunin
         }
     }
 }
+
+#[test]
+fn any_candidates_follow_current_postings_after_replacement_and_removal() {
+    let entries = [
+        KnowledgeEntry::new("gone", "red"),
+        KnowledgeEntry::new("changed", "blue"),
+        KnowledgeEntry::new("only", "red"),
+        KnowledgeEntry::new("both", "red blue"),
+    ];
+    let mut ix = Engine::from_entries(entries.clone()).unwrap();
+    let replacement = KnowledgeEntry::new("changed", "green");
+    ix.upsert(replacement.clone()).unwrap();
+    ix.remove("gone");
+    let hits = ix.search("red blue unknown", 10);
+    let mut ids: Vec<_> = hits.iter().map(|h| h.entry.id.as_str()).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["both", "only"]);
+    #[cfg(feature = "advanced-search")]
+    {
+        use airust::text_search::{AnalyzerConfig, TermOperator, TextIndex, TextSearchOptions};
+        let mut text = TextIndex::from_entries(AnalyzerConfig::default(), entries).unwrap();
+        text.upsert(replacement).unwrap();
+        text.remove("gone");
+        let o = TextSearchOptions::new(10);
+        let got = text.search("red blue unknown", &o).unwrap();
+        assert_eq!(got.len(), hits.len());
+        for (a, b) in got.iter().zip(hits) {
+            assert_eq!(
+                (&a.entry.id, a.score.to_bits(), &a.matched_terms),
+                (&b.entry.id, b.score.to_bits(), &b.matched_terms)
+            );
+        }
+        for (query, operator) in [
+            ("red blue", TermOperator::All),
+            ("\"red blue\"", TermOperator::Any),
+        ] {
+            let got = text
+                .search(query, &o.clone().with_operator(operator))
+                .unwrap();
+            assert_eq!(
+                got.iter().map(|h| h.entry.id.as_str()).collect::<Vec<_>>(),
+                ["both"]
+            );
+        }
+    }
+}
