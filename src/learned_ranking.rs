@@ -508,12 +508,16 @@ pub fn split_grouped(
     let mut train = Vec::new();
     let mut hold = Vec::new();
     for (i, e) in examples.iter().enumerate() {
-        let d = hash(&[
+        let digest = hash_bytes(&[
             b"airust-holdout-v1",
             &seed.to_le_bytes(),
             e.group.as_bytes(),
         ]);
-        let bucket = u64::from_str_radix(&d[..16], 16).expect("valid digest") % 100;
+        let bucket = u64::from_be_bytes(
+            digest[..8]
+                .try_into()
+                .expect("SHA-256 has eight prefix bytes"),
+        ) % 100;
         if bucket < u64::from(holdout_percent) {
             hold.push(i)
         } else {
@@ -629,12 +633,15 @@ fn mean_loss(rows: &[(Vec<f64>, f64)], w: &[f64]) -> f64 {
         / rows.len() as f64
 }
 fn hash(parts: &[&[u8]]) -> String {
+    format!("{:x}", hash_bytes(parts))
+}
+fn hash_bytes(parts: &[&[u8]]) -> sha2::digest::Output<Sha256> {
     let mut h = Sha256::new();
     for p in parts {
         h.update((p.len() as u64).to_le_bytes());
         h.update(p);
     }
-    format!("{:x}", h.finalize())
+    h.finalize()
 }
 #[cfg(feature = "rank-explanations")]
 impl crate::rank_explanations::ExplainableReranker for LinearReranker<'_> {

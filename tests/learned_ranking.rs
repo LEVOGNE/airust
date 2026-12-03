@@ -341,3 +341,35 @@ fn borrowed_features_preserve_bits_model_and_ranked_hits() {
         compare(&mut OwnedLexicalReference)
     );
 }
+
+#[test]
+fn digest_prefix_preserves_grouped_split_indices() {
+    use sha2::{Digest, Sha256};
+    let d = data();
+    for seed in [0u64, 1, 42, u64::MAX] {
+        for percent in [1u8, 25, 50, 99] {
+            let (hold, train): (Vec<_>, Vec<_>) = (0..d.len()).partition(|i| {
+                let mut h = Sha256::new();
+                for p in [
+                    b"airust-holdout-v1".as_slice(),
+                    &seed.to_le_bytes(),
+                    d[*i].group().as_bytes(),
+                ] {
+                    h.update((p.len() as u64).to_le_bytes());
+                    h.update(p);
+                }
+                let hex = format!("{:x}", h.finalize());
+                u64::from_str_radix(&hex[..16], 16).unwrap() % 100 < u64::from(percent)
+            });
+            let actual = split_grouped(&d, percent, seed);
+            if train.is_empty() || hold.is_empty() {
+                assert!(matches!(
+                    actual,
+                    Err(LearningError::Invalid("split has an empty partition"))
+                ));
+            } else {
+                assert_eq!(actual.unwrap(), (train, hold));
+            }
+        }
+    }
+}
