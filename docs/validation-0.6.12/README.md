@@ -120,8 +120,18 @@ Not part of this release. The product branch is correct and accepted by the revi
 
 The gates are listed in the [release verification](RELEASE.md); the run identities and counts of every gate are in the release manifest on the release page.
 
-- Before the version commit, on `7e56e90` (all five changes): format, Clippy with the `web` feature and 262 library tests with the `web` feature passed locally.
-- Branch CI run 46964871111 on `ef59486` (the first two changes): five of six jobs passed; the hosted macOS job was cancelled without a runner and counts as unavailable, not as passed.
+On the release candidate `f95a6c0`:
+
+- Quick candidate run `20261203T010404Z-446e4871`: format, both Clippy sets, 271 default and 1,019 all-feature tests (3 ignored), contracts, the PDF backend (16 tests) and short fuzzing of all five targets, executed; the controller check reused with identical inputs. The first candidate `66f45d1` had failed this run in `fuzz-pdf/short` (`PDFSLOW1`); the second, `c50c679`, passed it before the dependency update.
+- Full profile `20261203T021407Z-be1a5954` in an isolated checkout, every check fresh: the same areas plus the complete `test.sh` suite (1,587 test passes, 3 ignored), Rust 1.89, the backend's `c-api`, provenance and 1.89 checks, deep fuzzing of four targets (15 to 20 minutes each, no artifact within the budgets, not a correctness proof), the stress example and six Miri groups. A first full run was lost when the session that started it ended; it left no run record and is not counted.
+- Nightly run `20261203T035514Z-0942f7b1` (focus Miri): the remaining eight Miri groups, among them `core` (27 tests), `core-heavy` (2), `index` (41) and `memory` (17); with the six groups of the full run all 14 groups passed on this commit.
+- Nightly run `20261203T045435Z-45998e00` (focus fuzzing): deep fuzzing of the PDF target for 26 minutes with the slow unit of `PDFSLOW1` in its corpus, no artifact within the budget (not a correctness proof). Nightly run `20261203T052046Z-9fedb83c` (focus concurrency): the concurrency suite repeated, 2,550 test passes (50 ignored by design).
+- RustSec with the advisory database of 2026-12-03: no known vulnerability in the three lock files; warnings for the unmaintained `chrono`, `paste`, `ttf-parser` and, in the backend, `anymap2`. Every earlier `pin-project-lite` version was yanked on 2026-12-02, so all three lock files use 0.2.19.
+- PDF backend 0.3.6 from a clean clone: package built, its 16 regressions passed from the extracted package, the `c-api` check and Rust 1.89 passed, the provenance check passed, dry run passed. Branch CI on `f95a6c0`: the backend job passed; the AIRust jobs passed every test on Linux and macOS and stopped at `cargo package`, which needs the backend in the registry.
+
+## Web binary size and idle memory on Linux (measured)
+
+Under the frozen SIZE1 rule of 0.6.11 (rule and script byte-identical), on `f95a6c0` from `git archive`: the stripped web binary has 16,327,272 bytes (0.6.11: 16,319,464), and five fresh server processes used 13,988 to 14,412 KiB when idle, median 14,252 KiB (0.6.11: 14,048 KiB); all five processes were valid, at a 1-minute load of 6.7 to 9.9 from other test runs. The README figures of about 16 MB and 14 MB stay.
 
 ## Known limits
 
