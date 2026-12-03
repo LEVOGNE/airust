@@ -207,6 +207,18 @@ fn batch_validation_precedes_scoring_and_preserves_the_first_error() {
         }
         assert!(scorer.last_adjustments().is_empty());
     }
+    #[cfg(feature = "execution")]
+    {
+        use airust::execution::{CancellationToken, ExecutionError, WorkControl};
+        let token = CancellationToken::new();
+        token.cancel();
+        let options = RerankOptions::new(1).with_control(WorkControl::new(token));
+        let docs = [KnowledgeEntry::new("one", "doc")];
+        assert!(matches!(
+            rerank("", &docs, &mut scorer, &options),
+            Err(RerankError::Execution(ExecutionError::Cancelled))
+        ));
+    }
     assert_eq!(model.calls, 0);
 }
 
