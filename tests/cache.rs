@@ -387,3 +387,73 @@ fn repeated_mutations_and_restart_match_a_fresh_authoritative_rebuild() {
         engine = restored;
     }
 }
+
+#[cfg(feature = "embeddings")]
+#[test]
+fn semantic_wire_image_after_replacement_and_removal() {
+    use airust::semantic::{Embedding, EmbeddingSpace, SemanticIndex};
+    use sha2::{Digest, Sha256};
+    let root = tempfile::tempdir().unwrap();
+    let cache = cache(&root);
+    let space = EmbeddingSpace::new("wire-世界", 2).unwrap();
+    let mut index = SemanticIndex::new(space.clone());
+    for empty in [true, false] {
+        if !empty {
+            for (id, x) in [
+                ("β", 0.3),
+                ("z", -0.5),
+                ("tmp", 0.4),
+                ("a", 0.7),
+                ("β", -0.0),
+            ] {
+                index
+                    .upsert_embedded(
+                        KnowledgeEntry::new(id, format!("entry {id}")),
+                        Embedding::new(space.clone(), vec![x, 1.0]).unwrap(),
+                    )
+                    .unwrap();
+            }
+            index.remove("tmp").unwrap();
+        }
+        let saved = cache.save_semantic(&index).unwrap();
+        let bytes = fs::read(cache.path()).unwrap();
+        let mut originals = index.lexical().entries().cloned().collect::<Vec<_>>();
+        originals.reverse();
+        let loaded = cache.load_semantic(&mut originals, &space).unwrap();
+        assert_eq!(
+            saved.source_fingerprint(),
+            loaded.metadata().source_fingerprint()
+        );
+        for entry in index.lexical().entries() {
+            assert_eq!(
+                loaded
+                    .index()
+                    .embedding(&entry.id)
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.to_bits())
+                    .collect::<Vec<_>>(),
+                index
+                    .embedding(&entry.id)
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.to_bits())
+                    .collect::<Vec<_>>()
+            );
+        }
+        let exact = cache
+            .clone()
+            .with_limits(CacheLimits::new(bytes.len(), 10).unwrap());
+        exact.save_semantic(loaded.index()).unwrap();
+        assert_eq!(fs::read(cache.path()).unwrap(), bytes);
+        let short = cache
+            .clone()
+            .with_limits(CacheLimits::new(bytes.len() - 1, 10).unwrap());
+        assert!(matches!(
+            short.save_semantic(&index),
+            Err(CacheError::Limit("file bytes"))
+        ));
+        assert_eq!(fs::read(cache.path()).unwrap(), bytes);
+        println!("wire {empty} {:x}", Sha256::digest(&bytes));
+    }
+}

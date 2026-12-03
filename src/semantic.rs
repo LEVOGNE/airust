@@ -407,6 +407,13 @@ impl SemanticIndex {
     pub fn is_empty(&self) -> bool {
         self.lexical.is_empty()
     }
+    #[cfg(feature = "cache")]
+    pub(crate) fn embeddings_by_id(&self) -> impl Iterator<Item = (&str, &[f32])> {
+        self.vectors
+            .iter()
+            .map(|(id, vector)| (id.as_str(), vector.values.as_slice()))
+    }
+
     pub fn embedding(&self, id: &str) -> Option<&[f32]> {
         self.vectors.get(id).map(|vector| vector.values.as_slice())
     }

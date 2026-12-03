@@ -318,14 +318,9 @@ impl IndexCache {
             return Err(CacheError::Limit("embedding dimensions"));
         }
         self.save_index(index.lexical(), Some(model), |writer| {
-            for entry in index.lexical().entries() {
-                postcard::to_io(&entry.id, &mut *writer)?;
-                postcard::to_io(
-                    index
-                        .embedding(&entry.id)
-                        .expect("semantic and lexical IDs agree"),
-                    &mut *writer,
-                )?;
+            for (id, values) in index.embeddings_by_id() {
+                postcard::to_io(id, &mut *writer)?;
+                postcard::to_io(values, &mut *writer)?;
             }
             Ok(())
         })
