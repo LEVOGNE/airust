@@ -258,3 +258,86 @@ fn cancellation_deadline_and_progress_prevent_partial_training() {
         .iter()
         .any(|e| e.phase() == WorkPhase::Training && e.completed() == 100));
 }
+
+struct OwnedLexicalReference;
+impl FeatureExtractor for OwnedLexicalReference {
+    fn schema(&self) -> FeatureSchema {
+        LexicalFeatures.schema()
+    }
+    fn extract(&mut self, q: &str, d: &str) -> Result<Vec<f64>, LearningError> {
+        let q = airust::text::normalize(q);
+        let d = airust::text::normalize(d);
+        let qt = airust::text::tokenize(&q);
+        let dt = airust::text::tokenize(&d);
+        let qs = qt.iter().collect::<BTreeSet<_>>();
+        let ds = dt.iter().collect::<BTreeSet<_>>();
+        let common = qs.intersection(&ds).count() as f64;
+        let pairs = qt.windows(2).collect::<Vec<_>>();
+        let docs = dt.windows(2).collect::<BTreeSet<_>>();
+        let found = pairs.iter().filter(|p| docs.contains(**p)).count();
+        Ok(vec![
+            1.,
+            common / qs.len().max(1) as f64,
+            common / ds.len().max(1) as f64,
+            f64::from(!q.is_empty() && d.contains(&q)),
+            qt.len().min(dt.len()) as f64 / qt.len().max(dt.len()).max(1) as f64,
+            found as f64 / pairs.len().max(1) as f64,
+        ])
+    }
+}
+#[test]
+fn borrowed_features_preserve_bits_model_and_ranked_hits() {
+    let long = "x".repeat(65_536);
+    let query = "q".repeat(16_384);
+    for (q, d) in [
+        ("!!!", "?"),
+        ("Å", "A\u{30a} Ａ"),
+        ("one", "one two"),
+        ("a b a b", "a b"),
+        ("ＦＯＯ e\u{301}", "foo-é"),
+        (&query, &long),
+    ] {
+        let bits = |v: Vec<f64>| v.into_iter().map(f64::to_bits).collect::<Vec<_>>();
+        assert_eq!(
+            bits(LexicalFeatures.extract(q, d).unwrap()),
+            bits(OwnedLexicalReference.extract(q, d).unwrap())
+        );
+    }
+    assert!(matches!(
+        LexicalFeatures.extract(&format!("{query}x"), "d"),
+        Err(LearningError::Budget("query/document bytes"))
+    ));
+    let samples = data();
+    let candidates: Vec<_> = [
+        "topic3 archive",
+        "unrelated archive",
+        "topic3 detail3",
+        "topic3 detail3",
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, text)| airust::KnowledgeEntry::new(i.to_string(), *text))
+    .collect();
+    let compare = |features: &mut dyn FeatureExtractor| {
+        let model = train(&samples, features, &TrainingOptions::default()).unwrap();
+        let mut scorer = LinearReranker::new(&model, features).unwrap();
+        let hits = rerank(
+            "topic3 detail3",
+            &candidates,
+            &mut scorer,
+            &RerankOptions::default(),
+        )
+        .unwrap();
+        (
+            model.to_json().unwrap(),
+            hits.results()
+                .iter()
+                .map(|h| (h.entry().id.clone(), h.score.unwrap().to_bits()))
+                .collect::<Vec<_>>(),
+        )
+    };
+    assert_eq!(
+        compare(&mut LexicalFeatures),
+        compare(&mut OwnedLexicalReference)
+    );
+}

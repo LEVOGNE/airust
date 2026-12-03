@@ -99,28 +99,30 @@ impl FeatureExtractor for LexicalFeatures {
         if q.len() > 65536 || d.len() > 262144 {
             return Err(LearningError::Budget("normalized text"));
         }
-        let qt = crate::text::tokenize(&q);
-        let dt = crate::text::tokenize(&d);
+        let query_tokens = crate::text::normalize(&q);
+        let document_tokens = crate::text::normalize(&d);
+        let qt: Vec<_> = crate::text::tokens_normalized(&query_tokens).collect();
+        let dt: Vec<_> = crate::text::tokens_normalized(&document_tokens).collect();
         let qs = qt.iter().collect::<BTreeSet<_>>();
         let ds = dt.iter().collect::<BTreeSet<_>>();
         let common = qs.intersection(&ds).count() as f64;
-        let pairs = qt.windows(2).collect::<Vec<_>>();
-        let document_pairs = dt.windows(2).collect::<BTreeSet<_>>();
-        let found = pairs
-            .iter()
-            .filter(|p| document_pairs.contains(**p))
-            .count();
+        let bigram_coverage = if qt.len() < 2 {
+            0.
+        } else {
+            let document_pairs = dt.windows(2).collect::<BTreeSet<_>>();
+            let found = qt
+                .windows(2)
+                .filter(|pair| document_pairs.contains(pair))
+                .count();
+            found as f64 / (qt.len() - 1) as f64
+        };
         Ok(vec![
             1.,
             common / qs.len().max(1) as f64,
             common / ds.len().max(1) as f64,
             f64::from(!q.is_empty() && d.contains(&q)),
             qt.len().min(dt.len()) as f64 / qt.len().max(dt.len()).max(1) as f64,
-            if pairs.is_empty() {
-                0.
-            } else {
-                found as f64 / pairs.len() as f64
-            },
+            bigram_coverage,
         ])
     }
 }
