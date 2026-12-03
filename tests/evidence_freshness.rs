@@ -196,3 +196,53 @@ fn interruption_is_an_error_without_partial_freshness_success() {
         Err(FreshnessError::Execution(ExecutionError::Cancelled))
     ));
 }
+
+#[test]
+fn receipt_envelope_has_the_same_byte_limit_for_capture_export_and_import() {
+    use sha2::{Digest, Sha256};
+    let facts = facts();
+    let rules = rules();
+    let sources = [SourceVersion::new("s", "v\"東京").unwrap()];
+    let result = infer(
+        &facts,
+        &rules,
+        &ReasoningOptions::new("r1", ["s".into()]).unwrap(),
+    )
+    .unwrap();
+    let view = EvidenceView::new("r1", &facts, &rules, &sources).unwrap();
+    let capture = |opts: &FreshnessOptions| capture_evidence(&result, &view, opts);
+    let opts = FreshnessOptions::default();
+    let receipt = capture(&opts).unwrap();
+    let json = receipt.to_json(&opts).unwrap();
+    let (checksum, data) = json
+        .strip_prefix("{\"checksum\":\"")
+        .unwrap()
+        .split_once("\",\"data\":")
+        .unwrap();
+    let data = data.strip_suffix('}').unwrap();
+    let mut hash = Sha256::new_with_prefix(b"airust-evidence-v1");
+    hash.update(data.as_bytes());
+    assert_eq!(checksum, format!("{:x}", hash.finalize()));
+    assert_eq!(receipt.fingerprint().unwrap(), checksum);
+    let limit = FreshnessOptions::default()
+        .with_byte_limit(json.len())
+        .unwrap();
+    assert_eq!(capture(&limit).unwrap().to_json(&limit).unwrap(), json);
+    assert_eq!(
+        EvidenceReceipt::from_json(&json, &limit)
+            .unwrap()
+            .to_json(&limit)
+            .unwrap(),
+        json
+    );
+    let short = limit.with_byte_limit(json.len() - 1).unwrap();
+    assert!(matches!(capture(&short), Err(FreshnessError::Budget)));
+    assert!(matches!(
+        receipt.to_json(&short),
+        Err(FreshnessError::Budget)
+    ));
+    assert!(matches!(
+        EvidenceReceipt::from_json(&json, &short),
+        Err(FreshnessError::Budget)
+    ));
+}

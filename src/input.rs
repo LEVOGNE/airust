@@ -228,7 +228,12 @@ impl<W> BoundedWriter<W> {
     }
 }
 
-#[cfg(any(feature = "retrieval", feature = "versioning", feature = "storage"))]
+#[cfg(any(
+    feature = "retrieval",
+    feature = "versioning",
+    feature = "storage",
+    feature = "evidence-freshness"
+))]
 impl<W: io::Write> BoundedWriter<W> {
     pub(crate) fn serialize(
         value: &impl serde::Serialize,
@@ -263,7 +268,7 @@ impl BoundedWriter<io::Sink> {
     }
 }
 
-#[cfg(feature = "versioning")]
+#[cfg(any(feature = "versioning", feature = "evidence-freshness"))]
 impl BoundedWriter<Vec<u8>> {
     pub(crate) fn string(
         value: &impl serde::Serialize,

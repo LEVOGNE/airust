@@ -144,9 +144,9 @@ pub struct EvidenceReceipt {
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Envelope {
+struct Envelope<T> {
     checksum: String,
-    data: ReceiptData,
+    data: T,
 }
 impl EvidenceReceipt {
     pub fn len(&self) -> usize {
@@ -159,31 +159,38 @@ impl EvidenceReceipt {
         &self.data.revision
     }
     pub fn fingerprint(&self) -> Result<String, FreshnessError> {
-        Ok(hash(&serde_json::to_vec(&self.data)?))
+        let mut hasher = Sha256::new_with_prefix(HASH_PREFIX);
+        serde_json::to_writer(&mut hasher, &self.data)?;
+        Ok(format!("{:x}", hasher.finalize()))
     }
     pub fn to_json(&self, options: &FreshnessOptions) -> Result<String, FreshnessError> {
+        let wire = self.envelope(options)?;
+        crate::input::BoundedWriter::string(&wire, options.max_bytes)?.ok_or(FreshnessError::Budget)
+    }
+    fn envelope(
+        &self,
+        options: &FreshnessOptions,
+    ) -> Result<Envelope<&ReceiptData>, FreshnessError> {
         options.check()?;
-        let json = serde_json::to_string(&Envelope {
+        Ok(Envelope {
             checksum: self.fingerprint()?,
-            data: self.data.clone(),
-        })?;
-        if json.len() > options.max_bytes {
-            return Err(FreshnessError::Budget);
-        }
-        Ok(json)
+            data: &self.data,
+        })
     }
     pub fn from_json(json: &str, options: &FreshnessOptions) -> Result<Self, FreshnessError> {
         options.check()?;
         if json.len() > options.max_bytes {
             return Err(FreshnessError::Budget);
         }
-        let wire: Envelope = serde_json::from_str(json).map_err(crate::input::json_error)?;
+        let wire: Envelope<ReceiptData> =
+            serde_json::from_str(json).map_err(crate::input::json_error)?;
         validate_data(&wire.data)?;
-        if hash(&serde_json::to_vec(&wire.data)?) != wire.checksum {
+        let receipt = Self { data: wire.data };
+        if receipt.fingerprint()? != wire.checksum {
             return Err(FreshnessError::Invalid("checksum"));
         }
         options.check()?;
-        Ok(Self { data: wire.data })
+        Ok(receipt)
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -361,7 +368,9 @@ pub fn capture_evidence(
         },
     };
     validate_data(&receipt.data)?;
-    receipt.to_json(options)?;
+    let wire = receipt.envelope(options)?;
+    crate::input::BoundedWriter::serialize(&wire, options.max_bytes, std::io::sink())?
+        .ok_or(FreshnessError::Budget)?;
     options.check()?;
     Ok(receipt)
 }
@@ -492,9 +501,9 @@ fn bindings_vec(map: BTreeMap<String, String>) -> Vec<Binding> {
 fn fact_hash(f: &Fact) -> Result<String, FreshnessError> {
     Ok(hash(&serde_json::to_vec(&(f.statement(), f.sources()))?))
 }
+const HASH_PREFIX: &[u8] = b"airust-evidence-v1";
 fn hash(bytes: &[u8]) -> String {
-    let mut h = Sha256::new();
-    h.update(b"airust-evidence-v1");
+    let mut h = Sha256::new_with_prefix(HASH_PREFIX);
     h.update(bytes);
     format!("{:x}", h.finalize())
 }
