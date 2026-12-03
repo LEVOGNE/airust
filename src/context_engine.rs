@@ -508,7 +508,7 @@ impl<'a> ContextAssembler<'a> {
             let Some((id, origin)) = seeds.next() else {
                 break;
             };
-            if selection.add(id, origin) {
+            if selection.add(id, origin) && self.graph.is_some() {
                 selected_seeds.push(id);
             }
         }
@@ -616,17 +616,16 @@ impl<'a> Selection<'a, '_> {
             #[cfg(feature = "provenance")]
             source_status,
         };
-        let normalized = self
-            .index
-            .normalized_text(id)
-            .expect("indexed entry has normalized text");
-        if self.options.deduplicate {
-            if let Some(&position) = self.content.get(normalized) {
-                self.bundle.items[position].references.push(reference);
-                self.bundle.node_count += 1;
-                self.seen.insert(&entry.id);
-                return true;
-            }
+        let normalized = self.options.deduplicate.then(|| {
+            self.index
+                .normalized_text(id)
+                .expect("indexed entry has normalized text")
+        });
+        if let Some(position) = normalized.and_then(|key| self.content.get(key)).copied() {
+            self.bundle.items[position].references.push(reference);
+            self.bundle.node_count += 1;
+            self.seen.insert(&entry.id);
+            return true;
         }
         let cap = self.options.max_item_bytes.min(
             self.options
@@ -641,7 +640,9 @@ impl<'a> Selection<'a, '_> {
         self.bundle.used_text_bytes += end - start;
         self.bundle.node_count += 1;
         self.seen.insert(&entry.id);
-        self.content.insert(normalized, self.bundle.items.len());
+        if let Some(key) = normalized {
+            self.content.insert(key, self.bundle.items.len());
+        }
         self.bundle.items.push(ContextItem {
             text: &entry.text[start..end],
             start_byte: start,

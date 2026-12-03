@@ -430,3 +430,35 @@ fn graph_predicate_filters_start_and_hidden_bridges_before_queueing() {
         .unwrap();
     assert_eq!(visits.iter().map(|v| v.id).collect::<Vec<_>>(), ["a"]);
 }
+
+#[test]
+fn selection_keeps_seen_without_dedup_and_uses_graph_seeds_only_for_expansion() {
+    let ix = index(&[("a", "One"), ("b", "one"), ("g", "graph")]);
+    let g = graph(&["a", "b", "g"], &[("a", "g")]);
+    for with_graph in [false, true] {
+        let mut assembler = ContextAssembler::new(&ix);
+        if with_graph {
+            assembler = assembler.with_graph(&g);
+        }
+        for dedup in [false, true] {
+            let bundle = assembler
+                .assemble(
+                    ["a", "a", "b"],
+                    &ContextOptions::new(8, 80).with_deduplication(dedup),
+                )
+                .unwrap();
+            assert_eq!(
+                ids(&bundle),
+                if with_graph {
+                    vec!["a", "b", "g"]
+                } else {
+                    vec!["a", "b"]
+                }
+            );
+            assert_eq!(
+                bundle.items().len(),
+                1 + usize::from(!dedup) + usize::from(with_graph)
+            );
+        }
+    }
+}
