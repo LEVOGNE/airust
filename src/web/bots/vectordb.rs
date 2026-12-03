@@ -281,6 +281,18 @@ mod ranked_source_tests {
         for k in [0, 1, 2, 5, 256, 257, 800] {
             assert_eq!(search(k), original(&db, k));
         }
+        let hits = search(800).unwrap();
+        let known = hits.iter().find(|hit| hit.0 == 42).unwrap();
+        assert_eq!(
+            known,
+            &(
+                42,
+                9.1_f64.to_bits(),
+                "Frage 42".to_owned(),
+                "Grüße 東京 42".to_owned(),
+                Some("https://example.test/42".to_owned()),
+            )
+        );
         assert!(search(1).unwrap().is_empty());
         let rank = db.search_vectors(&["term".into()], 5).unwrap();
         let conn = db.conn.lock().unwrap();
