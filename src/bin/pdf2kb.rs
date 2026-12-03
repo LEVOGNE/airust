@@ -237,28 +237,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         publish(&loader, &knowledge, &output, overwrite)?;
         return Ok(());
     }
-    if verbose {
-        let mut raw_config = config.clone();
-        raw_config.clean_text = false;
-        let raw_loader = PdfLoader::with_config(raw_config);
-        let raw_loader = if let Some(limits) = limits {
-            raw_loader.with_limits(limits)
-        } else {
-            raw_loader
-        };
-        let pages = raw_loader.preview_pages_from_pdf(input, 3)?;
-        output!("Raw preview:");
-        for page in &pages {
-            output!("Page {}: {}", page.page_number, preview(&page.text, 300));
-        }
-    }
     let loader = PdfLoader::with_config(config);
     let loader = if let Some(limits) = limits {
         loader.with_limits(limits)
     } else {
         loader
     };
-    let knowledge = loader.pdf_to_knowledge_base(input)?;
+    let knowledge = if verbose {
+        loader.pdf_to_knowledge_base_with_preview(input, 3, |pages| {
+            output!("Raw preview:");
+            for page in pages {
+                output!("Page {}: {}", page.page_number, preview(&page.text, 300));
+            }
+        })?
+    } else {
+        loader.pdf_to_knowledge_base(input)?
+    };
     if verbose {
         output!("Cleaned preview:");
         for (index, example) in knowledge.get_examples().iter().take(5).enumerate() {

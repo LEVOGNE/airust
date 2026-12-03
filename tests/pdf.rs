@@ -1178,3 +1178,91 @@ fn closed_console_streams_do_not_panic_or_change_file_outcomes() {
     assert_eq!(failed.code(), Some(1));
     assert_eq!(std::fs::read(&output).unwrap(), original);
 }
+
+#[cfg(feature = "cli")]
+#[test]
+fn verbose_cli_publishes_the_same_examples_and_preview() {
+    use std::{fs, process::Command};
+    let temp = tempfile::tempdir().unwrap();
+    let input =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/pdf/sentences.pdf");
+    let loader = PdfLoader::new();
+    let raw = PdfLoader::with_config(PdfLoaderConfig {
+        clean_text: false,
+        ..PdfLoaderConfig::default()
+    });
+    let pages = raw.preview_pages_from_pdf(&input, 3).unwrap();
+    let kb = loader.pdf_to_knowledge_base(&input).unwrap();
+    let reference = temp.path().join("reference.json");
+    loader.save_knowledge_base(&kb, &reference).unwrap();
+    let output = temp.path().join("result.json");
+    let display = |s: &str| {
+        s.chars()
+            .take(300)
+            .flat_map(|c| {
+                if c.is_control() {
+                    c.escape_default().collect::<Vec<_>>()
+                } else {
+                    vec![c]
+                }
+            })
+            .collect::<String>()
+    };
+    let mut lines = vec!["Raw preview:".to_owned()];
+    for p in pages {
+        lines.push(format!("Page {}: {}", p.page_number, display(&p.text)));
+    }
+    lines.push("Cleaned preview:".into());
+    for (i, e) in kb.get_examples().iter().take(5).enumerate() {
+        lines.push(format!("Chunk {i}: {}", display(&e.input)));
+    }
+    lines.push(format!(
+        "Saved {} training examples to {}",
+        kb.get_examples().len(),
+        output.display()
+    ));
+    for options in [vec![], vec!["--max-pages", "12"]] {
+        let run = Command::new(env!("CARGO_BIN_EXE_pdf2kb"))
+            .arg(&input)
+            .arg(&output)
+            .args(["--verbose", "--overwrite"])
+            .args(options)
+            .output()
+            .unwrap();
+        assert!(run.status.success(), "{:?}", run.stderr);
+        assert!(run.stderr.is_empty());
+        assert_eq!(
+            String::from_utf8(run.stdout).unwrap(),
+            format!("{}\n", lines.join("\n"))
+        );
+        assert_eq!(fs::read(&output).unwrap(), fs::read(&reference).unwrap());
+    }
+}
+
+#[cfg(feature = "cli")]
+#[test]
+fn replacing_pdf_after_raw_preview_preserves_open_document() {
+    use std::fs;
+    let temp = tempfile::tempdir().unwrap();
+    let input = temp.path().join("snapshot.pdf");
+    fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/pdf/sentences.pdf"
+        ),
+        &input,
+    )
+    .unwrap();
+    let loader = PdfLoader::new();
+    let expected = loader.pdf_to_knowledge_base(&input).unwrap();
+    let kb = loader
+        .pdf_to_knowledge_base_with_preview(&input, 3, |p| {
+            assert!(!p.is_empty());
+            fs::write(&input, b"new contents").unwrap();
+        })
+        .unwrap();
+    assert_eq!(
+        serde_json::to_vec(kb.get_examples()).unwrap(),
+        serde_json::to_vec(expected.get_examples()).unwrap()
+    );
+}

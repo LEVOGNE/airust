@@ -325,6 +325,39 @@ impl PdfLoader {
             return Err(PdfError::InvalidPath(path.to_string_lossy().to_string()));
         }
 
+        let (doc, count) = self.open_pages(path)?;
+        self.training_examples_from_pages(path, &doc, count)
+    }
+
+    #[cfg(feature = "cli")]
+    pub fn pdf_to_knowledge_base_with_preview(
+        &self,
+        path: &Path,
+        maximum: usize,
+        preview: impl FnOnce(&[PageContent]),
+    ) -> Result<KnowledgeBase, PdfError> {
+        Self::validate_preview_maximum(maximum)?;
+        let (doc, count) = self.open_pages(path)?;
+        let raw_loader = Self {
+            config: PdfLoaderConfig {
+                clean_text: false,
+                ..self.config.clone()
+            },
+            limits: self.limits,
+        };
+        let pages = raw_loader.preview_open_pages(&doc, count, maximum)?;
+        preview(&pages);
+        drop(pages);
+        self.training_examples_from_pages(path, &doc, count)
+            .map(KnowledgeBase::from_examples)
+    }
+
+    fn training_examples_from_pages(
+        &self,
+        path: &Path,
+        doc: &pdf_oxide::PdfDocument,
+        count: usize,
+    ) -> Result<Vec<TrainingExample>, PdfError> {
         let filename = path
             .file_name()
             .unwrap_or_default()
@@ -333,7 +366,7 @@ impl PdfLoader {
 
         let mut chunked_pages = Vec::new();
         let mut budget = ChunkBudget::new(self.limits);
-        self.visit_pages_from_pdf(path, |page| {
+        self.visit_open_pages(doc, count, |page| {
             let chunks = self.split_text_into_chunks_with_budget(&page.text, &mut budget)?;
             chunked_pages.push((page.page_number, chunks));
             Ok(true)
@@ -356,7 +389,8 @@ impl PdfLoader {
 
     pub fn extract_pages_from_pdf(&self, path: &Path) -> Result<Vec<PageContent>, PdfError> {
         let mut pages = Vec::new();
-        self.visit_pages_from_pdf(path, |page| {
+        let (doc, count) = self.open_pages(path)?;
+        self.visit_open_pages(&doc, count, |page| {
             pages.push(page);
             Ok(true)
         })?;
@@ -368,24 +402,35 @@ impl PdfLoader {
         path: &Path,
         maximum: usize,
     ) -> Result<Vec<PageContent>, PdfError> {
+        Self::validate_preview_maximum(maximum)?;
+        let (doc, count) = self.open_pages(path)?;
+        self.preview_open_pages(&doc, count, maximum)
+    }
+
+    fn validate_preview_maximum(maximum: usize) -> Result<(), PdfError> {
         if maximum == 0 {
             return Err(PdfError::InvalidConfig(
                 "preview page maximum must be greater than zero".to_owned(),
             ));
         }
+        Ok(())
+    }
+
+    fn preview_open_pages(
+        &self,
+        doc: &pdf_oxide::PdfDocument,
+        count: usize,
+        maximum: usize,
+    ) -> Result<Vec<PageContent>, PdfError> {
         let mut pages = Vec::new();
-        self.visit_pages_from_pdf(path, |page| {
+        self.visit_open_pages(doc, count, |page| {
             pages.push(page);
             Ok(pages.len() < maximum)
         })?;
         Ok(pages)
     }
 
-    fn visit_pages_from_pdf(
-        &self,
-        path: &Path,
-        mut visit: impl FnMut(PageContent) -> Result<bool, PdfError>,
-    ) -> Result<(), PdfError> {
+    fn open_pages(&self, path: &Path) -> Result<(pdf_oxide::PdfDocument, usize), PdfError> {
         self.config.validate()?;
         let doc = if let Some(limits) = self.limits {
             let before = std::fs::metadata(path)?;
@@ -434,7 +479,7 @@ impl PdfLoader {
             page_tree::validated_page_count(&doc, self.limits.map(|limits| limits.max_pages))
         })?;
         if validated_count == 0 {
-            return Ok(());
+            return Ok((doc, 0));
         }
         let page_count = checked_pdf_call("reading the page count", || doc.page_count())?;
         if page_count != validated_count {
@@ -451,6 +496,15 @@ impl PdfLoader {
                 ));
             }
         }
+        Ok((doc, page_count))
+    }
+
+    fn visit_open_pages(
+        &self,
+        doc: &pdf_oxide::PdfDocument,
+        page_count: usize,
+        mut visit: impl FnMut(PageContent) -> Result<bool, PdfError>,
+    ) -> Result<(), PdfError> {
         let mut raw_bytes = 0usize;
         let mut cleaned_bytes = 0usize;
 
