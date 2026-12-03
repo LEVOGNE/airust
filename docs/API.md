@@ -119,7 +119,7 @@ The compatibility layer remains available for `input`/`output` training examples
 
 `KnowledgeBase::load_bounded(path,max_bytes)` adds a regular-file/byte-limited reader in AIRust 0.6.1. The old `load()` retains trusted-file unbounded behavior. Read-only clones/from-embedded share private examples and copy on the first shared mutation, preserving independent values and the save format. See [resource ownership](RESOURCE-LIMITS.md) for first-write costs and the file-byte/heap distinction.
 
-`KnowledgeBase::load()` and `save()` validate that weights are finite and nonnegative. Invalid data produces an error. `save()` rejects symlink and non-file destinations. It validates and serializes before replacing an existing file, writes through an exclusively created private temporary file, synchronizes content, and preserves existing file permissions.
+`KnowledgeBase::load()` and `save()` validate that weights are finite and nonnegative. Invalid data produces an error. `save()` rejects symlink and non-file destinations. It validates every example before touching the file system, then serializes pretty-printed JSON through a buffered writer directly into an exclusively created private temporary file (since 0.6.13; earlier versions built the whole JSON in memory first); a serialization, write or flush error before publication removes the temporary file and leaves the previous file byte for byte. It writes through that exclusively created private temporary file, synchronizes content, and preserves existing file permissions.
 
 Atomic replacement keeps complete snapshots. It does not merge simultaneous writers or provide transaction isolation; callers requiring coordinated updates must supply that policy. Generic `Engine::to_json()` remains a serialization operation and does not write files.
 
@@ -263,6 +263,9 @@ The existing `PdfLoaderConfig` fields and `PdfLoader` methods keep their signatu
 
 With the optional `pdf` feature, `PdfLoader::preview_pages_from_pdf(path, maximum)` returns up to `maximum` usable pages with original physical page numbers and configured cleaning. It stops extracting after that prefix; zero is invalid. Whole-file and total-page limits still apply; visited raw/cleaned text counts toward text limits. It does not split chunks, validate later pages or impose a native-call time/RAM bound. The verbose CLI now uses it for three raw pages. See [the complete API, commands, upgrade contract and limits](PDF-PREVIEW.md).
 
+## PDF preview and conversion from one open document (0.6.13)
+
+With the optional `pdf` feature, `PdfLoader::pdf_to_knowledge_base_with_preview(path, maximum, preview)` opens the file once, applies the same file, page-tree and text limits as the other methods, and calls `preview` once with up to `maximum` usable pages of raw text (cleaning disabled) before converting the same opened document from its first page. Preview and knowledge base therefore come from the same version of the file, even if it is replaced meanwhile. `maximum = 0` returns `InvalidConfig` before the file is read. The conversion after a successful preview can still fail, for example on a chunk budget; no partial knowledge base is returned. The parser is released before the training pairs are built, as in conversion without a preview. `pdf2kb --verbose` uses this method.
 
 ## Faithful PDF chunks (0.3.8)
 

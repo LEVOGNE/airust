@@ -9,6 +9,7 @@ Start with the operation your application needs and enable its smallest feature 
 | Search or compare application records | `Engine`, `KnowledgeEntry`, `SearchOptions`, `MatchOptions` | None |
 | Return owned excerpts and bounded JSON | `Retriever`, `LexicalSource`, `RetrievalOptions` | `retrieval` |
 | Retain document revision and byte coordinates | `DocumentSnapshot`, `Passage` | `documents` |
+| Convert a PDF into a knowledge base with a raw preview (new in 0.6.13) | `PdfLoader::pdf_to_knowledge_base_with_preview` | `pdf` |
 | Serve a selected collection to an agent | `McpServer`, `McpLimits` or `airust-mcp` | `mcp` |
 | Match quoted phrases or German word forms | `TextIndex`, `AnalyzerConfig`, `TextSource` | `advanced-search`; add `retrieval` for `TextSource` |
 | Use application-owned vectors | `EmbeddingProvider`, `SemanticIndex` | `embeddings` |
