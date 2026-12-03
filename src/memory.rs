@@ -938,6 +938,12 @@ mod conflict_index_tests {
             .unwrap();
         store.pin("z", true).unwrap();
         assert_eq!(store.superseded_by("z"), Some("a"));
+        let baseline = include_bytes!("../tests/fixtures/testpin/memory.json");
+        assert_eq!(store.to_json().unwrap().as_bytes(), baseline);
+        assert_eq!(
+            store.to_json_with_limit(baseline.len()).unwrap().as_bytes(),
+            baseline
+        );
         let inner = store.versioned().to_json().unwrap();
         let inner_bytes = inner.len();
         let reference: Snapshot = Snapshot {
