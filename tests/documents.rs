@@ -817,3 +817,41 @@ fn failed_json_export_never_touches_retained_knowledge_or_locations() {
     assert_eq!(s.to_json(old.len()).unwrap(), old);
     assert!(!format!("{s:?}").contains("Grüße"));
 }
+
+#[test]
+fn page_lookup_matches_span_lookup_for_empty_and_multibyte_pages() {
+    let limits = DocumentLimits::default();
+    let snap = DocumentSnapshot::from_pages(
+        "manual",
+        SourceFingerprint::from_bytes(b"x", &limits).unwrap(),
+        "v1",
+        TextSpace::Supplied,
+        [
+            (1, String::new()),
+            (3, String::new()),
+            (8, "東京 🦀".into()),
+            (13, String::new()),
+        ],
+        &limits,
+    )
+    .unwrap();
+    for p in snap.pages() {
+        let span = p.span();
+        let expected = snap.passage(span.start_byte(), span.end_byte()).unwrap();
+        let actual = snap.page_passage(p.page_number()).unwrap();
+        assert_eq!(actual.page_number(), Some(p.page_number()));
+        assert_eq!(
+            actual.to_json(4096).unwrap(),
+            expected.to_json(4096).unwrap()
+        );
+        assert_eq!(
+            actual.resolve(&snap).unwrap(),
+            expected.resolve(&snap).unwrap()
+        );
+    }
+    for n in [0, 2, usize::MAX] {
+        assert!(
+            matches!(snap.page_passage(n),Err(DocumentError::UnknownPage(found)) if found == n)
+        );
+    }
+}

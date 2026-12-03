@@ -416,8 +416,11 @@ impl DocumentSnapshot {
             .pages()
             .binary_search_by_key(&page_number, PageSpan::page_number)
             .map_err(|_| DocumentError::UnknownPage(page_number))?;
-        let span = self.pages()[index].span;
-        self.passage(span.start_byte(), span.end_byte())
+        Ok(Passage {
+            identity: self.0.identity.clone(),
+            span: self.pages()[index].span,
+            page_number: Some(page_number),
+        })
     }
     fn wire(&self) -> SnapshotRef<'_> {
         SnapshotRef {
