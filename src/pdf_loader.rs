@@ -12,6 +12,11 @@ use unicode_normalization::UnicodeNormalization;
 #[path = "pdf_page_tree.rs"]
 mod page_tree;
 
+#[cfg(not(test))]
+use pdf_oxide::PdfDocument as OpenDocument;
+#[cfg(test)]
+type OpenDocument = std::rc::Rc<pdf_oxide::PdfDocument>;
+
 static DEHYPHEN: Lazy<Regex> = Lazy::new(|| Regex::new(r"-[\t ]*\r?\n[\t ]*").unwrap());
 static SPACES: Lazy<Regex> = Lazy::new(|| Regex::new(r" {2,}").unwrap());
 static NEWLINES: Lazy<Regex> = Lazy::new(|| Regex::new(r"\n{3,}").unwrap());
@@ -354,7 +359,7 @@ impl PdfLoader {
     fn training_examples_from_pages(
         &self,
         path: &Path,
-        doc: pdf_oxide::PdfDocument,
+        doc: OpenDocument,
         count: usize,
     ) -> Result<Vec<TrainingExample>, PdfError> {
         let filename = path
@@ -430,7 +435,7 @@ impl PdfLoader {
         Ok(pages)
     }
 
-    fn open_pages(&self, path: &Path) -> Result<(pdf_oxide::PdfDocument, usize), PdfError> {
+    fn open_pages(&self, path: &Path) -> Result<(OpenDocument, usize), PdfError> {
         self.config.validate()?;
         let doc = if let Some(limits) = self.limits {
             let before = std::fs::metadata(path)?;
@@ -475,6 +480,8 @@ impl PdfLoader {
             })?
         };
 
+        #[cfg(test)]
+        let doc = document_lifetime_tests::observe_open(doc);
         let validated_count = checked_pdf_call("validating the page tree", || {
             page_tree::validated_page_count(&doc, self.limits.map(|limits| limits.max_pages))
         })?;
@@ -669,6 +676,8 @@ impl PdfLoader {
         source_file: &str,
     ) -> Vec<TrainingExample> {
         let mut examples = Vec::new();
+        #[cfg(test)]
+        document_lifetime_tests::observe_training_page();
         let total_chunks = chunks.len();
 
         for (i, chunk) in chunks.into_iter().enumerate() {
@@ -1456,5 +1465,85 @@ mod tests {
             !PdfLoader::is_garbage_text(mostly_ok),
             "Small amount of replacement chars is OK"
         );
+    }
+}
+
+#[cfg(test)]
+mod document_lifetime_tests {
+    use super::*;
+    use std::cell::RefCell;
+    use std::rc::{Rc, Weak};
+
+    #[derive(Default)]
+    struct Observations {
+        parser: Weak<pdf_oxide::PdfDocument>,
+        opens: usize,
+        training_pages: usize,
+    }
+
+    thread_local! {
+        static OBSERVATIONS: RefCell<Option<Observations>> = const { RefCell::new(None) };
+    }
+
+    pub(super) fn observe_open(parser: pdf_oxide::PdfDocument) -> Rc<pdf_oxide::PdfDocument> {
+        let parser = Rc::new(parser);
+        OBSERVATIONS.with_borrow_mut(|state| {
+            if let Some(state) = state {
+                state.parser = Rc::downgrade(&parser);
+                state.opens += 1;
+            }
+        });
+        parser
+    }
+
+    pub(super) fn observe_training_page() {
+        OBSERVATIONS.with_borrow_mut(|state| {
+            if let Some(state) = state {
+                assert_eq!(
+                    state.parser.strong_count(),
+                    0,
+                    "PDF parser still live during training example construction"
+                );
+                state.training_pages += 1;
+            }
+        });
+    }
+
+    fn check_conversion(convert: impl FnOnce(&PdfLoader, &Path) -> usize) {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/pdf/count-subtrees-correct.pdf");
+        let loader = PdfLoader::with_config(PdfLoaderConfig {
+            min_chunk_size: 1,
+            ..Default::default()
+        })
+        .with_limits(PdfImportLimits::default());
+
+        OBSERVATIONS.set(Some(Observations::default()));
+        let example_count = convert(&loader, &path);
+        let state = OBSERVATIONS.take().unwrap();
+        assert_eq!(state.opens, 1);
+        assert_eq!(state.training_pages, 3);
+        assert_eq!(example_count, 3);
+    }
+
+    #[test]
+    fn parser_is_released_before_training_examples() {
+        check_conversion(|loader, path| loader.pdf_to_training_examples(path).unwrap().len());
+    }
+
+    #[test]
+    fn preview_releases_parser_before_training_examples() {
+        check_conversion(|loader, path| {
+            loader
+                .pdf_to_knowledge_base_with_preview(path, 2, |pages| {
+                    assert_eq!(pages.len(), 2);
+                    OBSERVATIONS.with_borrow(|state| {
+                        assert_eq!(state.as_ref().unwrap().parser.strong_count(), 1);
+                    });
+                })
+                .unwrap()
+                .get_examples()
+                .len()
+        });
     }
 }
