@@ -807,3 +807,62 @@ fn versioned_snapshots_keep_metadata_floats_bit_for_bit() {
     }
     assert_eq!(restored.to_json().unwrap(), saved);
 }
+
+#[test]
+fn snapshot_sequences_preserve_head_order_tombstones_and_float_bytes() {
+    let mut ix = VersionedIndex::new().with_history_limit(10);
+    let values = [1.0 / 11.0, 14f64.sqrt(), 0.009099999999999999, 0.1 + 0.2];
+    let meta = json!(values);
+    for id in ["z", "元", "a"] {
+        ix.upsert(
+            KnowledgeEntry::new(id, "text").with_metadata(meta.clone()),
+            Expected::Absent,
+            change("create"),
+        )
+        .unwrap();
+    }
+    ix.delete(
+        "z",
+        Expected::Exact(ix.revision("z").unwrap()),
+        change("gone"),
+    )
+    .unwrap();
+    let bytes = ix.to_json().unwrap();
+    let wire: Value = serde_json::from_str(&bytes).unwrap();
+    for (field, ids) in [
+        ("entries", vec!["a", "元"]),
+        ("versions", vec!["a", "z", "元"]),
+    ] {
+        assert_eq!(
+            wire[field]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|row| row["id"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            ids
+        );
+    }
+    assert_eq!(ix.to_json_with_limit(bytes.len()).unwrap(), bytes);
+    assert!(matches!(
+        ix.to_json_with_limit(bytes.len() - 1),
+        Err(VersionError::OutputLimit)
+    ));
+    let restored = VersionedIndex::from_json(&bytes).unwrap();
+    assert_eq!(restored.to_json().unwrap(), bytes);
+    for (i, v) in values.iter().enumerate() {
+        assert_eq!(
+            restored
+                .index()
+                .get("a")
+                .unwrap()
+                .metadata
+                .as_ref()
+                .unwrap()[i]
+                .as_f64()
+                .unwrap()
+                .to_bits(),
+            v.to_bits()
+        );
+    }
+}

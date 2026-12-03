@@ -600,22 +600,36 @@ struct SnapshotRef<'a> {
     format_version: u32,
     sequence: u64,
     history_limit: usize,
-    entries: Vec<&'a KnowledgeEntry>,
-    versions: Vec<HeadRef<'a>>,
+    #[serde(serialize_with = "serialize_entries")]
+    entries: &'a Engine,
+    #[serde(serialize_with = "serialize_heads")]
+    versions: &'a BTreeMap<String, EntryVersion>,
     journal: &'a VecDeque<RevisionRecord>,
 }
+fn serialize_entries<S: Serializer>(index: &Engine, serializer: S) -> Result<S::Ok, S::Error> {
+    use serde::ser::SerializeSeq;
+    let mut seq = serializer.serialize_seq(Some(index.len()))?;
+    for entry in index.entries() {
+        seq.serialize_element(entry)?;
+    }
+    seq.end()
+}
+
+fn serialize_heads<S: Serializer>(
+    heads: &BTreeMap<String, EntryVersion>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.collect_seq(heads.iter().map(|(id, version)| HeadRef { id, version }))
+}
+
 impl Serialize for VersionedIndex {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         SnapshotRef {
             format_version: FORMAT_VERSION,
             sequence: self.sequence,
             history_limit: self.history_limit,
-            entries: self.index.entries().collect(),
-            versions: self
-                .versions
-                .iter()
-                .map(|(id, version)| HeadRef { id, version })
-                .collect(),
+            entries: &self.index,
+            versions: &self.versions,
             journal: &self.journal,
         }
         .serialize(serializer)
