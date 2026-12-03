@@ -387,6 +387,15 @@ class TestControllerSelection(unittest.TestCase):
 
 
 class TestRepositoryPlan(unittest.TestCase):
+    def test_backend_source_triggers_pdf_short_and_invalidates_its_inputs(self):
+        plan = testctl.Plan(ROOT / "docs" / "testplan.json")
+        area = next(area for area in plan.areas if area.id == "fuzz-pdf")
+        self.assertIn("short", area.configs)
+        for path in ["crates/airust-pdf-backend/src/lib.rs", "crates/airust-pdf-backend/src/decoders/flate.rs"]:
+            self.assertTrue(area.triggers.matches(path), path)
+            self.assertTrue(area.inputs.matches(path), path)
+        self.assertFalse(area.triggers.matches("crates/airust-pdf-backend/README.md"))
+
     def test_repository_plan_pins_no_host_and_uses_the_detected_one(self):
         plan = testctl.Plan(ROOT / "docs" / "testplan.json")
         self.assertNotIn("host_triple", plan.raw)
