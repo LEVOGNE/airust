@@ -137,7 +137,10 @@ struct SettingsCommand {
     description: String,
 }
 
-fn detect_settings_command(input: &str, current_theme: &str) -> Option<SettingsCommand> {
+fn detect_settings_command(
+    input: &str,
+    current_theme: impl FnOnce() -> Option<String>,
+) -> Option<SettingsCommand> {
     let lower = input.strip_prefix("/settings ")?.to_ascii_lowercase();
     let mut changes = Vec::new();
     let mut descriptions = Vec::new();
@@ -148,7 +151,7 @@ fn detect_settings_command(input: &str, current_theme: &str) -> Option<SettingsC
         changes.push(("theme".to_owned(), "light".to_owned()));
         descriptions.push("Light theme");
     }
-    let theme = if current_theme == "light" {
+    let theme = if current_theme().as_deref() == Some("light") {
         "light"
     } else {
         "dark"
@@ -198,12 +201,8 @@ pub async fn query(
     }
     let mut s = state.write().await;
 
-    let current_theme =
-        s.db.get_setting("theme")
-            .unwrap_or(None)
-            .unwrap_or_else(|| "dark".to_string());
-
-    let settings_cmd = detect_settings_command(&req.input, &current_theme);
+    let settings_cmd =
+        detect_settings_command(&req.input, || s.db.get_setting("theme").ok().flatten());
 
     if let Some(ref cmd) = settings_cmd {
         for (key, value) in &cmd.changes {
@@ -1753,8 +1752,11 @@ mod security_tests {
 
     #[test]
     fn ordinary_queries_cannot_change_interface_settings() {
-        assert!(detect_settings_command("How do I make a light Rust package?", "dark").is_none());
-        let command = detect_settings_command("/settings theme light", "dark").unwrap();
+        assert!(
+            detect_settings_command("How do I make a light Rust package?", || unreachable!())
+                .is_none()
+        );
+        let command = detect_settings_command("/settings theme light", || None).unwrap();
         assert_eq!(
             command.changes,
             vec![("theme".to_owned(), "light".to_owned())]
@@ -2268,6 +2270,111 @@ mod small_list_tests {
                 assert_eq!(
                     serde_json::to_vec(&actual).unwrap(),
                     serde_json::to_vec(&expected).unwrap()
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod small_settings_tests {
+    use super::*;
+    #[tokio::test]
+    async fn prefix_answers_chat_and_persistent_colors() {
+        for theme in [None, Some("light")] {
+            let (_dir, state) = crate::web::state::AppState::for_tests(&["rust"]);
+            let db = state.read().await.db.clone();
+            db.conn
+                .lock()
+                .unwrap()
+                .execute("DELETE FROM settings WHERE key='theme'", [])
+                .unwrap();
+            if let Some(value) = theme {
+                db.set_setting("theme", value).unwrap();
+            }
+            let id = db.create_chat("settings").unwrap();
+            for input in [
+                "rust",
+                "/settings",
+                "/settingsx red",
+                "/Settings red",
+                " /settings red",
+                "/settings nonsense",
+                "/settings red",
+            ] {
+                let s = state.read().await;
+                let key = format!("{}.accent_color", theme.unwrap_or("dark"));
+                let mut settings: std::collections::BTreeMap<_, _> =
+                    db.get_all_settings().unwrap().into_iter().collect();
+                let expected = if input == "/settings red" {
+                    settings.insert(key.clone(), "#e05566".into());
+                    QueryResponse {
+                        response: "Settings updated: red".into(),
+                        confidence: 1.0,
+                        agent: s.active_agents_display(),
+                        agents_used: None,
+                        settings_changed: Some(vec![SettingsChange {
+                            key,
+                            value: "#e05566".into(),
+                        }]),
+                        metadata: None,
+                    }
+                } else {
+                    let (p, agent) = s.query_best(input);
+                    QueryResponse {
+                        response: p.response.into(),
+                        confidence: p.confidence,
+                        agent,
+                        agents_used: Some(s.active_agents.clone()),
+                        settings_changed: None,
+                        metadata: p.metadata,
+                    }
+                };
+                drop(s);
+                let before = db.get_messages(id).unwrap().len();
+                let actual = query(
+                    State(state.clone()),
+                    Json(QueryRequest {
+                        input: input.into(),
+                        add_context: false,
+                        chat_id: Some(id),
+                    }),
+                )
+                .await
+                .unwrap()
+                .0;
+                assert_eq!(
+                    serde_json::to_vec(&actual).unwrap(),
+                    serde_json::to_vec(&expected).unwrap()
+                );
+                assert_eq!(
+                    db.get_all_settings()
+                        .unwrap()
+                        .into_iter()
+                        .collect::<std::collections::BTreeMap<_, _>>(),
+                    settings
+                );
+                let rows = db.get_messages(id).unwrap();
+                assert_eq!(rows.len(), before + 2);
+                assert_eq!(
+                    (
+                        &*rows[before].role,
+                        &*rows[before].content,
+                        rows[before].confidence
+                    ),
+                    ("user", input, None)
+                );
+                assert_eq!(
+                    (
+                        &*rows[before + 1].role,
+                        &*rows[before + 1].content,
+                        rows[before + 1].confidence
+                    ),
+                    (
+                        "bot",
+                        expected.response.as_str(),
+                        Some(f64::from(expected.confidence))
+                    )
                 );
             }
         }
