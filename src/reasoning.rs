@@ -518,8 +518,8 @@ pub fn infer(
         .iter()
         .map(|n| n.statement.clone())
         .collect::<BTreeSet<_>>();
-    let mut ordered_rules = rules.iter().collect::<Vec<_>>();
-    ordered_rules.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut ordered_rules: Vec<_> = rules.iter().map(|rule| (rule, None)).collect();
+    ordered_rules.sort_by(|(a, _), (b, _)| a.id.cmp(&b.id));
     options.progress(0);
     for round in 1..=options.max_rounds {
         options.check()?;
@@ -535,8 +535,9 @@ pub fn infer(
         }
         let mut pending = Vec::new();
         let mut stop = None;
-        for rule in &ordered_rules {
+        for (rule, fingerprint) in &mut ordered_rules {
             let mut walk = Walk {
+                fingerprint,
                 nodes: &nodes,
                 index: &index,
                 options,
@@ -619,6 +620,7 @@ pub fn infer(
     Ok(result)
 }
 struct Walk<'a> {
+    fingerprint: &'a mut Option<String>,
     nodes: &'a [Node],
     index: &'a BTreeMap<(&'a str, bool), Vec<usize>>,
     options: &'a ReasoningOptions,
@@ -666,7 +668,14 @@ impl Walk<'_> {
                 id,
                 statement: statement.clone(),
                 rule_id: rule.id.clone(),
-                rule_fingerprint: rule.fingerprint()?,
+                rule_fingerprint: match &*self.fingerprint {
+                    Some(value) => value.clone(),
+                    None => {
+                        let value = rule.fingerprint()?;
+                        *self.fingerprint = Some(value.clone());
+                        value
+                    }
+                },
                 premises: refs,
                 fact_ids: facts.clone(),
                 source_ids: sources.clone(),

@@ -307,3 +307,28 @@ fn every_derived_proof_has_registered_sources_and_real_base_facts() {
         assert_eq!(p.source_ids, BTreeSet::from(["source".into()]));
     }
 }
+
+#[test]
+fn each_proposal_uses_its_own_rule_fingerprint_in_each_inference() {
+    let facts = [fact("a", "x", "y"), fact("b", "y", "z")];
+    for other in ["near", "weit"] {
+        let rules: Vec<_> = ["linked", other]
+            .iter()
+            .enumerate()
+            .map(|(i, name)| {
+                Rule::new(
+                    format!("r{i}"),
+                    vec![Pattern::new(Term::variable("a"), "edge", Term::variable("b")).unwrap()],
+                    Pattern::new(Term::variable("a"), *name, Term::variable("b")).unwrap(),
+                )
+                .unwrap()
+            })
+            .collect();
+        let result = infer(&facts, &rules, &options()).unwrap();
+        assert_eq!(result.proposals().len(), 4);
+        for p in result.proposals() {
+            let rule = rules.iter().find(|r| r.id() == p.rule_id).unwrap();
+            assert_eq!(p.rule_fingerprint, rule.fingerprint().unwrap());
+        }
+    }
+}
