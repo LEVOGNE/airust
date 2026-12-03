@@ -53,6 +53,9 @@ To be completed on the release commit. On the branch so far:
 
 - Full profile `20261203T073148Z-48b387b9` on `de81d4e`, every check fresh: 275 default and 1,044 all-feature tests, the complete `test.sh` (1,621 test passes), Rust 1.89, the PDF backend checks, deep fuzzing of the knowledge, lexical, memory and model-worker targets, and seven Miri groups.
 - Quick candidate run `20261203T091448Z-f1d9be29` on `fa35814`; all 14 Miri groups on `fa35814` (nightly runs `20261203T092826Z-a2014ec2` and `20261203T095835Z-271a4607`).
+- Quick candidate run `20261203T200616Z-0ff4f06a` on `c46adc7` (the preview path check, the save test and the three fuzzing additions): 275 default and 1,049 all-feature tests, fuzz short runs of the lexical, knowledge and PDF targets.
+- Quick candidate run `20261203T204738Z-2b4ab453` on `89811ed` (with `FUZZMCP1` and `WEBSAVE1`) failed in `fuzz-knowledge/short` with a libFuzzer timeout: a 3-byte input waited more than 10 seconds in `fsync` of a durable save while the shared disk was busy. Every other check of the run passed (275 and 1,052 tests, the short concurrency suite, five fuzz short runs). The repeat `20261203T214449Z-b73ff818` on `47cd007` (one Markdown file later) passed, including all six fuzz short runs; Miri `core-heavy`, `pilot` and `stability-state` passed on `47cd007` in `20261203T220139Z-f64be272`.
+- `FUZZRATE1` (`99d6953`) was checked by the analysis agent in quick `20261203T221354Z-5dbb8b6f` and Miri `training-properties` on its own commit; the deep checks of the release head follow.
 - Branch CI on Linux and macOS: every test passed; `cargo package` stops until `airust-pdf-backend` 0.3.6 is in the registry.
 
 ## Not part of this version
