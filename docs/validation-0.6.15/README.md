@@ -12,7 +12,10 @@ None of these changes claims a speed gain. Each is supported by a deterministic 
 
 ## Checks
 
-To be completed on the release commit.
+To be completed on the release commit. On the branch so far:
+
+- Quick candidate run `20261204T064928Z-d301dddc` on `375b626` (`REMOVEDROP1`): 277 default and 1,068 all-feature tests, Clippy, contracts, test control and PDF backend. The checkout had no earlier run record, so no risk-triggered short run was selected.
+- `REMOVEDROP1` passed its own quick run and Miri `index` (43 tests) and `memory` (17 tests) on its own commit (hand-over).
 
 ## Known limits
 
