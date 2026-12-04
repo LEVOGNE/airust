@@ -1109,14 +1109,14 @@
       "priority": "P2",
       "category": 8,
       "name": "Second read-only scan of the web terminal and its bots",
-      "status": "eight_adopted_for_0.6.16_settings_assigned_two_open",
+      "status": "eight_adopted_for_0.6.16_settings_adopted_for_0.6.17_two_open",
       "source": "Analysis agent on 8803fe3 (2026-12-04); effects derived from the code, unmeasured.",
       "result": "Report docs/validation-0.6.16/evidence-2026-12-04/webscan2/WEBSCAN2-8803fe3.md: one correctness finding (UTF8TRUNC1, fixed in 0.6.13), eight copy candidates and four paths with single commits.",
       "adopted": "For 0.6.16 with deterministic counts against A and A2: PDFUPLOAD1 (rank 1), CHATCTX1 (2), PROCBIN1 (3), BOTIDF1 (4), BOTKB1 (5), PAIRHASH1 (7); DELTX1 and CHATTX1 from the single-commit paths, each a decided change of the failure behaviour (no partial records). Record: docs/validation-0.6.16/README.md.",
       "open": [
         "Rank 6, Tatoeba import: borrowed text and a split iterator instead of a copy of the upload and a vector of columns per row; keep the UTF-8 check of the whole file first.",
         "Rank 8, WebSocket console: serialize borrowed messages directly; exact field order and escaping against base bytes.",
-        "Settings update in one transaction: decided 2026-12-04 and assigned as SETTX1 for 0.6.17 (PUT /api/settings all-or-nothing with HTTP 500 as before; the chat /settings command keeps its reply)."
+        "Settings update in one transaction: adopted for 0.6.17 as SETTX1 (86af82a)."
       ]
     },
     {
@@ -1124,7 +1124,7 @@
       "priority": "P2",
       "category": 8,
       "name": "Read-only scan of the library modules no earlier scan had covered",
-      "status": "assigned_three_for_0.6.17",
+      "status": "three_adopted_for_0.6.17",
       "source": "Analysis agent on 50da046 (2026-12-04); effects derived from the code, unmeasured.",
       "result": "Report docs/validation-0.6.17/evidence-2026-12-04/restscan1/RESTSCAN1-50da046.md: nine candidates in matching, training curation, coverage retrieval, context formatting, quality metrics, MCP source binding and tool calls, and model promotion; the CLI programs were covered by BINSCAN1.",
       "assigned": [
@@ -1136,7 +1136,8 @@
       "open": [
         "Ranks 4, 5, 7 and 8 stay in the report.",
         "Ranks 6 (MCP source binding) and 9 (model promotion) touch validation boundaries and need a design first."
-      ]
+      ],
+      "adopted": "MATCHFIRST1 (0f91e4a), COVERSCOPE1 (72e558d), CURATEJSON1 (59c73b3), each with deterministic counts against A and A2 and byte-identical outputs; record docs/validation-0.6.17/README.md."
     },
     {
       "id": "BOTVECORDER1",
