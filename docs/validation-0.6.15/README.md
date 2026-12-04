@@ -12,6 +12,7 @@ None of these changes claims a speed gain. Each is supported by a deterministic 
 | Versioned writes with identical text keep the analysis (`VERSAMETEXT1`) | `1e25d9b` | same text, changed metadata, held clone: 295 → 18 allocations, peak heap 28,454 → 3,398 bytes | [versametext1](evidence-2026-12-04/versametext1/handover.de.md) |
 | Retrieval hits and details collected directly in the response (`COLLECTHITS1`) | `39eb9f3` | ten prefix hits: peak heap 9,784 → 8,328 bytes, 5,768 when cut at the output limit; one allocation more when the second hit fails excerpt selection (bytes and peak unchanged) | [collecthits1](evidence-2026-12-04/collecthits1/handover.de.md) |
 | Scalar metadata accepted before building the traversal stack (`METASAFE1`) | `8d65f21` | one 16-byte allocation fewer per scalar root; arrays and objects unchanged | [metasafe1](evidence-2026-12-04/metasafe1/handover.de.md) |
+| Lexical and text sources build their search options from the intersected scope (`CTXCOPY1`) | `929df3c` | filters of 1,024 IDs: base filter only, copied IDs 2,048 → 1,024 (lexical) and 3,072 → 1,024 (text); one shared ID 1,025 → 1 and 2,049 → 1; disjoint IDs 1,024 → 0 | [ctxcopy1](evidence-2026-12-04/ctxcopy1/handover.de.md) |
 
 Tests only: the lexical fuzzing campaign publishes a durable cache only for four selector values (5 instead of 802 of the 973 frozen seeds) and checks cache loading and the three kinds of damage against a reference cache for every input (`FUZZRATE2`, `4c81528`, [fuzzrate2](evidence-2026-12-04/fuzzrate2/handover.de.md)).
 
