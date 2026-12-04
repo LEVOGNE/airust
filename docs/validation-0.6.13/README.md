@@ -63,6 +63,10 @@ To be completed on the release commit. On the branch so far:
 - Deep fuzzing of the other five targets on `673ed49`, no artifact in any (bounded searches, not proofs): lexical 11,265 executions in 1,201 s, memory 232,082 in 1,201 s, model worker 24,276,969 in 901 s, PDF 32,662 in 1,501 s (run `20261204T001830Z-107b82a6`), knowledge 104,159 in 1,201 s (run `20261204T015104Z-7accb491`); the knowledge target ran 86.7 executions per second against 4.2 with the durable save per input before `FUZZRATE1`. Builds of other agents and a neighbouring project's test run shared the host during these runs.
 - Branch CI on Linux and macOS: every test passed; `cargo package` stops until `airust-pdf-backend` 0.3.6 is in the registry.
 
+## Web binary size and idle memory on Linux (measured)
+
+Under the frozen SIZE1 rule of 0.6.11 (rule and script byte-identical; frozen for this series at 2026-12-04T02:19:09Z), on `673ed49` from `git archive`: the stripped web binary has 16,367,720 bytes (0.6.12 candidate: 16,327,272), and five fresh server processes used 14,008 to 14,272 KiB when idle, median 14,088 KiB (0.6.12 candidate: 14,252 KiB); all five processes were valid, at a 1-minute load of 0.3 to 1.8. Two attempts before the series recorded no value: the script refused an output folder that already existed, and a relative binary path did not resolve from the server's own working directory; both are kept. The README figures of about 16 MB and 14 MB stay.
+
 ## Not part of this version
 
 `OPT06` step 3, storing no dense vector for new web vector entries, is prepared on its own branch and waits for the owner's decision, because the stored bytes of new rows and one API output change.
