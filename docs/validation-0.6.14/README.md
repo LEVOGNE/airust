@@ -20,6 +20,7 @@ None of these changes claims a speed gain. Each is supported by a deterministic 
 | Feedback ledger exported without copies (`FEEDBACKJSON1`) | `2b377d7` | 1,000 events: 4,013 → 16 allocations, peak 512,144 → 262,144 bytes | [feedbackjson1](evidence-2026-12-03/feedbackjson1/handover.de.md) |
 | Disk-index batches staged with borrowed IDs and texts (`DISKCLONE1`) | `d333918` | three allocations fewer per put; 256 long puts: peak heap 12,633,795 → 8,428,115 bytes | [diskclone1](evidence-2026-12-03/diskclone1/handover.de.md) |
 | Worker requests serialized from borrowed text (`WORKERREQ1`) | `d0e35e9`, `e0e68b9` | 128 short documents: sender allocations 137 → 7; 31 long documents: 2,031,628 bytes of text copies fewer | [workerreq1](evidence-2026-12-03/workerreq1/handover.de.md) |
+| Index removal borrows the removed document (`ENGINEREMOVE1`) | `c412cd9` | with a live sister clone: 257 copied term keys → 0; peak heap 9,901 → 2,381 bytes when removing, 10,248 → 3,456 when replacing | [engineremove1](evidence-2026-12-03/engineremove1/handover.de.md) |
 | Graph node removal without a temporary edge set (`GRAPHRM1`) | `4a5e434` | 256 edges with 64 self-loops: 33 → 0 allocations | [graphrm1](evidence-2026-12-03/graphrm1/handover.de.md) |
 | Code span columns checked in one line scan (`SPANVAL1`) | `65e3696` | both ends on line 512: 1,024 → 512 lines visited | [spanval1](evidence-2026-12-03/spanval1/handover.de.md) |
 | Excerpt bounds found without collecting the matches (`EXCERPTBOUND1`) | `92db195` | full window: 725 → 717 allocations, 8,160 bytes less requested | [excerptbound1](evidence-2026-12-03/excerptbound1/handover.de.md) |
@@ -32,6 +33,7 @@ The new tests of `FRESHEXPORT1` and `FEEDBACKJSON1` compared bytes with the same
 ## Small costs that remain
 
 - The export of an empty evidence receipt needs one more allocation (+49 requested bytes, +50 bytes peak), and the export of an empty feedback ledger needs 4 instead of 1 allocation (peak 128 → 64 bytes; with a limit one byte too small 8 instead of 1, peak 128 → 187 bytes), because the bounded writer starts with an empty buffer.
+- Reusing fact and rule hashes within one evidence capture or verification (`EVIDHASH1`) was counted and closed without adoption under the same rule: with 16 unique facts and rules the verification would peak at 6,960 instead of 3,392 bytes, and even with repeated IDs (64 → 18 hashes) at 5,078 instead of 3,376 ([evidhash1](evidence-2026-12-03/evidhash1/handover.de.md)).
 - A larger start capacity for that buffer (`BWCAP1`) was counted for all its users and closed without adoption under the rule fixed before the count: the empty feedback ledger would request 128 instead of 120 bytes and peak at 128 instead of 64.
 
 ## Checks
