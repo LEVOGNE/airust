@@ -11,6 +11,9 @@ None of these changes claims a speed gain. Each is supported by a deterministic 
 | PDF upload moves the converted examples into storage and live knowledge (`PDFUPLOAD1`) | `7553d16` | four examples: 12 deep copies → 0; extra peak heap between conversion and training 32,972 → 2,912 bytes | [pdfupload1](evidence-2026-12-04/pdfupload1/handover.de.md) |
 | Chat context passed only to active context agents (`CHATCTX1`) | `d8a1100` | four default agents with context: question copies 5 → 1, answer clones 5 → 0 | [chatctx1](evidence-2026-12-04/chatctx1/handover.de.md) |
 | Processor input classified once before cleaning (`PROCBIN1`) | `89c084a` | ten characters of accepted text: 60 → 30 character visits | [procbin1](evidence-2026-12-04/procbin1/handover.de.md) |
+| Approved bot data moved into the training example (`BOTKB1`) | `b0900b1` | already claimed entry: 6 → 0 allocations; long entry: peak heap 22,318 → 7,954 bytes | [botkb1](evidence-2026-12-04/botkb1/handover.de.md) |
+| Bot pair hash computed without a joined string (`PAIRHASH1`) | `cccaf3c` | hash path 3 → 1 allocations; stored hash unchanged, pinned by a test with colons in both fields and non-ASCII text in the answer | [pairhash1](evidence-2026-12-04/pairhash1/handover.de.md) |
+| Bot inverse frequencies computed in the frequency table (`BOTIDF1`) | `8468d46` | full rebuild of 64 documents: peak heap 28,967 → 28,802 bytes with repeated terms, 77,644 → 57,660 with 256 unique terms | [botidf1](evidence-2026-12-04/botidf1/handover.de.md) |
 
 ## Robustness: no partial states after write errors
 
