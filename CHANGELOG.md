@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.16 — unreleased
+
+Less avoidable work in the web terminal, each change counted against the previous code with byte-identical results; no speed claims. Details in the [validation record](docs/validation-0.6.16/README.md).
+
+- **Web terminal: PDF uploads move the converted examples instead of copying them.** The upload route copied every converted example three times (for the source-file field, for the database batch and when merging into the live knowledge); it now changes the field in place, stores the batch and moves the same examples into the knowledge base. For four examples: no deep copy instead of twelve, extra peak heap 2,912 instead of 32,972 bytes. Order, metadata, weights, training and the behaviour on a database error are unchanged.
+- **Web terminal: chat context reaches only the context agents.** With `add_context`, every active agent received its own copy of question and answer, although only context agents keep them. With the four default agents: one question copy instead of five and no answer clone instead of five. Answers and every context history are unchanged.
+- **Web terminal: the processor bot checks each input for binary content once.** Accepted text ran through the binary check twice. Pairs, row states and the threshold are unchanged.
+
 ## 0.6.15 — unreleased
 
 Further removal of avoidable work, each change counted against the previous code with byte-identical results; no speed claims. Details in the [validation record](docs/validation-0.6.15/README.md).
