@@ -547,3 +547,70 @@ fn borrowed_and_dynamic_sources_follow_the_same_pipeline() {
     assert_eq!(response.hits()[0].id, "a");
     assert!(response.truncated());
 }
+
+#[test]
+fn collected_details_follow_accepted_hits_and_the_output_budget() {
+    let mut source = Source::new(Mode::Valid);
+    source
+        .entries
+        .insert(1, KnowledgeEntry::new("duplicate", "original text 🦀"));
+    let mut retriever = Retriever::new(source);
+    let base = RetrievalOptions::new(usize::MAX).with_distinct_evidence();
+    let relevant = base
+        .clone()
+        .with_relevant_excerpts(ExcerptOptions::default());
+    for (options, details_requested) in [(base, false), (relevant, true)] {
+        let response = retriever.query("original", &options).unwrap();
+        let value: serde_json::Value = serde_json::from_str(response.to_json()).unwrap();
+        assert_eq!(value["hits"][0]["id"], "a");
+        assert_eq!(value["hits"][1]["id"], "b");
+        assert_eq!(value["selection"]["duplicates_skipped"], 1);
+        assert_eq!(value.get("excerpt_details").is_some(), details_requested);
+        if details_requested {
+            assert_eq!(value["excerpt_details"][0]["id"], "a");
+            assert_eq!(value["excerpt_details"][1]["id"], "b");
+        }
+        let options = options
+            .with_byte_budgets(100, 1000, 100, response.to_json().len() - 1)
+            .unwrap();
+        let trimmed = retriever.query("original", &options).unwrap();
+        let mut expected = value;
+        expected["hits"].as_array_mut().unwrap().pop();
+        if details_requested {
+            expected["excerpt_details"].as_array_mut().unwrap().pop();
+        }
+        expected["truncated"] = json!(true);
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(trimmed.to_json()).unwrap(),
+            expected
+        );
+    }
+    retriever.source_mut().entries.clear();
+    let options = RetrievalOptions::new(1).with_relevant_excerpts(ExcerptOptions::default());
+    assert_eq!(
+        retriever.query("original", &options).unwrap().to_json(),
+        r#"{"schema_version":1,"recipe":"custom-v1","fallback_reason":null,"received_candidates":0,"reranking":null,"truncated":false,"hits":[],"excerpt_details":[]}"#
+    );
+    let tight = RetrievalOptions::new(1)
+        .with_relevant_excerpts(ExcerptOptions::default().with_query_limits(1, 1).unwrap())
+        .with_byte_budgets(100, 1000, 100, 1)
+        .unwrap();
+    for (mode, expected) in [
+        (
+            Mode::Duplicate,
+            "invalid retrieval source output: duplicate candidate ID",
+        ),
+        (
+            Mode::Valid,
+            "retrieval budget exceeded: excerpt query bytes",
+        ),
+    ] {
+        assert_eq!(
+            Retriever::new(Source::new(mode))
+                .query("original", &tight)
+                .unwrap_err()
+                .to_string(),
+            expected
+        );
+    }
+}

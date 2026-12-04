@@ -922,7 +922,7 @@ impl<'a, S: RetrievalSource> Retriever<'a, S> {
         #[allow(unused_mut)]
         let mut reranking = None;
         #[cfg(feature = "reranking")]
-        let hits = if let Some((provider, settings)) = &mut self.reranker {
+        let collected = if let Some((provider, settings)) = &mut self.reranker {
             #[cfg(feature = "execution")]
             let settings = &if let Some(control) = options.control() {
                 settings.clone().with_control(
@@ -964,7 +964,7 @@ impl<'a, S: RetrievalSource> Retriever<'a, S> {
             )?
         };
         #[cfg(not(feature = "reranking"))]
-        let hits = plain_hits(
+        let collected = plain_hits(
             &batch,
             options,
             &mut remaining,
@@ -972,16 +972,14 @@ impl<'a, S: RetrievalSource> Retriever<'a, S> {
             &analyzer,
             &mut selection,
         )?;
-        let (hits, details): (Vec<_>, Vec<_>) = hits.into_iter().unzip();
-        let excerpt_details = options
-            .excerpt_options()
-            .map(|_| details.into_iter().flatten().collect());
+        let CollectedHits {
+            hits,
+            excerpt_details,
+        } = collected;
         let truncated = hits.len() < batch.candidates.len()
             || excerpt_details
                 .as_ref()
-                .is_some_and(|details: &Vec<ExcerptDetails>| {
-                    details.iter().any(|d| d.matches_truncated)
-                })
+                .is_some_and(|details| details.iter().any(|d| d.matches_truncated))
             || hits
                 .iter()
                 .any(|h| h.text_truncated || h.metadata_status == MetadataStatus::BudgetExceeded);
@@ -1006,6 +1004,10 @@ impl<'a, S: RetrievalSource> Retriever<'a, S> {
         )
     }
 }
+struct CollectedHits {
+    hits: Vec<RetrievalHit>,
+    excerpt_details: Option<Vec<ExcerptDetails>>,
+}
 fn plain_hits(
     batch: &RetrievalBatch<'_>,
     options: &RetrievalOptions,
@@ -1013,7 +1015,7 @@ fn plain_hits(
     query: &str,
     analyzer: &ExcerptAnalyzer,
     selection: &mut Option<EvidenceSelection>,
-) -> Result<Vec<(RetrievalHit, Option<ExcerptDetails>)>, RetrievalError> {
+) -> Result<CollectedHits, RetrievalError> {
     collect_hits(
         batch
             .candidates
@@ -1034,25 +1036,18 @@ fn collect_hits<'a, 'b: 'a>(
     query: &str,
     analyzer: &ExcerptAnalyzer,
     selection: &mut Option<EvidenceSelection>,
-) -> Result<Vec<(RetrievalHit, Option<ExcerptDetails>)>, RetrievalError> {
-    if selection.is_none() {
-        return candidates
-            .take(options.limit)
-            .map(|(candidate, rank, score)| {
-                hit(candidate, rank, score, options, remaining, query, analyzer)
-            })
-            .collect();
-    }
-    let mut results: Vec<(RetrievalHit, Option<ExcerptDetails>)> = Vec::new();
+) -> Result<CollectedHits, RetrievalError> {
+    let mut hits: Vec<RetrievalHit> = Vec::new();
+    let mut excerpt_details = options.excerpt_options().map(|_| Vec::new());
     for (candidate, rank, score) in candidates {
-        if results.len() == options.limit || (selection.is_some() && *remaining == 0) {
+        if hits.len() == options.limit || (selection.is_some() && *remaining == 0) {
             break;
         }
         if let Some(stats) = selection {
             stats.considered += 1;
         }
         let mut tentative = *remaining;
-        let next = hit(
+        let (hit, detail) = hit(
             candidate,
             rank,
             score,
@@ -1062,24 +1057,31 @@ fn collect_hits<'a, 'b: 'a>(
             analyzer,
         )?;
         if let Some(stats) = selection {
-            if next.0.excerpt.is_empty() {
+            if hit.excerpt.is_empty() {
                 continue;
             }
-            if results
-                .iter()
-                .any(|(previous, _)| previous.excerpt == next.0.excerpt)
-            {
+            if hits.iter().any(|previous| previous.excerpt == hit.excerpt) {
                 stats.duplicates_skipped += 1;
                 continue;
             }
         }
         *remaining = tentative;
-        results.push(next);
+        hits.push(hit);
+        if let (Some(details), Some(detail)) = (&mut excerpt_details, detail) {
+            details.push(detail);
+        }
     }
     if let Some(stats) = selection {
-        stats.kept_before_output_budget = results.len();
+        stats.kept_before_output_budget = hits.len();
     }
-    Ok(results)
+    hits.shrink_to_fit();
+    if let Some(details) = &mut excerpt_details {
+        details.shrink_to_fit();
+    }
+    Ok(CollectedHits {
+        hits,
+        excerpt_details,
+    })
 }
 fn finish(
     mut response: RetrievalResponse,
