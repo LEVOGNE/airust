@@ -53,7 +53,7 @@ impl MatchAgent {
         self
     }
 
-    fn ranked_matches(&self, input: &str) -> Vec<(usize, usize, f32)> {
+    fn ranked_matches(&self, input: &str, limit: usize) -> Vec<(usize, usize, f32)> {
         let input = input.to_lowercase();
         let input_len = input.chars().count();
         let mut matches = Vec::new();
@@ -85,8 +85,13 @@ impl MatchAgent {
                 }
             };
             matches.push((idx, distance, confidence));
+            if matches!(self.strategy, MatchingStrategy::Exact) && matches.len() == limit {
+                return matches;
+            }
         }
-        matches.sort_by_key(|&(idx, distance, _)| (distance, idx));
+        if matches!(self.strategy, MatchingStrategy::Fuzzy(_)) {
+            matches.sort_by_key(|&(idx, distance, _)| (distance, idx));
+        }
         matches
     }
 }
@@ -127,7 +132,7 @@ impl TrainableAgent for MatchAgent {
 
 impl ConfidenceAgent for MatchAgent {
     fn calculate_confidence(&self, input: &str) -> f32 {
-        self.ranked_matches(input)
+        self.ranked_matches(input, 1)
             .first()
             .map_or(0.0, |&(_, _, confidence)| confidence)
     }
@@ -136,7 +141,7 @@ impl ConfidenceAgent for MatchAgent {
         if n == 0 {
             return Vec::new();
         }
-        self.ranked_matches(input)
+        self.ranked_matches(input, n)
             .into_iter()
             .take(n)
             .map(|(idx, _, confidence)| PredictionResult {
@@ -159,6 +164,43 @@ mod tests {
             weight: 1.0,
             metadata: None,
         }
+    }
+
+    #[test]
+    fn exact_order_uses_training_position_even_when_later_weights_are_higher() {
+        let mut agent = MatchAgent::new_exact();
+        let mut first = make_example("İ", "first");
+        first.weight = 0.25;
+        first.metadata = Some(serde_json::json!({"origin":1}));
+        let mut later = make_example("i\u{307}", "later");
+        later.weight = 5.0;
+        agent.train(&[
+            make_example("x", "miss"),
+            first,
+            make_example("é", "accent"),
+        ]);
+        agent.append(&[later]);
+        let result = agent.predict_with_metadata("İ");
+        assert_eq!(result.response.to_string(), "first");
+        assert_eq!(result.metadata, Some(serde_json::json!({"origin":1})));
+        assert_eq!(result.confidence.to_bits(), 1.0_f32.to_bits());
+        let labels = |n| {
+            agent
+                .predict_top_n("İ", n)
+                .into_iter()
+                .map(|r| r.response.to_string())
+                .collect::<Vec<_>>()
+        };
+        assert!(labels(0).is_empty());
+        assert_eq!(labels(1), ["first"]);
+        assert_eq!(labels(8), ["first", "later"]);
+        for miss in [" İ", "i", "e\u{301}"] {
+            assert_eq!(agent.confidence(miss).to_bits(), 0.0_f32.to_bits());
+            assert_eq!(agent.predict(miss).to_string(), "No matching answer found.");
+        }
+        let mut fuzzy = MatchAgent::new_fuzzy();
+        fuzzy.train(&[make_example("abcx", "near"), make_example("abcd", "exact")]);
+        assert_eq!(fuzzy.predict("abcd").to_string(), "exact");
     }
 
     fn sample_data() -> Vec<TrainingExample> {
