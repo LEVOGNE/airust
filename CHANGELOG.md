@@ -16,7 +16,7 @@ Further removal of avoidable work found by a read-only scan of the modules no ea
 - **`CodeSpan::validate_in` checks both ends in one forward scan over the lines (`provenance`).** It searched the text from the start once for each end. With both ends on line 512: 512 instead of 1,024 lines visited. Errors and their order (start before end) are unchanged.
 - **Excerpt selection finds the bounds of the winning window without collecting its matches (`retrieval`).** For a full window: 717 instead of 725 allocations and 8,160 bytes less requested. Text, reason, span and highlights are unchanged.
 - **Quality-gate evaluation runs summarize their cases through borrowed metrics (`quality-gates`).** For 1,000 cases: 352,522 instead of 448,522 bytes requested and one allocation fewer. Sums are added in the same order, so every summary value is bit-identical; errors and their priority are unchanged.
-- **`SqliteStore::apply` prepares its insert and delete statements once per batch instead of once per change (`sqlite-storage`).** A 256-change batch prepares 5 statements instead of 260. Errors, rollback, revision and contents are unchanged; a single-change batch prepares as before.
+- **`SqliteStore::apply` prepares its insert and delete statements once per batch instead of once per change (`sqlite-storage`).** 256 puts: 5 statement preparations instead of 260; a mixed batch of 256: 6 instead of 260. Errors, rollback, revision and contents are unchanged; a single-change batch prepares as before.
 
 ## 0.6.13 — unreleased
 
