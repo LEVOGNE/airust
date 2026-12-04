@@ -1,0 +1,5 @@
+Quelle: git archive e07f760 (Code gleich 673ed49) nach <presuite>/src; Umgebung: local-lab/host-tower/env.sh; CARGO_TARGET_DIR=<presuite>/target; ionice -c2 -n7 nice -n 10.
+1. bash test.sh  > suite.log
+2. cargo +1.89.0 check --all-targets --features web,bots,async,colors,plotting,embeddings,hybrid,graph,context-assembly,provenance,cache,hnsw,versioning,quality,reranking,advanced-search,storage,sqlite-storage,retrieval,snapshots,execution,shared-index,adaptive,feedback,learned-ranking,reasoning,quality-gates,evidence-freshness,memory,rank-explanations,training-pipeline,disk-index,documents,mcp,pilot --locked  > msrv.log (Marker msrv189)
+3. cargo +1.92.0 check --all-features --all-targets --locked  >> msrv.log (Marker check192)
+Start 2026-12-04 04:46 (Europe/Berlin). Wegen gesättigter Datenplatte per SIGSTOP angehalten um 05:07 und 06:03, fortgesetzt um 05:41 und 06:20 (Prozessgruppe, Zeiten aus dem Protokoll des Release-Threads). suite exit 0 um 06:41, msrv189 exit 0 und check192 exit 0 um 06:43.
