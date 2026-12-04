@@ -691,3 +691,35 @@ fn legacy_excerpt_terms_agree_with_core_normalization_on_compositional_unicode()
         verify(&original, &selected, original.len());
     }
 }
+
+#[test]
+fn nested_phrase_keeps_its_end_after_later_term_highlights() {
+    let text = "zzzzzzzz\n\né x x ends\n\nzzzzzzzz";
+    let mut hints = evidence();
+    hints.phrase_spans.push(ExcerptSpan { start: 10, end: 21 });
+    for options in [
+        ExcerptOptions::default(),
+        ExcerptOptions::default().with_leading_context(),
+        ExcerptOptions::default().with_paragraph_boundaries(),
+    ] {
+        let selected =
+            select_excerpt(text, "x", &hints, &ExcerptAnalyzer::Legacy, &options, 11).unwrap();
+        assert_eq!(selected.text, "é x x ends");
+        assert_eq!(selected.reason, ExcerptReason::Phrase);
+        assert_eq!((selected.span.start, selected.span.end), (10, 21));
+        assert!(!selected.matches_truncated);
+        let highlights: Vec<_> = selected
+            .matches
+            .iter()
+            .map(|m| (m.span.start, m.span.end, m.kind, m.term.as_deref()))
+            .collect();
+        assert_eq!(
+            highlights,
+            [
+                (10, 21, ExcerptMatchKind::Phrase, None),
+                (13, 14, ExcerptMatchKind::Term, Some("x")),
+                (15, 16, ExcerptMatchKind::Term, Some("x")),
+            ]
+        );
+    }
+}

@@ -442,20 +442,12 @@ pub fn select_excerpt<'a>(
         ));
     }
     let (start, end) = best_window(&matches, &boundaries, budget, terms.len());
-    let inside: Vec<_> = matches
+    let mut inside = matches
         .iter()
-        .filter(|m| m.span.start >= start && m.span.end <= end)
-        .collect();
-    let focus_start = inside
-        .iter()
-        .map(|m| m.span.start)
-        .min()
-        .expect("selected nonempty window");
-    let focus_end = inside
-        .iter()
-        .map(|m| m.span.end)
-        .max()
-        .expect("selected nonempty window");
+        .filter(|m| m.span.start >= start && m.span.end <= end);
+    let first = inside.next().expect("selected nonempty window").span;
+    let focus_start = first.start;
+    let focus_end = inside.fold(first.end, |end, m| end.max(m.span.end));
     let spare = budget.saturating_sub(focus_end - focus_start);
     let desired = floor(
         &boundaries,
