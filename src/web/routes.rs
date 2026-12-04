@@ -538,7 +538,7 @@ pub async fn upload_pdf(
         .await
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Read error: {}", e)))?;
 
-    let pdf_kb = tokio::task::spawn_blocking(move || -> Result<KnowledgeBase, String> {
+    let batch = tokio::task::spawn_blocking(move || -> Result<TrainingBatch, String> {
         let mut temporary = tempfile::Builder::new()
             .prefix("airust-upload-")
             .suffix(".pdf")
@@ -547,10 +547,9 @@ pub async fn upload_pdf(
         std::io::Write::write_all(&mut temporary, &data)
             .map_err(|error| format!("Temporary upload: {error}"))?;
         let loader = PdfLoader::new().with_limits(crate::PdfImportLimits::default());
-        let kb = loader
-            .pdf_to_knowledge_base(temporary.path())
+        let mut examples = loader
+            .pdf_to_training_examples(temporary.path())
             .map_err(|error| format!("PDF processing: {error}"))?;
-        let mut examples = kb.get_examples().to_vec();
         for example in &mut examples {
             if let Some(metadata) = example
                 .metadata
@@ -563,8 +562,10 @@ pub async fn upload_pdf(
                 );
             }
         }
-        let kb = KnowledgeBase::from_examples(examples);
-        Ok(kb)
+        Ok(examples
+            .into_iter()
+            .map(|example| (None, example))
+            .collect())
     })
     .await
     .map_err(|e| {
@@ -575,20 +576,13 @@ pub async fn upload_pdf(
     })?
     .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
 
-    let added = pdf_kb.get_examples().len();
-
+    let added = batch.len();
     let mut s = state.write().await;
-
-    let batch = pdf_kb
-        .get_examples()
-        .iter()
-        .cloned()
-        .map(|example| (None, example))
-        .collect::<Vec<_>>();
     s.db.add_training_batch(&batch)
         .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error))?;
-
-    s.knowledge_base.merge(&pdf_kb);
+    for (_, example) in batch {
+        s.knowledge_base.push_example(example);
+    }
 
     s.train_from_knowledge();
     let total = s.knowledge_base.get_examples().len();
@@ -1889,6 +1883,73 @@ mod security_tests {
 mod persistence_tests {
     use super::*;
     use crate::web::state::AppState;
+
+    #[tokio::test]
+    async fn pdf_upload_keeps_document_order_metadata_and_atomic_publication() {
+        use axum::{body::Body, extract::FromRequest, http::Request};
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/pdf/sentences.pdf");
+        let mut expected = PdfLoader::new().pdf_to_training_examples(&path).unwrap();
+        assert!(!expected.is_empty());
+        for example in &mut expected {
+            example.metadata.as_mut().unwrap()["source_file"] =
+                serde_json::json!("upload-name.pdf");
+        }
+        let expected = serde_json::to_value(expected).unwrap();
+        let data = std::fs::read(path).unwrap();
+        let (directory, state) = AppState::for_tests(&[]);
+        for fail in [true, false] {
+            let db = state.read().await.db.clone();
+            if fail {
+                db.conn.lock().unwrap().execute_batch("CREATE TEMP TRIGGER reject_pdf BEFORE INSERT ON training_data BEGIN SELECT RAISE(ABORT, 'reject pdf'); END").unwrap();
+            } else {
+                db.conn
+                    .lock()
+                    .unwrap()
+                    .execute_batch("DROP TRIGGER reject_pdf")
+                    .unwrap();
+            }
+            let mut body = b"--fixture\r\nContent-Disposition: form-data; name=\"file\"; filename=\"upload-name.pdf\"\r\nContent-Type: application/pdf\r\n\r\n".to_vec();
+            body.extend_from_slice(&data);
+            body.extend_from_slice(b"\r\n--fixture--\r\n");
+            let request = Request::post("/api/pdf/upload")
+                .header("content-type", "multipart/form-data; boundary=fixture")
+                .body(Body::from(body))
+                .unwrap();
+            let upload = Multipart::from_request(request, &()).await.unwrap();
+            let result = upload_pdf(State(state.clone()), upload).await;
+            let stored: Vec<_> = db
+                .training_data_in_insertion_order()
+                .unwrap()
+                .into_iter()
+                .map(|row| row.into_example())
+                .collect();
+            let s = state.read().await;
+            if fail {
+                assert!(
+                    matches!(result, Err((StatusCode::INTERNAL_SERVER_ERROR, ref e)) if e.contains("reject pdf"))
+                );
+                assert!(s.knowledge_base.get_examples().is_empty() && stored.is_empty());
+            } else {
+                let Json(response) = result.unwrap();
+                assert_eq!(response.added, stored.len());
+                assert_eq!(response.total, stored.len());
+                assert_eq!(serde_json::to_value(stored).unwrap(), expected);
+                assert_eq!(
+                    serde_json::to_value(s.knowledge_base.get_examples()).unwrap(),
+                    expected
+                );
+            }
+        }
+        drop(state);
+        let reopened = AppState::restarted_for_tests(&directory);
+        let reopened = reopened.read().await;
+        let embedded = KnowledgeBase::from_embedded().get_examples().len();
+        assert_eq!(
+            serde_json::to_value(&reopened.knowledge_base.get_examples()[embedded..]).unwrap(),
+            expected
+        );
+    }
 
     struct Session {
         directory: tempfile::TempDir,
