@@ -28,6 +28,7 @@ The release gates run fresh on the release commit ([release verification](RELEAS
 - All 14 Miri groups passed on `8e61a56` (with `REMOVEDROP1`, `VERSAMETEXT1` and `FUZZRATE2`; nightly run `20261204T094637Z-c7681bd5`, isolated worktree).
 - `REMOVEDROP1` passed its own quick run and Miri `index` (43 tests) and `memory` (17 tests) on its own commit (hand-over).
 - Public API of the candidate `2ef4037` against the 0.6.14 candidate `549622f` (rustdoc JSON with all features, nightly, from `git archive`; paths, fields, variants, trait implementations and method signatures): 3,876 items on both sides, none added, removed or changed. The release gate repeats this against 0.6.14 from crates.io.
+- Example programs of the candidate `2ef4037` against the 0.6.14 candidate `549622f`, built from both sources: the 43 examples that need neither a local model nor a timing loop. 38 run without inputs; 34 of them print byte-identical output, and 4 differ only in fields that report elapsed time and are identical once those fields are masked (a second run of the 0.6.16 candidate varies in the same fields). The other 5 stop with their usage message because they need a dataset.
 
 ## Known limits
 
