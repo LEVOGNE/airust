@@ -104,10 +104,6 @@ impl ProcessorBot {
     }
 
     fn clean_content(text: &str) -> String {
-        if Self::is_binary_content(text) {
-            return String::new();
-        }
-
         let lines: Vec<String> = text
             .lines()
             .map(|line| {
@@ -578,5 +574,30 @@ mod pair_tests {
         assert!(statuses(&db.conn.lock().unwrap())
             .iter()
             .all(|(_, s)| s == "pending"));
+    }
+
+    #[test]
+    fn processor_keeps_the_binary_threshold_and_cleans_accepted_text() {
+        for (text, approved) in [
+            ("A? Grüße.", true),
+            ("A? Bbbbb🦀.", true),
+            ("A? Bbbb🦀.", false),
+            ("A? Bbbbb�.", true),
+            ("A? Bbbb�.", false),
+            ("", false),
+        ] {
+            let (db, config, run) = setup();
+            let id = db.insert_raw_data(run, None, None, text, "seed").unwrap();
+            let count = i64::from(approved);
+            assert_eq!(ProcessorBot::process(&db, &config).unwrap(), (count, count));
+            let pairs = db.get_approved_data().unwrap();
+            assert_eq!(pairs.len(), count as usize);
+            if approved {
+                assert_eq!(pairs[0].input, "A?");
+                assert_eq!(pairs[0].output, text.split_once(' ').unwrap().1);
+            }
+            let rows = statuses(&db.conn.lock().unwrap());
+            assert_eq!(rows[0], (id, "approved".to_owned()));
+        }
     }
 }
