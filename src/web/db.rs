@@ -542,16 +542,40 @@ impl Database {
         content: &str,
         confidence: Option<f64>,
     ) -> Result<i64, String> {
+        self.add_messages(chat_id, &[(role, content, confidence)])
+    }
+
+    pub(super) fn add_chat_pair(
+        &self,
+        chat_id: i64,
+        question: &str,
+        answer: &str,
+        confidence: f64,
+    ) -> Result<(), String> {
+        self.add_messages(
+            chat_id,
+            &[("user", question, None), ("bot", answer, Some(confidence))],
+        )
+        .map(|_| ())
+    }
+
+    fn add_messages(
+        &self,
+        chat_id: i64,
+        messages: &[(&str, &str, Option<f64>)],
+    ) -> Result<i64, String> {
         let mut conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
         let transaction = conn
             .transaction()
             .map_err(|e| format!("Add message transaction: {}", e))?;
-        transaction
-            .execute(
-                "INSERT INTO messages (chat_id, role, content, confidence) VALUES (?1, ?2, ?3, ?4)",
-                params![chat_id, role, content, confidence],
-            )
-            .map_err(|e| format!("Add message error: {}", e))?;
+        for &(role, content, confidence) in messages {
+            transaction
+                .execute(
+                    "INSERT INTO messages (chat_id, role, content, confidence) VALUES (?1, ?2, ?3, ?4)",
+                    params![chat_id, role, content, confidence],
+                )
+                .map_err(|e| format!("Add message error: {}", e))?;
+        }
         let id = transaction.last_insert_rowid();
         transaction
             .execute(

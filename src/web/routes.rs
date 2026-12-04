@@ -235,9 +235,8 @@ pub async fn query(
         };
 
     if let Some(chat_id) = req.chat_id {
-        let _ = s.db.add_message(chat_id, "user", &req.input, None);
         let _ =
-            s.db.add_message(chat_id, "bot", &response_str, Some(confidence as f64));
+            s.db.add_chat_pair(chat_id, &req.input, &response_str, f64::from(confidence));
     }
 
     let sc = settings_cmd.map(|cmd| {
@@ -2431,6 +2430,77 @@ mod small_list_tests {
 #[cfg(test)]
 mod small_settings_tests {
     use super::*;
+    #[tokio::test]
+    async fn chat_pair_survives_reopen_or_rolls_back_both_messages_and_timestamp() {
+        use crate::web::{db::Database, state::AppState};
+        for fail in [true, false] {
+            let (directory, state) = AppState::for_tests(&["Frage"]);
+            let chat = {
+                let s = state.read().await;
+                let id = s.db.create_chat("Test").unwrap();
+                s.db.add_message(id, "user", "bereits gespeichert", None)
+                    .unwrap();
+                let conn = s.db.conn.lock().unwrap();
+                conn.execute("UPDATE chats SET updated_at='before' WHERE id=?1", [id])
+                    .unwrap();
+                if fail {
+                    conn.execute_batch("CREATE TEMP TRIGGER reject_reply BEFORE INSERT ON messages WHEN NEW.role='bot'
+                        BEGIN SELECT RAISE(ABORT,'forced second insert'); END").unwrap();
+                }
+                id
+            };
+            let ask = |id| {
+                query(
+                    State(state.clone()),
+                    Json(QueryRequest {
+                        input: "Frage".into(),
+                        add_context: false,
+                        chat_id: id,
+                    }),
+                )
+            };
+            let Json(expected) = ask(None).await.unwrap();
+            let Json(reply) = ask(Some(chat)).await.unwrap();
+            assert_eq!(
+                serde_json::to_vec(&reply).unwrap(),
+                serde_json::to_vec(&expected).unwrap()
+            );
+            drop(state);
+            let reopened =
+                Database::open(directory.path().join("airust.db").to_str().unwrap()).unwrap();
+            let rows = reopened.get_messages(chat).unwrap();
+            let updated: String = reopened
+                .conn
+                .lock()
+                .unwrap()
+                .query_row("SELECT updated_at FROM chats WHERE id=?1", [chat], |row| {
+                    row.get(0)
+                })
+                .unwrap();
+            assert_eq!(rows[0].content, "bereits gespeichert");
+            if fail {
+                assert_eq!(rows.len(), 1);
+                assert_eq!(updated, "before");
+            } else {
+                assert_eq!(rows.len(), 3);
+                assert!(rows[1].id < rows[2].id);
+                assert_eq!(
+                    (&*rows[1].role, &*rows[1].content, rows[1].confidence),
+                    ("user", "Frage", None)
+                );
+                assert_eq!(
+                    (&*rows[2].role, &*rows[2].content, rows[2].confidence),
+                    (
+                        "bot",
+                        reply.response.as_str(),
+                        Some(f64::from(reply.confidence))
+                    )
+                );
+                assert_ne!(updated, "before");
+            }
+        }
+    }
+
     #[tokio::test]
     async fn chat_updates_each_active_context_and_preserves_wire_answers() {
         use crate::context_agent::{ContextAgent, ContextFormat};
