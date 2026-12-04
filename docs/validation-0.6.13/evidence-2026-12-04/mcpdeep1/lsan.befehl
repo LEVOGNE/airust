@@ -1,0 +1,9 @@
+Stand 673ed49 (Programm aus dem isolierten Arbeitsstand der Teststeuerung, Lauf 20261204T001830Z-107b82a6)
+45bf50aade3af9f134eafdbc7bacd71f1b24c6e20e9061e6e04158e658848fd9  .testctl/target/worktree-fuzz/x86_64-unknown-linux-gnu/release/mcp
+Größe 30507928 Bytes, gebaut 2026-12-04 01:19:30.870015173 +0100
+Quelldateien: Seeds 4, Korpus 887
+Quelldigest (sortierte Dateinamen mit SHA-256): 1550a750a53c769ab77fbe45404e672eab25b269635ab8dbf3652f0dbac73adc Seeds, 893c659c37d27cf77daed8032d473725635ec5e1a38f2352895da8149e02244b Korpus
+cd <privater Arbeitsordner>
+ASAN_OPTIONS=detect_leaks=1:abort_on_error=1:symbolize=1 nice -n 19 ./mcp -runs=0 -detect_leaks=1 -seed=20261204 seeds corpus
+Exit-Code 0
+Digest nach dem Lauf: 1550a750a53c769ab77fbe45404e672eab25b269635ab8dbf3652f0dbac73adc Seeds, 893c659c37d27cf77daed8032d473725635ec5e1a38f2352895da8149e02244b Korpus

@@ -1,0 +1,24 @@
+   Compiling airust v0.6.12 (<tmp>/rot-7668d54-FUZZKB1)
+    Finished `test` profile [unoptimized] target(s) in 0.59s
+     Running tests/knowledge_snapshots.rs (<lab>/local-lab/fuzz-8908203/rot-FUZZKB1/target/debug/build/airust/3707d46da90af285/out/knowledge_snapshots-3707d46da90af285)
+
+running 1 test
+test training_restore_covers_legacy_json_unicode_and_malformed_inputs ... FAILED
+
+failures:
+
+---- training_restore_covers_legacy_json_unicode_and_malformed_inputs stdout ----
+
+thread 'training_restore_covers_legacy_json_unicode_and_malformed_inputs' (<tid>) panicked at tests/support/fuzz_knowledge.rs:54:9:
+assertion `left == right` failed
+  left: Some(Array [Object {"input": String("a"), "output": Object {"Text": String("b")}, "weight": Number(-1.0)}])
+ right: None
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    training_restore_covers_legacy_json_unicode_and_malformed_inputs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 2.24s
+
+error: test failed, to rerun pass `--test knowledge_snapshots`

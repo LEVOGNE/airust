@@ -1,0 +1,24 @@
+   Compiling airust v0.6.12 (<tmp>/rot-7668d54-FUZZTEXT1)
+    Finished `test` profile [unoptimized] target(s) in 0.42s
+     Running tests/fuzz_seeds.rs (<lab>/local-lab/fuzz-8908203/rot-FUZZTEXT1/target/debug/build/airust/977ff4e62ed6a556/out/fuzz_seeds-977ff4e62ed6a556)
+
+running 1 test
+test text_query_mode_checks_overlaps_unicode_and_mixed_operators ... FAILED
+
+failures:
+
+---- text_query_mode_checks_overlaps_unicode_and_mixed_operators stdout ----
+
+thread 'text_query_mode_checks_overlaps_unicode_and_mixed_operators' (<tid>) panicked at tests/support/fuzz_lexical.rs:863:17:
+assertion `left == right` failed
+  left: [(6, 13)]
+ right: [(6, 13), (10, 17)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    text_query_mode_checks_overlaps_unicode_and_mixed_operators
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--test fuzz_seeds`
