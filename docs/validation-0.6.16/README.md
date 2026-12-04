@@ -29,10 +29,11 @@ Two further candidates of the scan stay open: the Tatoeba import (rank 6: one co
 
 ## Checks
 
-To be completed on the release commit. On the branch so far:
+The release gates run fresh on the release commit ([release verification](RELEASE.md)). On the branch so far:
 
 - Quick candidate run `20261204T120529Z-d8cf3c34` on `1393da8` (`PDFUPLOAD1`, `CHATCTX1`, `PROCBIN1`, on the 0.6.15 head with `UTF8TRUNC1`): 277 default and 1,080 all-feature tests, Clippy, contracts, test control and PDF backend. The checkout had no earlier run record, so no risk-triggered short run was selected.
 - Quick candidate run `20261204T123339Z-ce7920a5` on `c1fd6e3` (with `DELTX1` and `CHATTX1`): 277 default and 1,082 all-feature tests, Clippy; contracts, test control and PDF backend reused with identical inputs.
+- Quick candidate run `20261204T131447Z-f7572fd2` on `50da046` (the complete 0.6.16 content with `BOTKB1`, `PAIRHASH1` and `BOTIDF1`): 277 default and 1,085 all-feature tests, format, Clippy and contracts; test control and PDF backend reused with identical inputs. No risk trigger matched the changed paths.
 - Each change passed its own quick run on its own commit (hand-overs).
 
 ## Known limits
