@@ -500,12 +500,19 @@ impl Database {
     }
 
     pub fn delete_chat(&self, id: i64) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
-        conn.execute("DELETE FROM messages WHERE chat_id = ?1", params![id])
+        let mut conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let transaction = conn
+            .transaction()
             .map_err(|e| format!("Delete messages error: {}", e))?;
-        conn.execute("DELETE FROM chats WHERE id = ?1", params![id])
+        transaction
+            .execute("DELETE FROM messages WHERE chat_id = ?1", params![id])
+            .map_err(|e| format!("Delete messages error: {}", e))?;
+        transaction
+            .execute("DELETE FROM chats WHERE id = ?1", params![id])
             .map_err(|e| format!("Delete chat error: {}", e))?;
-        Ok(())
+        transaction
+            .commit()
+            .map_err(|e| format!("Delete chat error: {}", e))
     }
 
     pub fn archive_chat(&self, id: i64) -> Result<(), String> {
@@ -796,15 +803,22 @@ impl Database {
     }
 
     pub fn delete_category(&self, id: i64) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
-        conn.execute(
-            "UPDATE training_data SET category_id = NULL WHERE category_id = ?1",
-            params![id],
-        )
-        .map_err(|e| format!("Update training data error: {}", e))?;
-        conn.execute("DELETE FROM categories WHERE id = ?1", params![id])
+        let mut conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let transaction = conn
+            .transaction()
+            .map_err(|e| format!("Update training data error: {}", e))?;
+        transaction
+            .execute(
+                "UPDATE training_data SET category_id = NULL WHERE category_id = ?1",
+                params![id],
+            )
+            .map_err(|e| format!("Update training data error: {}", e))?;
+        transaction
+            .execute("DELETE FROM categories WHERE id = ?1", params![id])
             .map_err(|e| format!("Delete category error: {}", e))?;
-        Ok(())
+        transaction
+            .commit()
+            .map_err(|e| format!("Delete category error: {}", e))
     }
 
     pub fn list_training_data(
@@ -1043,15 +1057,22 @@ impl Database {
     }
 
     pub fn delete_vector_collection(&self, id: i64) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
-        conn.execute(
-            "DELETE FROM vector_entries WHERE collection_id = ?1",
-            params![id],
-        )
-        .map_err(|e| format!("Delete entries error: {}", e))?;
-        conn.execute("DELETE FROM vector_collections WHERE id = ?1", params![id])
+        let mut conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let transaction = conn
+            .transaction()
+            .map_err(|e| format!("Delete entries error: {}", e))?;
+        transaction
+            .execute(
+                "DELETE FROM vector_entries WHERE collection_id = ?1",
+                params![id],
+            )
+            .map_err(|e| format!("Delete entries error: {}", e))?;
+        transaction
+            .execute("DELETE FROM vector_collections WHERE id = ?1", params![id])
             .map_err(|e| format!("Delete collection error: {}", e))?;
-        Ok(())
+        transaction
+            .commit()
+            .map_err(|e| format!("Delete collection error: {}", e))
     }
 
     pub fn list_vector_entries(&self, collection_id: i64) -> Result<Vec<VectorEntryRow>, String> {

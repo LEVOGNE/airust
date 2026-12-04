@@ -108,18 +108,25 @@ impl crate::web::db::Database {
     }
 
     pub fn delete_bot(&self, id: i64) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let mut conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
 
-        conn.execute(
+        let transaction = conn
+            .transaction()
+            .map_err(|e| format!("Delete raw_data error: {}", e))?;
+        transaction.execute(
             "DELETE FROM raw_data WHERE bot_run_id IN (SELECT id FROM bot_runs WHERE bot_id = ?1)",
             params![id],
         )
         .map_err(|e| format!("Delete raw_data error: {}", e))?;
-        conn.execute("DELETE FROM bot_runs WHERE bot_id = ?1", params![id])
+        transaction
+            .execute("DELETE FROM bot_runs WHERE bot_id = ?1", params![id])
             .map_err(|e| format!("Delete bot_runs error: {}", e))?;
-        conn.execute("DELETE FROM bots WHERE id = ?1", params![id])
+        transaction
+            .execute("DELETE FROM bots WHERE id = ?1", params![id])
             .map_err(|e| format!("Delete bot error: {}", e))?;
-        Ok(())
+        transaction
+            .commit()
+            .map_err(|e| format!("Delete bot error: {}", e))
     }
 
     pub fn create_bot_run(&self, bot_id: i64) -> Result<i64, String> {

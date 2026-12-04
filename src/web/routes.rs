@@ -2605,3 +2605,103 @@ mod small_settings_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod delete_transaction_tests {
+    use super::*;
+    use crate::web::state::AppState;
+    use rusqlite::{types::Value, Connection};
+
+    fn snapshot(conn: &Connection, tables: &[&str]) -> Vec<Vec<Vec<Value>>> {
+        tables
+            .iter()
+            .map(|table| {
+                let mut query = conn
+                    .prepare(&format!("SELECT * FROM {table} ORDER BY id"))
+                    .unwrap();
+                let columns = query.column_count();
+                query
+                    .query_map([], |row| (0..columns).map(|i| row.get(i)).collect())
+                    .unwrap()
+                    .collect::<rusqlite::Result<_>>()
+                    .unwrap()
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn delete_routes_commit_whole_operations_and_rollback_the_last_step() {
+        let cases: &[(&str, &[&str], &str, &str)] = &[
+            ("chats", &["chats", "messages"], "Delete chat", "
+                INSERT INTO chats(id,title) VALUES (1,'one'),(2,'two');
+                INSERT INTO messages(id,chat_id,role,content) VALUES (1,1,'user','old'),(2,2,'bot','keep');"),
+            ("categories", &["categories","training_data"], "Delete category", "
+                INSERT INTO categories(id,name) VALUES (1,'one'),(2,'two');
+                INSERT INTO training_data(id,category_id,input,output_text) VALUES (1,1,'q1','a1'),(2,2,'q2','a2');"),
+            ("vector_collections", &["vector_collections","vector_entries"], "Delete collection", "
+                INSERT INTO vector_collections(id,name) VALUES (1,'one'),(2,'two');
+                INSERT INTO vector_entries(id,collection_id,content) VALUES (1,1,'old'),(2,2,'keep');"),
+            ("bots", &["bots","bot_runs","raw_data"], "Delete bot", "
+                INSERT INTO bots(id,name,bot_type) VALUES (1,'one','processor'),(2,'two','processor');
+                INSERT INTO bot_runs(id,bot_id,status) VALUES (1,1,'done'),(2,2,'done');
+                INSERT INTO raw_data(id,bot_run_id,content,content_hash) VALUES (1,1,'old','a'),(2,2,'keep','b');"),
+        ];
+        for &(parent, tables, error, setup) in cases {
+            for fail in [false, true] {
+                let (directory, state) = AppState::for_tests(&[]);
+                let mut expected = {
+                    let s = state.read().await;
+                    let conn = s.db.conn.lock().unwrap();
+                    conn.execute_batch(setup).unwrap();
+                    if fail {
+                        conn.execute_batch(&format!(
+                            "CREATE TEMP TRIGGER reject_last BEFORE DELETE ON {parent}
+                            BEGIN SELECT RAISE(ABORT, 'forced final delete'); END"
+                        ))
+                        .unwrap();
+                    }
+                    snapshot(&conn, tables)
+                };
+                let request = State(state.clone());
+                let result = match parent {
+                    "chats" => delete_chat(request, Path(1))
+                        .await
+                        .map(|Json(r)| serde_json::json!({"success": r.success})),
+                    "categories" => delete_category(request, Path(1)).await.map(|r| r.0),
+                    "vector_collections" => delete_vector_collection(request, Path(1))
+                        .await
+                        .map(|r| r.0),
+                    "bots" => crate::web::bots::routes::delete_bot(request, Path(1))
+                        .await
+                        .map(|r| r.0),
+                    _ => unreachable!(),
+                };
+                if fail {
+                    assert_eq!(
+                        result,
+                        Err((
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            format!("{error} error: forced final delete")
+                        ))
+                    );
+                } else {
+                    assert_eq!(result.unwrap(), serde_json::json!({"success":true}));
+                    for (table, rows) in tables.iter().zip(&mut expected) {
+                        if *table == "training_data" {
+                            rows[0][1] = Value::Null;
+                        } else {
+                            rows.remove(0);
+                        }
+                    }
+                }
+                drop(state);
+                let reopened = Connection::open(directory.path().join("airust.db")).unwrap();
+                assert_eq!(
+                    snapshot(&reopened, tables),
+                    expected,
+                    "{parent}, failure={fail}"
+                );
+            }
+        }
+    }
+}
