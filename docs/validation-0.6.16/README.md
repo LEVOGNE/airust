@@ -35,6 +35,7 @@ The release gates run fresh on the release commit ([release verification](RELEAS
 - Quick candidate run `20261204T123339Z-ce7920a5` on `c1fd6e3` (with `DELTX1` and `CHATTX1`): 277 default and 1,082 all-feature tests, Clippy; contracts, test control and PDF backend reused with identical inputs.
 - Quick candidate run `20261204T131447Z-f7572fd2` on `50da046` (the complete 0.6.16 content with `BOTKB1`, `PAIRHASH1` and `BOTIDF1`): 277 default and 1,085 all-feature tests, format, Clippy and contracts; test control and PDF backend reused with identical inputs. No risk trigger matched the changed paths.
 - Each change passed its own quick run on its own commit (hand-overs).
+- **Deep checks on the candidate: skipped, with reason.** Since the 0.6.15 head `93dde4d` only files below `src/web/` changed. That code is compiled only with the `web` feature, which no Miri group (`scripts/run_miri.py`) and no fuzz target (`fuzz/Cargo.toml`) enables, so a candidate run would repeat the 0.6.15 results on unchanged code. The test control still reports every deep check as due, because its inputs are conservative at crate level; all of them run fresh on the release commit as gates.
 
 ## Known limits
 
