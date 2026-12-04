@@ -443,14 +443,12 @@ impl VersionedIndex {
                 return Err(VersionError::TrackedIdLimit(limit));
             }
         }
-        let action = if self.index.get(&entry.id).is_some() {
+        let id = entry.id.clone();
+        let action = if self.index.write_validated(entry, normalized) {
             RevisionAction::Replace
         } else {
             RevisionAction::Insert
         };
-        let id = entry.id.clone();
-        self.index
-            .insert_validated(entry, normalized, PreviousEntry::Discard);
         self.record(
             id,
             EntryVersion {
@@ -544,11 +542,8 @@ impl VersionedIndex {
         let normalized = entry.as_ref().map(validate_entry).transpose()?;
         let deleted = entry.is_none();
         if let Some(entry) = entry {
-            self.index.insert_validated(
-                entry,
-                normalized.expect("validated restore"),
-                PreviousEntry::Discard,
-            );
+            self.index
+                .write_validated(entry, normalized.expect("validated restore"));
         } else {
             self.index.remove_inner(id, PreviousEntry::Discard);
         }

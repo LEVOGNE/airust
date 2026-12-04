@@ -919,3 +919,51 @@ fn retained_index_keeps_entries_and_journal_across_replace_delete_and_restore() 
     assert_eq!(sister.index().get("a").unwrap().text, "Schwester");
     assert_eq!(index.to_json().unwrap(), final_bytes);
 }
+
+#[test]
+fn same_text_writes_refresh_search_metadata_and_record_every_revision() {
+    let mut index = VersionedIndex::new().with_history_limit(8);
+    let before = entry("Übung Rust").with_metadata(json!({"value": -0.0}));
+    let after = entry("Übung Rust").with_metadata(json!({"value": 0.0}));
+    let first = index
+        .upsert(before.clone(), Expected::Absent, change("insert"))
+        .unwrap();
+    let sister = index.clone();
+    let saved = sister.to_json().unwrap();
+    let update = index
+        .upsert(after.clone(), Expected::Exact(first), change("replace"))
+        .unwrap();
+    let repeat = index
+        .upsert(after.clone(), Expected::Exact(update), change("repeat"))
+        .unwrap();
+    let check = |index: &VersionedIndex, expected: &KnowledgeEntry| {
+        let hits = index.index().search("rust", 1);
+        let bytes = serde_json::to_vec(expected).unwrap();
+        assert_eq!(
+            serde_json::to_vec(index.index().get("a").unwrap()).unwrap(),
+            bytes
+        );
+        assert_eq!(serde_json::to_vec(hits[0].entry).unwrap(), bytes);
+    };
+    check(&index, &after);
+    let restored = index
+        .restore("a", first, Expected::Exact(repeat), change("restore"))
+        .unwrap();
+    check(&index, &before);
+    check(&sister, &before);
+    assert_eq!(sister.to_json().unwrap(), saved);
+    assert_eq!(restored.get(), 4);
+    for (record, (expected, reason)) in index.history().zip([
+        (&before, "insert"),
+        (&after, "replace"),
+        (&after, "repeat"),
+        (&before, "restore"),
+    ]) {
+        assert_eq!(
+            serde_json::to_vec(record.entry().unwrap()).unwrap(),
+            serde_json::to_vec(expected).unwrap()
+        );
+        assert_eq!(record.version().change().reason(), Some(reason));
+    }
+    assert_eq!(index.history_len(), 4);
+}

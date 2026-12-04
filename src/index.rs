@@ -496,6 +496,30 @@ impl KnowledgeIndex {
         }
         Ok(std::mem::replace(&mut shared_mut(old).entry, entry))
     }
+    #[cfg(feature = "versioning")]
+    pub(crate) fn write_validated(&mut self, entry: KnowledgeEntry, normalized: String) -> bool {
+        let old = self.documents.get_mut(entry.id.as_str());
+        let replaced = old.is_some();
+        let Some(old) = old.filter(|stored| stored.entry.text == entry.text) else {
+            self.insert_validated(entry, normalized, PreviousEntry::Discard);
+            return replaced;
+        };
+        // Byte-identical source text preserves the analysis, postings and cached norms.
+        // A retained reader needs its old entry; only the analysis belongs in both versions.
+        #[cfg(feature = "shared-index")]
+        let Some(old) = Arc::get_mut(old) else {
+            *old = Arc::new(IndexedEntry {
+                entry,
+                normalized: old.normalized.clone(),
+                terms: old.terms.clone(),
+                length: old.length,
+                char_length: old.char_length,
+            });
+            return true;
+        };
+        old.entry = entry;
+        true
+    }
     pub(crate) fn insert_validated(
         &mut self,
         entry: KnowledgeEntry,
