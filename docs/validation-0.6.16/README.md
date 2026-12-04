@@ -1,6 +1,6 @@
 # AIRust 0.6.16 validation record (in preparation)
 
-0.6.16 follows 0.6.15. It removes avoidable work from the web terminal found by a second read-only scan (`WEBSCAN2`), under the owner's decision authority of 2026-11-30. No public item is added, removed or changed, and no stored format changes.
+0.6.16 follows 0.6.15. It removes avoidable work from the web terminal found by a second read-only scan (`WEBSCAN2`, [report](evidence-2026-12-04/webscan2/WEBSCAN2-8803fe3.md)), under the owner's decision authority of 2026-11-30. No public item is added, removed or changed, and no stored format changes.
 
 ## How the changes are supported
 
@@ -24,6 +24,8 @@ A question with `chat_id` stored the question and the answer in two commits, so 
 ## Not part of this version
 
 Settings updates write each key in its own commit, and the chat settings command reports every requested change even if one write fails. One transaction would change that report; it waits for a decision.
+
+Two further candidates of the scan stay open: the Tatoeba import (rank 6: one copy of the whole upload for the UTF-8 check and a vector of all tab columns per row) and the WebSocket console (rank 8: an intermediate JSON value per message). The scan's correctness finding, a truncation inside a UTF-8 character in the processor bot, is fixed in 0.6.13 (`UTF8TRUNC1`).
 
 ## Checks
 
