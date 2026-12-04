@@ -1,8 +1,8 @@
 #![doc = include_str!("../docs/TEXT-SEARCH.md")]
 
 use crate::{
-    index::validate_entry, text, Context, Engine, IndexError, IndexStats, KnowledgeEntry,
-    SearchOptions,
+    index::{validate_entry, PreviousEntry},
+    text, Context, Engine, IndexError, IndexStats, KnowledgeEntry, SearchOptions,
 };
 use rust_stemmers::{Algorithm, Stemmer};
 use serde::Serialize;
@@ -530,7 +530,7 @@ impl TextIndex {
             if index.get(&entry.id).is_some() {
                 return Err(IndexError::DuplicateId(entry.id).into());
             }
-            index.upsert_changed(entry)?;
+            index.upsert_changed(entry, PreviousEntry::Discard)?;
         }
         Ok(index)
     }
@@ -548,7 +548,7 @@ impl TextIndex {
             if index.get(&entry.id).is_some() {
                 return Err(IndexError::DuplicateId(entry.id).into());
             }
-            index.upsert_changed(entry)?;
+            index.upsert_changed(entry, PreviousEntry::Discard)?;
             if index.len().is_multiple_of(512) {
                 control.progress(
                     crate::execution::WorkPhase::AnalyzingText,
@@ -592,18 +592,26 @@ impl TextIndex {
         &mut self,
         entry: KnowledgeEntry,
     ) -> Result<Option<KnowledgeEntry>, TextSearchError> {
+        self.upsert_inner(entry, PreviousEntry::Return)
+    }
+    pub(crate) fn upsert_inner(
+        &mut self,
+        entry: KnowledgeEntry,
+        previous: PreviousEntry,
+    ) -> Result<Option<KnowledgeEntry>, TextSearchError> {
         if entry.text.len() > self.analyzer.config.max_input_bytes {
             return Err(TextSearchError::Limit("input bytes"));
         }
         let entry = match self.index.replace_unchanged_entry(entry) {
-            Ok(previous) => return Ok(Some(previous)),
+            Ok(old) => return Ok(matches!(previous, PreviousEntry::Return).then_some(old)),
             Err(entry) => entry,
         };
-        self.upsert_changed(entry)
+        self.upsert_changed(entry, previous)
     }
     fn upsert_changed(
         &mut self,
         entry: KnowledgeEntry,
+        previous: PreviousEntry,
     ) -> Result<Option<KnowledgeEntry>, TextSearchError> {
         if entry.text.len() > self.analyzer.config.max_input_bytes {
             return Err(TextSearchError::Limit("input bytes"));
@@ -615,12 +623,21 @@ impl TextIndex {
             *terms.entry(token.term.clone()).or_default() += 1;
         }
         let id = entry.id.clone();
-        let previous = self.index.insert_analyzed(entry, normalized, terms);
+        let previous = self
+            .index
+            .insert_analyzed(entry, normalized, terms, previous);
         self.tokens.insert(id, crate::index::shared_new(tokens));
         Ok(previous)
     }
     pub fn remove(&mut self, id: &str) -> Option<KnowledgeEntry> {
-        let previous = self.index.remove(id);
+        self.remove_inner(id, PreviousEntry::Return)
+    }
+    pub(crate) fn remove_inner(
+        &mut self,
+        id: &str,
+        previous: PreviousEntry,
+    ) -> Option<KnowledgeEntry> {
+        let previous = self.index.remove_inner(id, previous);
         self.tokens.remove(id);
         previous
     }

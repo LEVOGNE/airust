@@ -1,7 +1,7 @@
 #![doc = include_str!("../docs/SEMANTIC.md")]
 
 use crate::{
-    index::validate_entry,
+    index::{validate_entry, PreviousEntry},
     ranking::{Ranked, TopK},
     Context, Engine, IndexError, KnowledgeEntry,
 };
@@ -447,7 +447,9 @@ impl SemanticIndex {
         let normalized = validate_entry(&entry)?;
         self.vectors
             .insert(entry.id.clone(), StoredVector::validated(embedding.values));
-        Ok(self.lexical.insert_validated(entry, normalized))
+        Ok(self
+            .lexical
+            .insert_validated(entry, normalized, PreviousEntry::Return))
     }
 
     pub fn upsert(
@@ -462,7 +464,9 @@ impl SemanticIndex {
         let embedding = embedded.pop().expect("validated single embedding");
         self.vectors
             .insert(entry.id.clone(), StoredVector::validated(embedding.values));
-        Ok(self.lexical.insert_validated(entry, normalized))
+        Ok(self
+            .lexical
+            .insert_validated(entry, normalized, PreviousEntry::Return))
     }
 
     pub fn upsert_batch(
@@ -495,14 +499,22 @@ impl SemanticIndex {
         for ((entry, normalized), embedding) in entries.into_iter().zip(prepared).zip(embeddings) {
             self.vectors
                 .insert(entry.id.clone(), StoredVector::validated(embedding.values));
-            self.lexical.insert_validated(entry, normalized);
+            self.lexical
+                .insert_validated(entry, normalized, PreviousEntry::Discard);
         }
         Ok(count)
     }
 
     pub fn remove(&mut self, id: &str) -> Option<KnowledgeEntry> {
+        self.remove_inner(id, PreviousEntry::Return)
+    }
+    pub(crate) fn remove_inner(
+        &mut self,
+        id: &str,
+        previous: PreviousEntry,
+    ) -> Option<KnowledgeEntry> {
         self.vectors.remove(id);
-        self.lexical.remove(id)
+        self.lexical.remove_inner(id, previous)
     }
 
     pub fn clear(&mut self) {

@@ -866,3 +866,56 @@ fn snapshot_sequences_preserve_head_order_tombstones_and_float_bytes() {
         );
     }
 }
+
+#[test]
+fn retained_index_keeps_entries_and_journal_across_replace_delete_and_restore() {
+    let mut index = VersionedIndex::new().with_history_limit(8);
+    let initial = index
+        .upsert(
+            entry("Erste Fassung 📚"),
+            Expected::Absent,
+            change("create"),
+        )
+        .unwrap();
+    let mut sister = index.clone();
+    let original_bytes = sister.to_json().unwrap();
+    let second = index
+        .upsert(
+            entry("Änderung"),
+            Expected::Exact(initial),
+            change("update"),
+        )
+        .unwrap();
+    let deleted = index
+        .delete("a", Expected::Exact(second), change("delete"))
+        .unwrap();
+    let restored = index
+        .restore("a", initial, Expected::Exact(deleted), change("restore"))
+        .unwrap();
+    assert_eq!(restored.get(), 4);
+    let journal: Vec<_> = index
+        .history()
+        .map(|r| r.entry().map(|e| e.text.as_str()))
+        .collect();
+    assert_eq!(
+        journal,
+        [
+            Some("Erste Fassung 📚"),
+            Some("Änderung"),
+            None,
+            Some("Erste Fassung 📚")
+        ]
+    );
+    let final_bytes = index.to_json().unwrap();
+    assert_eq!(sister.to_json().unwrap(), original_bytes);
+    assert!(matches!(
+        sister.delete("a", Expected::Exact(second), change("stale")),
+        Err(VersionError::Conflict { .. })
+    ));
+    assert_eq!(sister.to_json().unwrap(), original_bytes);
+    sister
+        .upsert(entry("Schwester"), Expected::Exact(initial), change("fork"))
+        .unwrap();
+    assert_eq!(sister.index().get("a").unwrap().text, "Schwester");
+    assert_eq!(index.to_json().unwrap(), final_bytes);
+}

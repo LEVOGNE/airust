@@ -1,6 +1,7 @@
 #![doc = include_str!("../docs/SNAPSHOTS.md")]
 
 use crate::{
+    index::PreviousEntry,
     provenance::{ProvenanceError, ProvenanceStore, SourceReference},
     semantic::{EmbeddingError, EmbeddingProvider, EmbeddingSpace, SemanticIndex},
     storage::{encoded_entry_len, validate_metadata, StorageError, StorageLimits, StoreRevision},
@@ -240,10 +241,10 @@ impl Index {
     fn remove(&mut self, id: &str) {
         match self {
             Self::Lexical(i) => {
-                i.remove(id);
+                i.remove_inner(id, PreviousEntry::Discard);
             }
             Self::Semantic(i) => {
-                i.remove(id);
+                i.remove_inner(id, PreviousEntry::Discard);
             }
         }
     }
@@ -611,7 +612,7 @@ impl DatasetManager {
                     }
                     match change {
                         DatasetChange::Delete(id) => {
-                            next.remove(id);
+                            next.remove_inner(id, PreviousEntry::Discard);
                         }
                         DatasetChange::Put(record) => {
                             let analyzed = old
@@ -620,7 +621,7 @@ impl DatasetManager {
                             if !old.get(&record.entry.id).is_some_and(|entry| {
                                 crate::knowledge::entries_identical(entry, &record.entry)
                             }) {
-                                next.upsert(record.entry.clone())?;
+                                next.upsert_inner(record.entry.clone(), PreviousEntry::Discard)?;
                             }
                             stats.text_entries_rebuilt += usize::from(analyzed);
                         }
@@ -670,7 +671,7 @@ impl DatasetManager {
                     }
                     match &mut index {
                         Index::Lexical(i) => {
-                            i.upsert(record.entry)?;
+                            i.upsert_inner(record.entry, PreviousEntry::Discard)?;
                         }
                         Index::Semantic(i) => {
                             if base

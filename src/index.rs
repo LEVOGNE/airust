@@ -75,6 +75,12 @@ pub enum ControlledIndexError {
     Index(#[from] IndexError),
 }
 
+#[derive(Clone, Copy)]
+pub(crate) enum PreviousEntry {
+    Return,
+    Discard,
+}
+
 #[derive(Debug, Clone)]
 struct IndexedEntry {
     entry: KnowledgeEntry,
@@ -453,18 +459,26 @@ impl KnowledgeIndex {
                 return Err(IndexError::DuplicateId(entry.id));
             }
             let normalized = validate_entry(&entry)?;
-            index.insert_validated(entry, normalized);
+            index.insert_validated(entry, normalized, PreviousEntry::Discard);
         }
         Ok(index)
     }
 
     pub fn upsert(&mut self, entry: KnowledgeEntry) -> Result<Option<KnowledgeEntry>, IndexError> {
+        self.upsert_inner(entry, PreviousEntry::Return)
+    }
+
+    pub(crate) fn upsert_inner(
+        &mut self,
+        entry: KnowledgeEntry,
+        previous: PreviousEntry,
+    ) -> Result<Option<KnowledgeEntry>, IndexError> {
         let entry = match self.replace_unchanged_entry(entry) {
-            Ok(previous) => return Ok(Some(previous)),
+            Ok(old) => return Ok(matches!(previous, PreviousEntry::Return).then_some(old)),
             Err(entry) => entry,
         };
         let normalized = validate_entry(&entry)?;
-        Ok(self.insert_validated(entry, normalized))
+        Ok(self.insert_validated(entry, normalized, previous))
     }
 
     pub(crate) fn replace_unchanged_entry(
@@ -486,6 +500,7 @@ impl KnowledgeIndex {
         &mut self,
         entry: KnowledgeEntry,
         normalized: String,
+        previous: PreviousEntry,
     ) -> Option<KnowledgeEntry> {
         let mut tokens = text::tokens_normalized(&normalized);
         let batch = TokenBatch::take(&mut tokens, normalized.len());
@@ -500,7 +515,7 @@ impl KnowledgeIndex {
             }
         }
         let char_length = normalized.chars().count();
-        self.insert_prepared(entry, normalized, terms, length, char_length)
+        self.insert_prepared(entry, normalized, terms, length, char_length, previous)
     }
     fn intern_term(&self, term: &str) -> Arc<str> {
         self.postings
@@ -524,11 +539,12 @@ impl KnowledgeIndex {
         entry: KnowledgeEntry,
         normalized: String,
         terms: BTreeMap<String, usize>,
+        previous: PreviousEntry,
     ) -> Option<KnowledgeEntry> {
         let char_length = normalized.chars().count();
         let length = terms.values().sum();
         let terms = self.intern_terms(terms);
-        self.insert_prepared(entry, normalized, terms, length, char_length)
+        self.insert_prepared(entry, normalized, terms, length, char_length, previous)
     }
     fn insert_prepared(
         &mut self,
@@ -537,10 +553,11 @@ impl KnowledgeIndex {
         terms: BTreeMap<Arc<str>, usize>,
         length: usize,
         char_length: usize,
+        previous: PreviousEntry,
     ) -> Option<KnowledgeEntry> {
         let normalized: Arc<str> = Arc::from(normalized);
         self.tfidf_norms.take();
-        let previous = self.remove(&entry.id);
+        let previous = self.remove_inner(&entry.id, previous);
         let id: Arc<str> = Arc::from(entry.id.as_str());
         for (term, count) in &terms {
             shared_mut(self.postings.entry(term.clone()).or_default()).insert(id.clone(), *count);
@@ -564,6 +581,14 @@ impl KnowledgeIndex {
     }
 
     pub fn remove(&mut self, id: &str) -> Option<KnowledgeEntry> {
+        self.remove_inner(id, PreviousEntry::Return)
+    }
+
+    pub(crate) fn remove_inner(
+        &mut self,
+        id: &str,
+        previous: PreviousEntry,
+    ) -> Option<KnowledgeEntry> {
         let document = self.documents.remove(id)?;
         let indexed = shared_ref(&document);
         self.tfidf_norms.take();
@@ -590,6 +615,9 @@ impl KnowledgeIndex {
             if ids.is_empty() {
                 self.normalized_ids.remove(&indexed.normalized);
             }
+        }
+        if matches!(previous, PreviousEntry::Discard) {
+            return None;
         }
         #[cfg(feature = "shared-index")]
         let entry = Arc::try_unwrap(document)
@@ -1538,6 +1566,7 @@ impl PreparedCache {
                 terms,
                 cached.length,
                 cached.char_length,
+                PreviousEntry::Discard,
             );
         }
         debug_assert_eq!(index.total_tokens, self.total_tokens);
@@ -1846,6 +1875,28 @@ fn checked_distance<E>(
 #[cfg(test)]
 mod optimization_tests {
     use super::*;
+
+    #[test]
+    fn discarded_removals_clean_groups_and_preserve_the_sister() {
+        let old = KnowledgeEntry::new("x", "old term");
+        let keep = KnowledgeEntry::new("also", "OLD TERM");
+        let mut original = KnowledgeIndex::from_entries([old.clone(), keep.clone()]).unwrap();
+        let mut sister = original.clone();
+        let next = KnowledgeEntry::new("x", "new term");
+        assert!(original
+            .upsert_inner(next.clone(), PreviousEntry::Discard)
+            .unwrap()
+            .is_none());
+        let expected = KnowledgeIndex::from_entries([next.clone(), keep.clone()]).unwrap();
+        assert_eq!(original.normalized_ids, expected.normalized_ids);
+        assert_eq!(original.postings, expected.postings);
+        assert!(original.remove_inner("x", PreviousEntry::Discard).is_none());
+        let remaining = KnowledgeIndex::from_entries([keep]).unwrap();
+        assert_eq!(original.postings, remaining.postings);
+        assert_eq!(original.to_json().unwrap(), remaining.to_json().unwrap());
+        assert_eq!(sister.upsert(next.clone()).unwrap(), Some(old));
+        assert_eq!(sister.remove("x"), Some(next));
+    }
 
     #[test]
     fn remove_then_replace_in_sister_preserves_groups_postings_and_scores() {

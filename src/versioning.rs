@@ -1,6 +1,9 @@
 #![doc = include_str!("../docs/VERSIONING.md")]
 
-use crate::{index::validate_entry, Engine, IndexError, KnowledgeEntry};
+use crate::{
+    index::{validate_entry, PreviousEntry},
+    Engine, IndexError, KnowledgeEntry,
+};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
 use std::{
@@ -446,7 +449,8 @@ impl VersionedIndex {
             RevisionAction::Insert
         };
         let id = entry.id.clone();
-        self.index.insert_validated(entry, normalized);
+        self.index
+            .insert_validated(entry, normalized, PreviousEntry::Discard);
         self.record(
             id,
             EntryVersion {
@@ -471,7 +475,7 @@ impl VersionedIndex {
         if current.deleted {
             return Err(VersionError::AlreadyDeleted(id.into()));
         }
-        self.index.remove(id);
+        self.index.remove_inner(id, PreviousEntry::Discard);
         self.record(
             id.into(),
             EntryVersion {
@@ -540,10 +544,13 @@ impl VersionedIndex {
         let normalized = entry.as_ref().map(validate_entry).transpose()?;
         let deleted = entry.is_none();
         if let Some(entry) = entry {
-            self.index
-                .insert_validated(entry, normalized.expect("validated restore"));
+            self.index.insert_validated(
+                entry,
+                normalized.expect("validated restore"),
+                PreviousEntry::Discard,
+            );
         } else {
-            self.index.remove(id);
+            self.index.remove_inner(id, PreviousEntry::Discard);
         }
         self.record(
             id.into(),
