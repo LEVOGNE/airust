@@ -46,6 +46,8 @@ To be completed on the release commit. On the branch so far:
 - Quick candidate run `20261204T042431Z-a416308f` on `d4dcd2d` (with `DISKCLONE1` and `WORKERREQ1`): 275 default and 1,065 all-feature tests, Clippy, the short concurrency suite (104 passes) and `fuzz-model-worker/short` without a finding; contracts, test control and PDF backend reused with identical inputs. Miri `model-worker` is due on the stack; it passed 6 of 6 on the change's own commit.
 - Quick candidate run `20261204T054343Z-cdcd2c3d` on `6949411` (the complete content with `ENGINEREMOVE1`): 276 default and 1,066 all-feature tests, Clippy, the short concurrency suite and `fuzz-lexical/short` without a finding; contracts, test control and PDF backend reused with identical inputs. Miri `index`, `core`, `core-heavy`, `stability-state` and `model-worker` were due on the stack.
 - All 14 Miri groups passed on `a740367`, the complete 0.6.14 content (nightly run `20261204T060108Z-bd2d6711`, isolated worktree).
+- Deep fuzzing of all six targets on `5a6b6ab` (code equal to `a740367`), no artifact in any (bounded searches, not proofs): knowledge 148,877 executions, lexical 15,112, memory 489,128 in 1,201 s each, MCP sessions 49,050 in 601 s, model worker 21,531,006 in 901 s (run `20261204T070611Z-8f48b00c`), PDF 32,724 in 1,501 s (`20261204T083210Z-0f6abe87`); peak RSS 358 to 780 MB. Builds of the analysis agent shared the host.
+- Concurrency suite repeated 25 times: 2,600 test passes, none failed (`20261204T085837Z-4b7cbac2`); stress example passed (`20261204T090501Z-cf409283`).
 - Each change passed its own quick candidate run on its own commit (run identities in the hand-overs).
 
 ## Known limits
