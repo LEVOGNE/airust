@@ -4,25 +4,26 @@
 
 ## How the changes are supported
 
-None of these changes claims a speed gain. Each is supported by a deterministic count in separately built programs (A the base, A2 a separately compiled copy that must count the same, B the change), by a test of its own contract, and by a deliberately wrong variant that the new test rejects; each hand-over names the older tests that were also run against that variant.
+None of these changes claims a speed gain. The six product changes are supported by deterministic counts in separately built programs (A the base, A2 a separately compiled copy that must count the same, B the change), by a test of their own contract and by a deliberately wrong variant that the new test rejects; where older tests were also run against the variant, the hand-over names them. The test-only `FUZZRATE2` counts the paths of the frozen seed corpus statically.
 
 | Change | Commit | Count (A = A2 → B) | Evidence |
 | --- | --- | --- | --- |
-| Internal index updates discard the removed entry instead of copying it (`REMOVEDROP1`) | `918be1c` | with `shared-index`: versioned delete with a held clone 16 → 9 allocations, 3,479 → 970 bytes; lexical snapshot batch 130 → 102, 36,536 → 19,380; semantic snapshot batch 150 → 122, 38,451 → 21,295; unchanged without `shared-index` | [removedrop1](evidence-2026-12-04/removedrop1/handover.de.md) |
+| Internal index updates discard the removed entry instead of copying it (`REMOVEDROP1`) | `918be1c` | with `shared-index`: versioned delete with a held clone 16 → 9 allocations, 3,479 → 970 bytes; lexical snapshot batch 130 → 102, 36,536 → 19,380; semantic snapshot batch 150 → 122, 38,451 → 21,295; without `shared-index` allocations and requested bytes unchanged | [removedrop1](evidence-2026-12-04/removedrop1/handover.de.md) |
 | Versioned writes with identical text keep the analysis (`VERSAMETEXT1`) | `1e25d9b` | same text, changed metadata, held clone: 295 → 18 allocations, peak heap 28,454 → 3,398 bytes | [versametext1](evidence-2026-12-04/versametext1/handover.de.md) |
 | Retrieval hits and details collected directly in the response (`COLLECTHITS1`) | `39eb9f3` | ten prefix hits: peak heap 9,784 → 8,328 bytes, 5,768 when cut at the output limit; one allocation more when the second hit fails excerpt selection (bytes and peak unchanged) | [collecthits1](evidence-2026-12-04/collecthits1/handover.de.md) |
 | Scalar metadata accepted before building the traversal stack (`METASAFE1`) | `8d65f21` | one 16-byte allocation fewer per scalar root; arrays and objects unchanged | [metasafe1](evidence-2026-12-04/metasafe1/handover.de.md) |
 | Lexical and text sources build their search options from the intersected scope (`CTXCOPY1`) | `929df3c` | filters of 1,024 IDs: base filter only, copied IDs 2,048 → 1,024 (lexical) and 3,072 → 1,024 (text); one shared ID 1,025 → 1 and 2,049 → 1; disjoint IDs 1,024 → 0 | [ctxcopy1](evidence-2026-12-04/ctxcopy1/handover.de.md) |
 | Retrieval hits materialized only after distinct excerpt selection (`DUPEXCERPT1`) | `54fd1db` | 16 identical excerpts: 287 → 122 allocations, 26,004 → 10,182 bytes requested, peak 7,662 → 6,862 bytes (with details 658 → 478, 54,482 → 38,594, 8,279 → 8,138); 16 distinct excerpts unchanged | [dupexcerpt1](evidence-2026-12-04/dupexcerpt1/handover.de.md) |
 
-Tests only: the lexical fuzzing campaign publishes a durable cache only for four selector values (5 instead of 802 of the 973 frozen seeds) and checks cache loading and the three kinds of damage against a reference cache for every input (`FUZZRATE2`, `4c81528`, [fuzzrate2](evidence-2026-12-04/fuzzrate2/handover.de.md)).
+Tests only: the lexical fuzzing campaign publishes a durable cache only for four selector values (5 instead of 802 of the 973 frozen seeds) and checks, for every input in the regular corpus mode, loading and one kind of damage chosen by a salt byte, the save selectors with the generated index and all others with a reference cache written once per process (`FUZZRATE2`, `4c81528`, [fuzzrate2](evidence-2026-12-04/fuzzrate2/handover.de.md)).
 
 ## Checks
 
 To be completed on the release commit. On the branch so far:
 
 - Quick candidate run `20261204T064928Z-d301dddc` on `375b626` (`REMOVEDROP1`): 277 default and 1,068 all-feature tests, Clippy, contracts, test control and PDF backend. The checkout had no earlier run record, so no risk-triggered short run was selected.
-- Quick candidate run `20261204T093850Z-535a69ed` on `024377d` (with `VERSAMETEXT1` and `FUZZRATE2`): 277 default and 1,070 all-feature tests, Clippy, the short concurrency suite and the short lexical and memory fuzz runs without a finding; contracts, test control and PDF backend reused. Miri `memory`, `index`, `core`, `core-heavy` and `stability-state` are due on the stack; `VERSAMETEXT1` passed `index` and `memory` on its own commit.
+- Quick candidate run `20261204T093850Z-535a69ed` on `024377d` (with `VERSAMETEXT1` and `FUZZRATE2`): 277 default and 1,070 all-feature tests, Clippy, the short concurrency suite and the short lexical and memory fuzz runs without a finding; contracts, test control and PDF backend reused. Miri `memory`, `index`, `core`, `core-heavy` and `stability-state` were due after this quick run; `VERSAMETEXT1` passed `index` and `memory` on its own commit.
+- Quick candidate run `20261204T105110Z-9e8c5fef` on `40d7406` (the complete 0.6.15 content): 277 default and 1,074 all-feature tests, Clippy, contracts and `fuzz-lexical/short` without a finding; test control and PDF backend reused. Miri `index` is due after `CTXCOPY1` touched `src/text_search.rs`.
 - All 14 Miri groups passed on `8e61a56` (with `REMOVEDROP1`, `VERSAMETEXT1` and `FUZZRATE2`; nightly run `20261204T094637Z-c7681bd5`, isolated worktree).
 - `REMOVEDROP1` passed its own quick run and Miri `index` (43 tests) and `memory` (17 tests) on its own commit (hand-over).
 
