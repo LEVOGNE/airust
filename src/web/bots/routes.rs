@@ -222,7 +222,7 @@ pub async fn add_to_kb(
 
     let mut added = 0;
     let mut failure = None;
-    for item in &unadded {
+    for item in unadded {
         match s.db.store_approved_in_training(item) {
             Ok(Some(example)) => {
                 s.knowledge_base.push_example(example);
@@ -311,6 +311,39 @@ mod add_to_kb_tests {
     use super::add_to_kb;
     use crate::web::state::AppState;
     use axum::extract::State;
+
+    #[tokio::test]
+    async fn stale_approval_and_restart_preserve_a_single_complete_example() {
+        let (directory, state) = AppState::for_tests(&[]);
+        let db = state.read().await.db.clone();
+        let url = "https://example.test/Größe";
+        let id = db
+            .insert_approved_data(None, "Für wen?", "Für alle.", 0.75, Some(url))
+            .unwrap();
+        let stale = db.get_unadded_approved_data().unwrap().pop().unwrap();
+        let axum::Json(reply) = add_to_kb(State(state.clone())).await.unwrap();
+        assert_eq!(reply["added"], 1);
+        assert!(db.store_approved_in_training(stale).unwrap().is_none());
+        let meta = serde_json::json!({"approved_data_id": id, "source_url": url});
+        {
+            let state = state.read().await;
+            let example = state.knowledge_base.get_examples().last().unwrap();
+            assert_eq!(example.metadata.as_ref(), Some(&meta));
+            assert_eq!(example.input, "Für wen?");
+            assert_eq!(example.output.to_string(), "Für alle.");
+            assert_eq!(example.weight.to_bits(), 0.75_f32.to_bits());
+        }
+        drop(state);
+        drop(db);
+        let reopened =
+            crate::web::db::Database::open(directory.path().join("airust.db").to_str().unwrap())
+                .unwrap();
+        assert!(reopened.get_unadded_approved_data().unwrap().is_empty());
+        let rows = reopened.training_data_in_insertion_order().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].input, "Für wen?");
+        assert_eq!(rows[0].metadata.as_ref(), Some(&meta));
+    }
 
     #[tokio::test]
     async fn a_failed_mark_leaves_the_item_out_and_retrains_on_the_kept_knowledge() {

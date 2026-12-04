@@ -1215,7 +1215,9 @@ mod bot_mark_repair_tests {
         let db = Database::open(path).unwrap();
         let unadded = db.get_unadded_approved_data().unwrap();
         assert_eq!(unadded.len(), 3, "marks from before the repair are reset");
-        let stored = db.store_approved_in_training(&unadded[0]).unwrap().unwrap();
+        let item = unadded.into_iter().next().unwrap();
+        let stored_id = item.id;
+        let stored = db.store_approved_in_training(item).unwrap().unwrap();
         let row = db.training_data_in_insertion_order().unwrap().remove(0);
         assert_eq!(row.input, stored.input);
         db.delete_training_data_and_reload(row.id).unwrap();
@@ -1231,6 +1233,6 @@ mod bot_mark_repair_tests {
             .filter(|item| item.added_to_kb)
             .map(|item| item.id)
             .collect();
-        assert_eq!(marked, [unadded[0].id], "a mark set after the repair stays");
+        assert_eq!(marked, [stored_id], "a mark set after the repair stays");
     }
 }

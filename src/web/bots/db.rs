@@ -478,17 +478,8 @@ impl crate::web::db::Database {
 
     pub(crate) fn store_approved_in_training(
         &self,
-        item: &ApprovedData,
+        item: ApprovedData,
     ) -> Result<Option<TrainingExample>, String> {
-        let example = TrainingExample {
-            input: item.input.clone(),
-            output: ResponseFormat::Text(item.output.clone()),
-            weight: item.weight as f32,
-            metadata: Some(serde_json::json!({
-                "approved_data_id": item.id,
-                "source_url": item.source_url,
-            })),
-        };
         let mut conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
         let transaction = conn
             .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -502,6 +493,14 @@ impl crate::web::db::Database {
         if claimed == 0 {
             return Ok(None);
         }
+        let mut metadata = serde_json::json!({"approved_data_id": item.id});
+        metadata["source_url"] = item.source_url.into();
+        let example = TrainingExample {
+            input: item.input,
+            output: ResponseFormat::Text(item.output),
+            weight: item.weight as f32,
+            metadata: Some(metadata),
+        };
         Self::insert_training_example(&transaction, None, &example)?;
         transaction
             .commit()
