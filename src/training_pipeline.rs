@@ -113,9 +113,9 @@ struct DatasetData {
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct DatasetEnvelope {
+struct DatasetEnvelope<T> {
     checksum: String,
-    data: DatasetData,
+    data: T,
 }
 #[derive(Debug, Clone)]
 pub struct TrainingDataset {
@@ -136,27 +136,28 @@ impl TrainingDataset {
         self.data.considered
     }
     pub fn fingerprint(&self) -> Result<String, PipelineError> {
-        Ok(digest(&serde_json::to_vec(&self.data)?))
+        dataset_digest(&self.data)
     }
     pub fn is_current(&self, ledger: &FeedbackLedger) -> Result<bool, PipelineError> {
         Ok(ledger.profile_fingerprint(&self.data.namespace)? == self.data.feedback_profile)
     }
     pub fn to_json(&self) -> Result<String, PipelineError> {
-        let json = serde_json::to_string(&DatasetEnvelope {
+        crate::input::BoundedWriter::string(&self.envelope()?, 16 * 1024 * 1024)?
+            .ok_or(PipelineError::Budget)
+    }
+    fn envelope(&self) -> Result<DatasetEnvelope<&DatasetData>, PipelineError> {
+        Ok(DatasetEnvelope {
             checksum: self.fingerprint()?,
-            data: self.data.clone(),
-        })?;
-        if json.len() > 16 * 1024 * 1024 {
-            return Err(PipelineError::Budget);
-        }
-        Ok(json)
+            data: &self.data,
+        })
     }
     pub fn from_json(json: &str) -> Result<Self, PipelineError> {
         if json.len() > 16 * 1024 * 1024 {
             return Err(PipelineError::Budget);
         }
-        let wire: DatasetEnvelope = serde_json::from_str(json).map_err(crate::input::json_error)?;
-        if digest(&serde_json::to_vec(&wire.data)?) != wire.checksum {
+        let wire: DatasetEnvelope<DatasetData> =
+            serde_json::from_str(json).map_err(crate::input::json_error)?;
+        if dataset_digest(&wire.data)? != wire.checksum {
             return Err(PipelineError::Invalid("dataset checksum"));
         }
         let examples = validate_dataset(&wire.data)?;
@@ -259,7 +260,12 @@ pub fn curate_feedback(
     };
     let examples = validate_dataset(&data)?;
     let dataset = TrainingDataset { data, examples };
-    dataset.to_json()?;
+    crate::input::BoundedWriter::serialize(
+        &dataset.envelope()?,
+        16 * 1024 * 1024,
+        std::io::sink(),
+    )?
+    .ok_or(PipelineError::Budget)?;
     Ok(dataset)
 }
 fn validate_dataset(d: &DatasetData) -> Result<Vec<TrainingExample>, PipelineError> {
@@ -456,11 +462,10 @@ impl ModelRegistry {
         Ok(registry)
     }
 }
-fn digest(data: &[u8]) -> String {
-    let mut hash = Sha256::new();
-    hash.update(b"airust-training-pipeline-v1");
-    hash.update(data);
-    format!("{:x}", hash.finalize())
+fn dataset_digest(data: &DatasetData) -> Result<String, PipelineError> {
+    let mut hash = Sha256::new_with_prefix(b"airust-training-pipeline-v1");
+    serde_json::to_writer(&mut hash, data)?;
+    Ok(format!("{:x}", hash.finalize()))
 }
 
 #[derive(Debug, Clone)]

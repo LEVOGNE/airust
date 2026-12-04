@@ -191,3 +191,37 @@ fn ties_and_vote_margins_are_excluded() {
             .is_empty()
     );
 }
+
+#[test]
+fn dataset_checksum_covers_exact_wire_data_before_validation() {
+    use sha2::{Digest, Sha256};
+    let (ledger, items, policy) = dataset();
+    let dataset = curate_feedback("n", &ledger, &items, &policy).unwrap();
+    let wire = dataset.to_json().unwrap();
+    let (_, body) = wire.split_once(",\"data\":").unwrap();
+    let data = body.strip_suffix('}').unwrap();
+    let checksum = |body: &str| {
+        let mut hash = Sha256::new_with_prefix(b"airust-training-pipeline-v1");
+        hash.update(body.as_bytes());
+        format!("{:x}", hash.finalize())
+    };
+    assert_eq!(dataset.fingerprint().unwrap(), checksum(data));
+    assert_eq!(
+        TrainingDataset::from_json(&wire)
+            .unwrap()
+            .to_json()
+            .unwrap(),
+        wire
+    );
+    let invalid = data.replacen("\"schema_version\":1", "\"schema_version\":0", 1);
+    assert_ne!(invalid, data);
+    let envelope = |hash: &str| format!(r#"{{"checksum":"{hash}","data":{invalid}}}"#);
+    assert!(matches!(
+        TrainingDataset::from_json(&envelope(&checksum(data))),
+        Err(PipelineError::Invalid("dataset checksum"))
+    ));
+    assert!(matches!(
+        TrainingDataset::from_json(&envelope(&checksum(&invalid))),
+        Err(PipelineError::Invalid("dataset metadata"))
+    ));
+}
