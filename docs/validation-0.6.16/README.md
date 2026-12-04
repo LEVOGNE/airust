@@ -12,9 +12,15 @@ None of these changes claims a speed gain. Each is supported by a deterministic 
 | Chat context passed only to active context agents (`CHATCTX1`) | `d8a1100` | four default agents with context: question copies 5 → 1, answer clones 5 → 0 | [chatctx1](evidence-2026-12-04/chatctx1/handover.de.md) |
 | Processor input classified once before cleaning (`PROCBIN1`) | `89c084a` | ten characters of accepted text: 60 → 30 character visits | [procbin1](evidence-2026-12-04/procbin1/handover.de.md) |
 
+## Robustness: no partial states after write errors
+
+Deleting a chat, a category, a vector collection or a bot ran two or three statements in separate commits, so an error in a later step could leave a chat without messages, a collection without entries, a category without assignments or a bot without its raw data. Each delete now runs in one transaction (`DELTX1`, `f749c8b`): chats, categories and collections need one commit instead of two, a bot one instead of three. With an error forced in the last step, every affected row is still there after reopening the database, where the previous code had already kept one or two steps ([deltx1](evidence-2026-12-04/deltx1/handover.de.md)).
+
+A question with `chat_id` stored the question and the answer in two commits, so a write error on the answer left a question without answer behind an HTTP 200 reply. Both messages and the chat timestamp are now one transaction (`CHATTX1`, `b022164`): the reply is unchanged, and the history is either complete or unchanged ([chattx1](evidence-2026-12-04/chattx1/handover.de.md)).
+
 ## Not part of this version
 
-The scan also found single commits in chat, settings and multi-step deletes. Bundling them into transactions would change which partial states remain after an error; they wait for a decision on those failure contracts.
+Settings updates write each key in its own commit, and the chat settings command reports every requested change even if one write fails. One transaction would change that report; it waits for a decision.
 
 ## Checks
 
