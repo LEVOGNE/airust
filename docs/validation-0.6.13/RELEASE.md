@@ -22,7 +22,7 @@
   - a web consumer built once against the extracted package and once against 0.6.12 from crates.io, comparing knowledge-list answers, terminal answers and chat rows, vector search hits, bot search hits and the processor bot's stored pairs and row states on the same data, with more pending rows than one page
   - a PDF consumer comparing pages, training examples, raw previews and knowledge bases against 0.6.12 for the reference PDFs, the combined preview method against separate calls, and `pdf2kb` plain, verbose, bounded and supervised against 0.6.12: exit code, output file and console text byte for byte, with only the measured worker time of supervised runs replaced by a placeholder
   - the real native worker with Rust 1.92, as for 0.6.12
-  - the start guides (README, STARTUP, quickstart) executed verbatim against the extracted package with Rust 1.89 and 1.92
+  - every documented step of the start guides (README, STARTUP, quickstart) against the extracted package with Rust 1.89 and 1.92; the steps that need the registry (`cargo add`, `cargo install`) run as local equivalents with the same version and features and are repeated verbatim against the registry after publication
   - the Linux size and idle-memory figures of the README measured again on the release source under the frozen SIZE1 rule, because the web code changed
   - exact-source branch, master and tag CI
   - an anonymous registry download, compared byte for byte
