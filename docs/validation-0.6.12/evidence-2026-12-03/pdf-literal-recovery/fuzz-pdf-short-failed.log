@@ -1,0 +1,31 @@
+
+$ cargo +nightly build --manifest-path fuzz/Cargo.toml --release --locked --target x86_64-unknown-linux-gnu --no-default-features --features pdf --bin pdf
+   Compiling airust v0.6.12 (<repository>)
+   Compiling airust-fuzz v0.0.0 (<repository>/fuzz)
+    Finished `release` profile [optimized] target(s) in 23.50s
+
+$ <repository>/.testctl/target/fuzz/x86_64-unknown-linux-gnu/release/pdf -max_total_time=60 -seed=2025520736 -timeout=10 -rss_limit_mb=2048 -max_len=1048576 -detect_leaks=0 -print_final_stats=1 -artifact_prefix=<repository>/.testctl/fuzz/artifacts/pdf/20261202T230001Z-ea001c07/ <repository>/.testctl/fuzz/corpus/pdf <repository>/tests/fixtures/fuzz-seeds/v0.5.2/pdf
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 2025520736
+INFO: Loaded 1 modules   (430879 inline 8-bit counters): 430879 [0x5b19deda55d0, 0x5b19dee0e8ef), 
+INFO: Loaded 1 PC tables (430879 PCs): 430879 [0x5b19dee0e8f0,0x5b19df4a1ae0), 
+INFO:     3700 files found in <repository>/.testctl/fuzz/corpus/pdf
+INFO:     1516 files found in <repository>/tests/fixtures/fuzz-seeds/v0.5.2/pdf
+INFO: seed corpus: files: 5216 min: 1b max: 18902b total: 43583715b rss: 64Mb
+#64	pulse  cov: 10511 ft: 20462 corp: 60/14228b exec/s: 16 rss: 121Mb
+#128	pulse  cov: 17262 ft: 34874 corp: 121/43Kb exec/s: 16 rss: 192Mb
+#256	pulse  cov: 19874 ft: 45544 corp: 239/124Kb exec/s: 10 rss: 366Mb
+#512	pulse  cov: 21188 ft: 52335 corp: 458/323Kb exec/s: 12 rss: 431Mb
+#1024	pulse  cov: 25582 ft: 66124 corp: 829/849Kb exec/s: 17 rss: 456Mb
+#2048	pulse  cov: 35358 ft: 105408 corp: 1527/3269Kb exec/s: 10 rss: 559Mb
+Slowest unit: 10 s:
+artifact_prefix='<repository>/.testctl/fuzz/artifacts/pdf/20261202T230001Z-ea001c07/'; Test unit written to <repository>/.testctl/fuzz/artifacts/pdf/20261202T230001Z-ea001c07/slow-unit-1445ad03dd7e96959003cc0ba2209702dba2f374
+#4096	pulse  cov: 40649 ft: 137166 corp: 2869/15158Kb exec/s: 5 rss: 749Mb
+#5217	INITED cov: 41298 ft: 141985 corp: 3436/24Mb exec/s: 4 rss: 792Mb
+#5217	DONE   cov: 41298 ft: 141985 corp: 3436/24Mb lim: 18902 exec/s: 4 rss: 792Mb
+Done 5217 runs in 1109 second(s)
+stat::number_of_executed_units: 5217
+stat::average_exec_per_sec:     4
+stat::new_units_added:          0
+stat::slowest_unit_time_sec:    10
+stat::peak_rss_mb:              792
