@@ -50,6 +50,7 @@ To be completed on the release commit. On the branch so far:
 - Concurrency suite repeated 25 times: 2,600 test passes, none failed (`20261204T085837Z-4b7cbac2`); stress example passed (`20261204T090501Z-cf409283`).
 - Each change passed its own quick candidate run on its own commit (run identities in the hand-overs).
 - Public API of the candidate `549622f` against the 0.6.13 candidate `f4c768e` (rustdoc JSON with all features, nightly, from `git archive`; paths, fields, variants, trait implementations and method signatures): 3,876 items on both sides, none added, removed or changed. The release gate repeats this against 0.6.13 from crates.io.
+- Example programs of the candidate `549622f` against the 0.6.13 candidate `f4c768e`, built from both sources: the 43 examples that need neither a local model nor a timing loop. 38 run without inputs; 34 of them print byte-identical output, and 4 differ only in fields that report elapsed time and are identical once those fields are masked (a second run of the 0.6.16 candidate varies in the same fields). The other 5 stop with their usage message because they need a dataset.
 
 ## Known limits
 
