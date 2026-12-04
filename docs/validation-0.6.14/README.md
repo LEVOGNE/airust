@@ -33,6 +33,7 @@ The new tests of `FRESHEXPORT1` and `FEEDBACKJSON1` compared bytes with the same
 To be completed on the release commit. On the branch so far:
 
 - Quick candidate run `20261203T220240Z-fd21e1ea` on `71faf5d` (all changes above except `FEEDBACKJSON1`): 275 default and 1,058 all-feature tests, Clippy, contracts, test control, PDF backend. The checkout had no earlier run record, so no risk-triggered fuzz short run was selected; `fuzz-knowledge/short` is due on the head.
+- Quick candidate run `20261204T000137Z-1af028d4` on `5071b77` (all changes above, `TESTPIN2` and the 0.6.13 head with `FUZZRATE1`): 275 default and 1,059 all-feature tests, Clippy, contracts, and `fuzz-knowledge/short` without a finding (a bounded search, not a proof); test control and PDF backend reused with identical inputs. Miri `training-properties` is due.
 - Each change passed its own quick candidate run on its own commit (run identities in the hand-overs).
 
 ## Known limits
