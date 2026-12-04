@@ -27,6 +27,7 @@ The release gates run fresh on the release commit ([release verification](RELEAS
 - On `8803fe3` (the complete content) the 13 Miri groups whose inputs changed after `8e61a56` passed again (nightly run `20261204T105804Z-ccd8133a`, isolated worktree); `pilot` was also due but did not fit the budget of that run and passed in the next run `20261204T120436Z-e3f96c34` on `93dde4d` (with `UTF8TRUNC1` merged), together with `core-heavy`, `core`, `input`, `model-assets`, `model-worker`, `profile-config` and `training-knowledge` again.
 - All 14 Miri groups passed on `8e61a56` (with `REMOVEDROP1`, `VERSAMETEXT1` and `FUZZRATE2`; nightly run `20261204T094637Z-c7681bd5`, isolated worktree).
 - `REMOVEDROP1` passed its own quick run and Miri `index` (43 tests) and `memory` (17 tests) on its own commit (hand-over).
+- Public API of the candidate `2ef4037` against the 0.6.14 candidate `549622f` (rustdoc JSON with all features, nightly, from `git archive`; paths, fields, variants, trait implementations and method signatures): 3,876 items on both sides, none added, removed or changed. The release gate repeats this against 0.6.14 from crates.io.
 
 ## Known limits
 
