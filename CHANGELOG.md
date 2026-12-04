@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.15 — unreleased
+
+Further removal of avoidable work, each change counted against the previous code with byte-identical results; no speed claims. Details in the [validation record](docs/validation-0.6.15/README.md).
+
+- **Internal index updates no longer copy the entry they remove (`shared-index`).** Versioned deletes and restores, dataset snapshot preparation, batch inserts and index construction discarded the removed entry that `remove` copied for its return value while a clone of the index was alive. With `shared-index`, deleting a versioned entry while a clone is held needs 9 instead of 16 allocations (970 instead of 3,479 bytes), and a lexical snapshot batch with one replacement and one deletion 102 instead of 130 (19,380 instead of 36,536 bytes). Public `remove` and `upsert` still return the previous entry; revisions, journals, snapshot statistics and errors are unchanged.
+
 ## 0.6.14 — unreleased
 
 Further removal of avoidable work found by a read-only scan of the modules no earlier scan had covered. Each change keeps results, errors and their order and is supported by a deterministic count; none claims a speed gain. Heap figures compare the base, a separately compiled copy of it and the change; `SQLITEPREP1` counts statement preparations on the base and the change with the same instrumented rusqlite. Details and limits are in the [validation record](docs/validation-0.6.14/README.md).

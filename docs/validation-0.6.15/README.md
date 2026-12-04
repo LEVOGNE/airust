@@ -1,0 +1,21 @@
+# AIRust 0.6.15 validation record (in preparation)
+
+0.6.15 follows 0.6.14. It continues the removal of avoidable work found by read-only scans (`CALLSCAN1`), under the owner's decision authority of 2026-11-30. No public item is added, removed or changed so far, and no stored format changes.
+
+## How the changes are supported
+
+None of these changes claims a speed gain. Each is supported by a deterministic count in separately built programs (A the base, A2 a separately compiled copy that must count the same, B the change), by a test of its own contract, and by a deliberately wrong variant that the new test rejects; each hand-over names the older tests that were also run against that variant.
+
+| Change | Commit | Count (A = A2 → B) | Evidence |
+| --- | --- | --- | --- |
+| Internal index updates discard the removed entry instead of copying it (`REMOVEDROP1`) | `918be1c` | with `shared-index`: versioned delete with a held clone 16 → 9 allocations, 3,479 → 970 bytes; lexical snapshot batch 130 → 102, 36,536 → 19,380; semantic snapshot batch 150 → 122, 38,451 → 21,295; unchanged without `shared-index` | [removedrop1](evidence-2026-12-04/removedrop1/handover.de.md) |
+
+## Checks
+
+To be completed on the release commit.
+
+## Known limits
+
+- **One host.** All counts and tests ran on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
+- **No timing claims.**
+- **Independent review** stands at 0 of 50.
