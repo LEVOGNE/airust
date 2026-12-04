@@ -1,6 +1,6 @@
 # AIRust 0.6.15 validation record (in preparation)
 
-0.6.15 follows 0.6.14. It continues the removal of avoidable work found by read-only scans (`CALLSCAN1`), under the owner's decision authority of 2026-11-30. No public item is added, removed or changed so far, and no stored format changes.
+0.6.15 follows 0.6.14. It continues the removal of avoidable work found by read-only scans (`CALLSCAN1`, [`BINSCAN1`](evidence-2026-12-04/binscan1/BINSCAN1.md)), under the owner's decision authority of 2026-11-30. No public item is added, removed or changed so far, and no stored format changes.
 
 ## How the changes are supported
 
@@ -10,6 +10,8 @@ None of these changes claims a speed gain. Each is supported by a deterministic 
 | --- | --- | --- | --- |
 | Internal index updates discard the removed entry instead of copying it (`REMOVEDROP1`) | `918be1c` | with `shared-index`: versioned delete with a held clone 16 → 9 allocations, 3,479 → 970 bytes; lexical snapshot batch 130 → 102, 36,536 → 19,380; semantic snapshot batch 150 → 122, 38,451 → 21,295; unchanged without `shared-index` | [removedrop1](evidence-2026-12-04/removedrop1/handover.de.md) |
 | Versioned writes with identical text keep the analysis (`VERSAMETEXT1`) | `1e25d9b` | same text, changed metadata, held clone: 295 → 18 allocations, peak heap 28,454 → 3,398 bytes | [versametext1](evidence-2026-12-04/versametext1/handover.de.md) |
+| Retrieval hits and details collected directly in the response (`COLLECTHITS1`) | `39eb9f3` | ten prefix hits: peak heap 9,784 → 8,328 bytes, 5,768 when cut at the output limit; one allocation more when the second hit fails excerpt selection (bytes and peak unchanged) | [collecthits1](evidence-2026-12-04/collecthits1/handover.de.md) |
+| Scalar metadata accepted before building the traversal stack (`METASAFE1`) | `8d65f21` | one 16-byte allocation fewer per scalar root; arrays and objects unchanged | [metasafe1](evidence-2026-12-04/metasafe1/handover.de.md) |
 
 Tests only: the lexical fuzzing campaign publishes a durable cache only for four selector values (5 instead of 802 of the 973 frozen seeds) and checks cache loading and the three kinds of damage against a reference cache for every input (`FUZZRATE2`, `4c81528`, [fuzzrate2](evidence-2026-12-04/fuzzrate2/handover.de.md)).
 
