@@ -3,9 +3,11 @@ import importlib.util
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -395,6 +397,27 @@ class TestRepositoryPlan(unittest.TestCase):
             self.assertTrue(area.triggers.matches(path), path)
             self.assertTrue(area.inputs.matches(path), path)
         self.assertFalse(area.triggers.matches("crates/airust-pdf-backend/README.md"))
+
+    def test_web_sources_are_inputs_only_of_areas_that_can_compile_them(self):
+        plan = testctl.Plan(ROOT / "docs" / "testplan.json")
+        features = tomllib.loads((ROOT / "Cargo.toml").read_text())["features"]
+        miri = (ROOT / "scripts" / "run_miri.py").read_text()
+        fuzz = tomllib.loads((ROOT / "fuzz" / "Cargo.toml").read_text())["features"]
+        enabled = {name for group in re.findall(r"'--features', '([^']*)'", miri) for name in group.split(",")}
+        enabled |= {value.split("/", 1)[1] for values in fuzz.values() for value in values if value.startswith("airust/")}
+        pending = list(enabled)
+        while pending:
+            for value in features.get(pending.pop(), []):
+                if value in features and value not in enabled:
+                    enabled.add(value)
+                    pending.append(value)
+        self.assertNotIn("web", enabled)
+        self.assertNotIn("--all-features", miri)
+        for area in plan.areas:
+            if area.id.startswith(("miri-", "fuzz-")):
+                self.assertFalse(area.inputs.matches("src/web/routes.rs"), area.id)
+            elif area.inputs.matches("src/lib.rs"):
+                self.assertTrue(area.inputs.matches("src/web/routes.rs"), area.id)
 
     def test_repository_plan_pins_no_host_and_uses_the_detected_one(self):
         plan = testctl.Plan(ROOT / "docs" / "testplan.json")

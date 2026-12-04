@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.17 — unreleased
+
+In preparation; details in the [validation record](docs/validation-0.6.17/README.md).
+
+- **The test control no longer schedules Miri and fuzz runs for web-terminal changes (tests only).** No Miri group and no fuzz target enables the `web` feature, so `src/web/**` is no longer one of their inputs; a change limited to the web terminal leaves their earlier results valid. A controller test resolves the features these checks enable and fails if `web` becomes reachable. Every other check keeps the crate-level scope.
+
 ## 0.6.16 — unreleased
 
 Less avoidable work in the web terminal, each change counted against the previous code with byte-identical results; no speed claims. Details in the [validation record](docs/validation-0.6.16/README.md).

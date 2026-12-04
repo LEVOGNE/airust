@@ -10,6 +10,10 @@ Assigned in this order: `MATCHFIRST1` (rank 1, exact matching stops at the first
 
 From `WEBSCAN2`, the settings transaction is decided (2026-12-04) and assigned as `SETTX1`: `PUT /api/settings` writes all keys of a request in one transaction and changes no key when a write fails (HTTP 500 as before); the chat `/settings` command writes its changes in one transaction and keeps its reply. The request is a map, so the order of the former single commits, and with it the partial state after an error, was arbitrary.
 
+## Test control
+
+`TESTSCOPE1`: `src/web/**` is no longer an input of the 14 Miri groups and the six fuzz targets, because none of them can compile the web terminal (0.6.16 had to argue this by hand to skip its candidate deep checks). The new controller test passes, and two deliberately wrong variants fail it: a fuzz target that keeps `src/web/**` as input, and a Miri group that enables `web`. All 27 controller tests pass and the plan check reports the documentation in sync.
+
 ## Observed, not assigned
 
 - **Bot vector rows are stored in a random order.** `VectorDB::rebuild_all` inserts the terms of each document in the iteration order of a `HashMap` with a random seed, so two runs of the same build store the same rows (source, term, score) under different row IDs. Searches and scores are unaffected; a release consumer of 0.6.16 compares these rows as a set. Sorting the terms would make the database reproducible at the cost of one sort per document; it is recorded as `BOTVECORDER1` and not scheduled.
