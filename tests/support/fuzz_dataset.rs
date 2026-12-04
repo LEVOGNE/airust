@@ -62,7 +62,7 @@ impl DatasetCampaign {
             b'V' => Self::roundtrip(TrainingDataset::from_json(Self::export()).unwrap()),
             b'M' => {
                 let mut wire = Self::export().as_bytes().to_vec();
-                for edit in payload.chunks_exact(3) {
+                for edit in payload.as_chunks::<3>().0 {
                     let i = usize::from(u16::from_le_bytes([edit[0], edit[1]])) % wire.len();
                     wire[i] = edit[2];
                 }
@@ -72,12 +72,22 @@ impl DatasetCampaign {
                 let (header, data) = Self::export().split_once(",\"data\":").unwrap();
                 let body = data.strip_suffix('}').unwrap();
                 if op == b'G' {
-                    let query = serde_json::to_string(&String::from_utf8_lossy(
-                        &payload[..payload.len().min(512)],
-                    ))
-                    .unwrap();
-                    let body = body.replace("\"query\":\"Frage\"", &format!("\"query\":{query}"));
-                    Self::arbitrary(Self::envelope(&body).as_bytes());
+                    let query = format!(
+                        "Q {}",
+                        String::from_utf8_lossy(&payload[..payload.len().min(512)])
+                    );
+                    let encoded = serde_json::to_string(&query).unwrap();
+                    let body = body.replace("\"query\":\"Frage\"", &format!("\"query\":{encoded}"));
+                    let wire = Self::envelope(&body);
+                    let dataset = TrainingDataset::from_json(&wire).unwrap();
+                    assert_eq!(dataset.to_json().unwrap(), wire);
+                    assert_eq!(dataset.considered(), 1);
+                    assert_eq!(dataset.len(), 1);
+                    let example = &dataset.examples()[0];
+                    assert_eq!(example.query(), query);
+                    assert_eq!(example.document(), "Grüße");
+                    assert!(example.relevant());
+                    Self::roundtrip(dataset);
                 } else {
                     let invalid = body.replacen("\"schema_version\":1", "\"schema_version\":0", 1);
                     assert_ne!(body, invalid);
