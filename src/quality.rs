@@ -240,17 +240,23 @@ impl QualitySummary {
     }
 }
 pub fn summarize(metrics: &[QueryMetrics]) -> Result<QualitySummary, QualityError> {
-    let first = metrics.first().ok_or(QualityError::NoQueries)?;
+    summarize_iter(metrics.iter())
+}
+
+pub(crate) fn summarize_iter<'a>(
+    metrics: impl ExactSizeIterator<Item = &'a QueryMetrics> + Clone,
+) -> Result<QualitySummary, QualityError> {
+    let first = metrics.clone().next().ok_or(QualityError::NoQueries)?;
     if metrics
-        .iter()
+        .clone()
         .any(|m| m.cutoff != first.cutoff || m.unjudged_policy != first.unjudged_policy)
     {
         return Err(QualityError::MixedConfiguration);
     }
     let queries = metrics.len();
-    let recall_queries = metrics.iter().filter(|m| m.recall_at_k.is_some()).count();
-    let ndcg_queries = metrics.iter().filter(|m| m.ndcg_at_k.is_some()).count();
-    let unjudged_retrieved = metrics.iter().try_fold(0usize, |total, metric| {
+    let recall_queries = metrics.clone().filter(|m| m.recall_at_k.is_some()).count();
+    let ndcg_queries = metrics.clone().filter(|m| m.ndcg_at_k.is_some()).count();
+    let unjudged_retrieved = metrics.clone().try_fold(0usize, |total, metric| {
         total
             .checked_add(metric.unjudged_retrieved)
             .ok_or(QualityError::CountOverflow)
@@ -262,13 +268,14 @@ pub fn summarize(metrics: &[QueryMetrics]) -> Result<QualitySummary, QualityErro
         recall_queries,
         ndcg_queries,
         unjudged_retrieved,
-        mean_precision_at_k: metrics.iter().map(|m| m.precision_at_k).sum::<f64>() / queries as f64,
+        mean_precision_at_k: metrics.clone().map(|m| m.precision_at_k).sum::<f64>()
+            / queries as f64,
         mean_recall_at_k: (recall_queries > 0).then(|| {
-            metrics.iter().filter_map(|m| m.recall_at_k).sum::<f64>() / recall_queries as f64
+            metrics.clone().filter_map(|m| m.recall_at_k).sum::<f64>() / recall_queries as f64
         }),
-        mean_reciprocal_rank_at_k: metrics.iter().map(|m| m.reciprocal_rank_at_k).sum::<f64>()
+        mean_reciprocal_rank_at_k: metrics.clone().map(|m| m.reciprocal_rank_at_k).sum::<f64>()
             / queries as f64,
         mean_ndcg_at_k: (ndcg_queries > 0)
-            .then(|| metrics.iter().filter_map(|m| m.ndcg_at_k).sum::<f64>() / ndcg_queries as f64),
+            .then(|| metrics.filter_map(|m| m.ndcg_at_k).sum::<f64>() / ndcg_queries as f64),
     })
 }

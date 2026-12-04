@@ -1,6 +1,6 @@
 #![doc = include_str!("../docs/QUALITY-GATES.md")]
 use crate::quality::{
-    evaluate_ranking, summarize, Judgments, QualityError, QualitySummary, QueryMetrics,
+    evaluate_ranking, summarize_iter, Judgments, QualityError, QualitySummary, QueryMetrics,
     UnjudgedPolicy,
 };
 use serde::Serialize;
@@ -134,7 +134,7 @@ impl EvaluationRun {
         if total > 64 * 1024 * 1024 {
             return Err(GateError::Invalid("run ranked-ID bytes"));
         }
-        let summary = summarize(&cases.iter().map(|c| c.metrics.clone()).collect::<Vec<_>>())?;
+        let summary = summarize_iter(cases.iter().map(CaseMeasurement::metrics))?;
         let mut indexed = BTreeMap::new();
         for case in cases {
             if indexed.insert(case.id.clone(), case).is_some() {

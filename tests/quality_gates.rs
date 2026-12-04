@@ -168,3 +168,38 @@ fn every_metric_detects_a_lost_relevant_document() {
         );
     }
 }
+
+#[test]
+fn summary_accumulates_in_input_order_before_checking_duplicate_cases() {
+    let judgments = Judgments::new([("a", 1)]).unwrap();
+    let ranking = ["b", "c", "a"];
+    let make = |id, list: &[&str], cutoff| {
+        CaseMeasurement::evaluate(
+            id,
+            "q",
+            list,
+            &judgments,
+            cutoff,
+            UnjudgedPolicy::NonRelevant,
+            None,
+        )
+        .unwrap()
+    };
+    let cases = vec![
+        make("z", &["a"], 3),
+        make("b", &ranking, 3),
+        make("c", &ranking, 3),
+        make("a", &ranking, 3),
+    ];
+    let expected = (((1.0_f64 + 1.0 / 3.0) + 1.0 / 3.0) + 1.0 / 3.0) / 4.0;
+    let summary = run(cases, None);
+    assert_eq!(
+        summary.summary().mean_reciprocal_rank_at_k().to_bits(),
+        expected.to_bits()
+    );
+    let conflicting = vec![make("a", &ranking, 3), make("a", &ranking, 2)];
+    assert!(matches!(
+        EvaluationRun::new("fixture", "0".repeat(64), "recipe", conflicting, None),
+        Err(GateError::Quality(QualityError::MixedConfiguration))
+    ));
+}
