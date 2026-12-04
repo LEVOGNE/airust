@@ -56,7 +56,9 @@ impl ProcessorBot {
 
                 for pair in pairs {
                     let mut hasher = Sha256::new();
-                    hasher.update(format!("{}:{}", pair.input, pair.output).as_bytes());
+                    hasher.update(pair.input.as_bytes());
+                    hasher.update(b":");
+                    hasher.update(pair.output.as_bytes());
                     let hash = format!("{:x}", hasher.finalize());
 
                     if db.store_processed_pair(&raw, &pair.input, &pair.output, &hash)? {
@@ -424,6 +426,27 @@ mod pair_tests {
             .unwrap()
             .collect::<rusqlite::Result<_>>()
             .unwrap()
+    }
+
+    #[test]
+    fn processed_pair_keeps_legacy_hash_with_colons_in_both_fields() {
+        let (db, config, run) = setup();
+        let text = "A::B? Größe: C::D.";
+        db.insert_raw_data(run, None, None, text, "source").unwrap();
+        assert_eq!(ProcessorBot::process(&db, &config).unwrap(), (1, 1));
+        let raw = db.get_raw_data_by_run_id(run).unwrap();
+        let pair = &raw[1];
+        assert_eq!(pair.title.as_deref(), Some("A::B?"));
+        assert_eq!(pair.content, "Größe: C::D.");
+        assert_eq!(
+            pair.content_hash,
+            "2277c01f2ba8bdbcb9b219d446c4b8fcefd0014f93deaa0ac91d2f56bf5f02aa"
+        );
+        db.approve_raw_data(pair.id).unwrap();
+        db.insert_raw_data(run, None, None, text, "second-source")
+            .unwrap();
+        assert_eq!(ProcessorBot::process(&db, &config).unwrap(), (1, 0));
+        assert_eq!(db.get_approved_data().unwrap().len(), 1);
     }
 
     #[test]
