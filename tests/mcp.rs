@@ -391,6 +391,19 @@ async fn argument_injection_and_invalid_values_remain_bounded_errors() {
         .call(20, "airust_status", json!({"write":true}))
         .await;
     assert_eq!(code(&response), "invalid_arguments");
+    let budget = McpLimits::default().max_frame_bytes / 2;
+    let overhead = br#"{"x":""}"#.len();
+    for (id, bytes, expected) in [
+        (21, budget, "invalid_arguments"),
+        (22, budget + 1, "argument_budget"),
+    ] {
+        let args = json!({"x": "a".repeat(bytes - overhead)});
+        assert_eq!(serde_json::to_vec(&args).unwrap().len(), bytes);
+        assert_eq!(
+            code(&client.call(id, "airust_status", args).await),
+            expected
+        );
+    }
     client.finish().await;
 }
 
@@ -974,6 +987,14 @@ fn startup_counts_encoded_metadata_and_keeps_error_precedence() {
     assert_eq!(run(entry.clone(), size, total - 1), "total dataset bytes");
     assert_eq!(run(entry.clone(), size - 1, total - 1), "metadata bytes");
     assert_eq!(run(entry.clone(), 1, 1), "total dataset bytes");
+    for scalar in [json!(null), json!(false), json!(-10.5), json!("東京\n\"\\")] {
+        let size = serde_json::to_vec(&scalar).unwrap().len();
+        entry.metadata = Some(scalar);
+        let total = size + entry.id.len() + entry.text.len();
+        assert_eq!(run(entry.clone(), size, total), "ok");
+        assert_eq!(run(entry.clone(), size - 1, total - 1), "metadata bytes");
+        assert_eq!(run(entry.clone(), size, total - 1), "total dataset bytes");
+    }
     let mut nested = json!(null);
     for _ in 0..65 {
         nested = json!([nested]);

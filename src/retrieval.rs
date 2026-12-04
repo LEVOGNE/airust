@@ -659,6 +659,9 @@ pub(crate) fn json_fits(value: &impl Serialize, limit: usize) -> Result<bool, Re
 }
 
 pub(crate) fn metadata_safe(value: &Value) -> bool {
+    if !matches!(value, Value::Array(_) | Value::Object(_)) {
+        return true;
+    }
     let mut stack = vec![(value, 1usize)];
     let mut count = 0usize;
     while let Some((v, depth)) = stack.pop() {

@@ -614,3 +614,39 @@ fn collected_details_follow_accepted_hits_and_the_output_budget() {
         );
     }
 }
+
+#[test]
+fn scalar_metadata_obeys_the_encoded_byte_limit_at_every_root() {
+    for value in [
+        json!(null),
+        json!(true),
+        json!(-10.5),
+        json!("東京\n\"\\"),
+        json!([]),
+        json!({}),
+        json!([{"items": ["ä"]}]),
+    ] {
+        let bytes = serde_json::to_vec(&value).unwrap().len();
+        let mut source = Source::new(Mode::Valid);
+        source.entries.truncate(1);
+        source.entries[0].metadata = Some(value.clone());
+        let mut retriever = Retriever::new(source);
+        for (limit, expected) in [
+            (bytes, MetadataStatus::Included),
+            (bytes - 1, MetadataStatus::BudgetExceeded),
+        ] {
+            let response = retriever
+                .query(
+                    "query",
+                    &RetrievalOptions::new(1).with_metadata(limit).unwrap(),
+                )
+                .unwrap();
+            let hit = &response.hits()[0];
+            assert_eq!(hit.metadata_status, expected);
+            assert_eq!(
+                hit.metadata.as_ref(),
+                (expected == MetadataStatus::Included).then_some(&value)
+            );
+        }
+    }
+}
