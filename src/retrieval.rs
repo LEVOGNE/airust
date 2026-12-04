@@ -723,74 +723,54 @@ fn candidate_valid(
     }
     Ok(())
 }
-fn hit(
-    candidate: &RetrievalCandidate<'_>,
-    rank: usize,
-    score: Option<f64>,
+fn hit_excerpt<'a>(
+    candidate: &RetrievalCandidate<'a>,
     options: &RetrievalOptions,
-    remaining: &mut usize,
+    remaining: usize,
     query: &str,
     analyzer: &ExcerptAnalyzer,
-) -> Result<(RetrievalHit, Option<ExcerptDetails>), RetrievalError> {
+) -> Result<(ExcerptSpan, Option<SelectedExcerpt<'a>>), RetrievalError> {
     options.checkpoint()?;
     #[cfg(feature = "execution")]
     options.progress(crate::execution::WorkPhase::SelectingExcerpts, 0, None);
-    let (span, details) = if let Some(settings) = options.excerpt_options() {
+    if let Some(settings) = options.excerpt_options() {
         let selected = select_excerpt(
             &candidate.entry.text,
             query,
             &candidate.evidence,
             analyzer,
             settings,
-            options.max_excerpt_bytes.min(*remaining),
+            options.max_excerpt_bytes.min(remaining),
         )?;
-        (
-            selected.span,
-            Some(ExcerptDetails {
-                id: candidate.entry.id.clone(),
-                reason: selected.reason,
-                matches: selected.matches,
-                matches_truncated: selected.matches_truncated,
-            }),
-        )
+        Ok((selected.span, Some(selected)))
     } else {
         let mut end = candidate
             .entry
             .text
             .len()
             .min(options.max_excerpt_bytes)
-            .min(*remaining);
+            .min(remaining);
         while !candidate.entry.text.is_char_boundary(end) {
             end -= 1;
         }
-        (ExcerptSpan { start: 0, end }, None)
-    };
-    *remaining -= span.end - span.start;
-    let (metadata_status, metadata) = if !options.metadata {
+        Ok((ExcerptSpan { start: 0, end }, None))
+    }
+}
+fn hit_metadata<'a>(
+    entry: &'a KnowledgeEntry,
+    options: &RetrievalOptions,
+) -> Result<(MetadataStatus, Option<&'a Value>), RetrievalError> {
+    Ok(if !options.metadata {
         (MetadataStatus::Omitted, None)
-    } else if let Some(v) = &candidate.entry.metadata {
+    } else if let Some(v) = &entry.metadata {
         if metadata_safe(v) && json_fits(v, options.max_metadata_bytes)? {
-            (MetadataStatus::Included, Some(v.clone()))
+            (MetadataStatus::Included, Some(v))
         } else {
             (MetadataStatus::BudgetExceeded, None)
         }
     } else {
         (MetadataStatus::Missing, None)
-    };
-    Ok((
-        RetrievalHit {
-            id: candidate.entry.id.clone(),
-            excerpt: candidate.entry.text[span.start..span.end].to_string(),
-            span,
-            text_truncated: span.start > 0 || span.end < candidate.entry.text.len(),
-            source_rank: rank,
-            evidence: candidate.evidence.clone(),
-            rerank_score: score,
-            metadata_status,
-            metadata,
-        },
-        details,
-    ))
+    })
 }
 pub struct Retriever<'a, S> {
     source: S,
@@ -1050,30 +1030,38 @@ fn collect_hits<'a, 'b: 'a>(
         if let Some(stats) = selection {
             stats.considered += 1;
         }
-        let mut tentative = *remaining;
-        let (hit, detail) = hit(
-            candidate,
-            rank,
-            score,
-            options,
-            &mut tentative,
-            query,
-            analyzer,
-        )?;
+        let (span, selected) = hit_excerpt(candidate, options, *remaining, query, analyzer)?;
+        let excerpt = &candidate.entry.text[span.start..span.end];
+        let (metadata_status, metadata) = hit_metadata(candidate.entry, options)?;
         if let Some(stats) = selection {
-            if hit.excerpt.is_empty() {
+            if excerpt.is_empty() {
                 continue;
             }
-            if hits.iter().any(|previous| previous.excerpt == hit.excerpt) {
+            if hits.iter().any(|previous| previous.excerpt == excerpt) {
                 stats.duplicates_skipped += 1;
                 continue;
             }
         }
-        *remaining = tentative;
-        hits.push(hit);
-        if let (Some(details), Some(detail)) = (&mut excerpt_details, detail) {
-            details.push(detail);
+        *remaining -= excerpt.len();
+        if let (Some(details), Some(selected)) = (&mut excerpt_details, selected) {
+            details.push(ExcerptDetails {
+                id: candidate.entry.id.clone(),
+                reason: selected.reason,
+                matches: selected.matches,
+                matches_truncated: selected.matches_truncated,
+            });
         }
+        hits.push(RetrievalHit {
+            id: candidate.entry.id.clone(),
+            excerpt: excerpt.to_owned(),
+            span,
+            text_truncated: span.start > 0 || span.end < candidate.entry.text.len(),
+            source_rank: rank,
+            evidence: candidate.evidence.clone(),
+            rerank_score: score,
+            metadata_status,
+            metadata: metadata.cloned(),
+        });
     }
     if let Some(stats) = selection {
         stats.kept_before_output_budget = hits.len();

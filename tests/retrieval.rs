@@ -692,3 +692,53 @@ fn scoped_text_options_keep_operator_budgets_and_empty_intersection_recipe() {
     assert_eq!(denied.recipe(), "airust-text-v1");
     assert!(denied.hits().is_empty());
 }
+
+#[test]
+fn duplicate_excerpt_preserves_exact_remaining_bytes_for_last_hit() {
+    let mut source = Source::new(Mode::Valid);
+    source.entries = [("first", "🦀"), ("duplicate", "🦀"), ("last", "éé")]
+        .into_iter()
+        .map(|(id, text)| KnowledgeEntry::new(id, text).with_metadata(json!({"source":id})))
+        .collect();
+    let mut retriever = Retriever::new(source);
+    for details in [false, true] {
+        let mut options = RetrievalOptions::new(3)
+            .with_distinct_evidence()
+            .with_byte_budgets(32, 8, 4, 4096)
+            .unwrap()
+            .with_metadata(100)
+            .unwrap();
+        if details {
+            options = options.with_relevant_excerpts(ExcerptOptions::default());
+        }
+        let response = retriever.query("éé", &options).unwrap();
+        let hits: Vec<_> = response
+            .hits()
+            .iter()
+            .map(|h| (h.id.as_str(), h.excerpt.as_str(), h.source_rank))
+            .collect();
+        assert_eq!(hits, [("first", "🦀", 1), ("last", "éé", 3)]);
+        let stats = response.selection().unwrap();
+        assert_eq!(
+            (
+                stats.considered(),
+                stats.duplicates_skipped(),
+                stats.kept_before_output_budget()
+            ),
+            (3, 1, 2)
+        );
+        let wire: serde_json::Value = serde_json::from_str(response.to_json()).unwrap();
+        assert_eq!(wire["hits"][1]["metadata"], json!({"source":"last"}));
+        if details {
+            let ids: Vec<_> = wire["excerpt_details"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|d| d["id"].as_str().unwrap())
+                .collect();
+            assert_eq!(ids, ["first", "last"]);
+        } else {
+            assert!(wire.get("excerpt_details").is_none());
+        }
+    }
+}
