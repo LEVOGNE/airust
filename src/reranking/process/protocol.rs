@@ -18,10 +18,10 @@ pub(super) struct Init {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Request {
+pub(super) struct Request<Q = String, D = Vec<String>> {
     pub id: u64,
-    pub query: String,
-    pub documents: Vec<String>,
+    pub query: Q,
+    pub documents: D,
 }
 
 #[derive(Serialize, Deserialize)]

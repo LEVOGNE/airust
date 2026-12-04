@@ -27,6 +27,8 @@ def send(value):
 send({{'kind':'Ready','version':{version:?} if mode!='version' else 'wrong','pid':os.getpid(),'recipe':'fixture:v1'}})
 if mode=='blocked_input':time.sleep(20)
 for line in sys.stdin:
+    if mode=='wire':
+        with open(os.path.join(init['model_directory'],'requests'),'ab') as frames:frames.write(line.encode())
     request=json.loads(line)
     if mode=='timeout':time.sleep(20)
     if mode=='crash':os._exit(7)
@@ -705,4 +707,55 @@ fn collected_elsewhere_inner() {
     assert_eq!(pool.live_workers(), 1);
     drop(replacement);
     drop(pool);
+}
+
+#[test]
+fn sender_preserves_exact_frames_and_advances_id_only_for_submitted_requests() {
+    let (root, worker, runtime) = fixture("wire");
+    let mut model = ProcessReranker::multilingual_minilm_v2_from_snapshot(
+        ProcessOptions::new(worker),
+        root.path(),
+        runtime,
+        1,
+        root.path(),
+    )
+    .unwrap();
+    let docs = ["é", "line\n\t", "é"];
+    assert_eq!(
+        model
+            .score("a\"b\\c", &docs)
+            .unwrap()
+            .iter()
+            .map(|s| s.to_bits())
+            .collect::<Vec<_>>(),
+        vec![(-0.0f64).to_bits(); 3]
+    );
+    assert!(matches!(model.score("", &[]), Err(RerankError::EmptyQuery)));
+    assert!(model.score("q", &[]).unwrap().is_empty());
+    assert!(matches!(
+        model.score("q", &["x"; 129]),
+        Err(RerankError::Budget("worker input"))
+    ));
+    assert_eq!(model.next_id, 2);
+    model.score("次", &["x"]).unwrap();
+    model.next_id = u64::MAX;
+    assert!(matches!(
+        model.score("", &["x"]),
+        Err(RerankError::EmptyQuery)
+    ));
+    assert!(matches!(
+        model.score("q", &["x"]),
+        Err(RerankError::Configuration("worker request ID exhausted"))
+    ));
+    assert_eq!(model.next_id, u64::MAX);
+    let expected = concat!(
+        r#"{"id":1,"query":"a\"b\\c","documents":["é","line\n\t","é"]}"#,
+        "\n",
+        r#"{"id":2,"query":"次","documents":["x"]}"#,
+        "\n",
+    );
+    assert_eq!(
+        fs::read(root.path().join("requests")).unwrap(),
+        expected.as_bytes()
+    );
 }

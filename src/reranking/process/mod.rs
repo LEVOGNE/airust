@@ -232,12 +232,10 @@ impl Reranker for ProcessReranker {
         let next_id = id
             .checked_add(1)
             .ok_or(RerankError::Configuration("worker request ID exhausted"))?;
-        // Validate bytes before cloning/serialization; JSON escaping has a
-        // bounded sixfold expansion inside the separate wire-frame limit.
         let request = Request {
             id,
-            query: query.into(),
-            documents: documents.iter().map(|s| (*s).into()).collect(),
+            query,
+            documents,
         };
         let frame = serde_json::to_vec(&request)
             .map_err(|_| RerankError::Output("worker request serialization failed"))?;
