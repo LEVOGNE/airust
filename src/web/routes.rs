@@ -206,9 +206,11 @@ pub async fn query(
         detect_settings_command(&req.input, || s.db.get_setting("theme").ok().flatten());
 
     if let Some(ref cmd) = settings_cmd {
-        for (key, value) in &cmd.changes {
-            let _ = s.db.set_setting(key, value);
-        }
+        let _ = s.db.set_settings(
+            cmd.changes
+                .iter()
+                .map(|(key, value)| (key.as_str(), value.as_str())),
+        );
     }
 
     let (response_str, confidence, agent_name, agents_used, metadata) =
@@ -624,10 +626,11 @@ pub async fn update_settings(
             "The interface language is English".to_owned(),
         ));
     }
-    for (key, value) in &req {
-        s.db.set_setting(key, value)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-    }
+    s.db.set_settings(
+        req.iter()
+            .map(|(key, value)| (key.as_str(), value.as_str())),
+    )
+    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     let settings =
         s.db.get_all_settings()
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
@@ -2771,6 +2774,107 @@ mod delete_transaction_tests {
                     expected,
                     "{parent}, failure={fail}"
                 );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod settings_transaction_tests {
+    use super::*;
+    use crate::web::{db::Database, state::AppState};
+    use std::collections::BTreeMap;
+
+    fn settings(db: &Database) -> BTreeMap<String, String> {
+        db.get_all_settings().unwrap().into_iter().collect()
+    }
+
+    fn reject_last(db: &Database, count: usize) {
+        db.conn
+            .lock()
+            .unwrap()
+            .execute_batch(&format!(
+                "CREATE TEMP TABLE setting_writes(n INTEGER);
+             INSERT INTO setting_writes VALUES (0);
+             CREATE TEMP TRIGGER reject_setting BEFORE INSERT ON settings BEGIN
+                 UPDATE setting_writes SET n = n + 1;
+                 SELECT CASE WHEN (SELECT n FROM setting_writes) = {count}
+                     THEN RAISE(ABORT, 'forced last setting') END;
+             END;"
+            ))
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn settings_requests_publish_every_change_or_none_after_reopen() {
+        for chat in [false, true] {
+            for fail in [false, true] {
+                let (directory, state) = AppState::for_tests(&[]);
+                let db = state.read().await.db.clone();
+                let before = settings(&db);
+                let changes: BTreeMap<String, String> = if chat {
+                    [
+                        ("theme", "light"),
+                        ("dark.bg_color", "#e05566"),
+                        ("dark.bg_auto", "false"),
+                    ]
+                    .map(|(k, v)| (k.to_owned(), v.to_owned()))
+                    .into()
+                } else {
+                    (0..256)
+                        .map(|i| (format!("pref{i:03}"), format!("Grüße {i}")))
+                        .collect()
+                };
+                if fail {
+                    reject_last(&db, changes.len());
+                }
+                let mut expected = before;
+                if !fail {
+                    expected.extend(changes.clone());
+                }
+                if chat {
+                    let Json(reply) = query(
+                        State(state.clone()),
+                        Json(QueryRequest {
+                            input: "/settings light red background".into(),
+                            add_context: false,
+                            chat_id: None,
+                        }),
+                    )
+                    .await
+                    .unwrap();
+                    assert_eq!(
+                        serde_json::to_value(&reply).unwrap(),
+                        serde_json::json!({
+                            "response":"Settings updated: Light theme, red", "confidence":1.0,
+                            "agent":"tfidf, exact, fuzzy, context",
+                            "settings_changed":[{"key":"theme","value":"light"},
+                                {"key":"dark.bg_color","value":"#e05566"},
+                                {"key":"dark.bg_auto","value":"false"}]
+                        })
+                    );
+                } else {
+                    let result =
+                        update_settings(State(state.clone()), Json(changes.into_iter().collect()))
+                            .await;
+                    if fail {
+                        assert_eq!(
+                            result.unwrap_err(),
+                            (
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                "Set setting error: forced last setting".into()
+                            )
+                        );
+                    } else {
+                        let Json(reply) = result.unwrap();
+                        assert_eq!(reply.into_iter().collect::<BTreeMap<_, _>>(), expected);
+                    }
+                }
+                drop(db);
+                drop(state);
+                let reopened =
+                    Database::open(directory.path().join("airust.db").to_str().unwrap()).unwrap();
+                assert_eq!(settings(&reopened), expected);
             }
         }
     }

@@ -427,6 +427,27 @@ impl Database {
 
     pub fn set_setting(&self, key: &str, value: &str) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        Self::write_setting(&conn, key, value)
+    }
+
+    pub(super) fn set_settings<'a>(
+        &self,
+        settings: impl ExactSizeIterator<Item = (&'a str, &'a str)>,
+    ) -> Result<(), String> {
+        if settings.len() == 0 {
+            return Ok(());
+        }
+        let mut conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let tx = conn
+            .transaction()
+            .map_err(|e| format!("Set setting error: {}", e))?;
+        for (key, value) in settings {
+            Self::write_setting(&tx, key, value)?;
+        }
+        tx.commit().map_err(|e| format!("Set setting error: {}", e))
+    }
+
+    fn write_setting(conn: &Connection, key: &str, value: &str) -> Result<(), String> {
         conn.execute(
             "INSERT OR REPLACE INTO settings (key, value) VALUES (?1, ?2)",
             params![key, value],
