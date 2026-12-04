@@ -109,6 +109,9 @@ impl CodePosition {
             .split('\n')
             .nth(self.line - 1)
             .ok_or(ProvenanceError::SourceBounds)?;
+        self.validate_column(line)
+    }
+    fn validate_column(self, line: &str) -> Result<(), ProvenanceError> {
         let line = line.strip_suffix('\r').unwrap_or(line);
         let offset = self.byte_column - 1;
         if offset > line.len() || !line.is_char_boundary(offset) {
@@ -150,8 +153,19 @@ impl CodeSpan {
         self.end
     }
     pub fn validate_in(self, text: &str) -> Result<(), ProvenanceError> {
-        self.start.validate_in(text)?;
-        self.end.validate_in(text)
+        let mut lines = text.split('\n');
+        let start = lines
+            .nth(self.start.line - 1)
+            .ok_or(ProvenanceError::SourceBounds)?;
+        self.start.validate_column(start)?;
+        let end = if self.end.line == self.start.line {
+            start
+        } else {
+            lines
+                .nth(self.end.line - self.start.line - 1)
+                .ok_or(ProvenanceError::SourceBounds)?
+        };
+        self.end.validate_column(end)
     }
 }
 #[derive(Deserialize)]

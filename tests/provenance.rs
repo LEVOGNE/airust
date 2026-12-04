@@ -542,3 +542,40 @@ fn selection_preserves_duplicate_sources_after_budget_and_skips_partial_utf8() {
         }
     }
 }
+
+#[test]
+fn span_endpoints_match_independent_positions_at_line_and_utf8_boundaries() {
+    let cases: &[(&str, &[&[usize]])] = &[
+        ("", &[&[1]]),
+        ("é\r\n東京\r\n", &[&[1, 3], &[1, 4, 7], &[1]]),
+        ("a\n\nß", &[&[1, 2], &[1], &[1, 3]]),
+        ("\r", &[&[1]]),
+        ("x\r\ry\r\n", &[&[1, 2, 3, 4, 5], &[1]]),
+    ];
+    for &(text, columns) in cases {
+        let lines = columns.len();
+        for first in 1..=lines + 1 {
+            for last in first..=lines + 1 {
+                for col in 1..=8 {
+                    for end_col in 1..=8 {
+                        let start = CodePosition::new(first, col).unwrap();
+                        let end = CodePosition::new(last, end_col).unwrap();
+                        if let Ok(span) = CodeSpan::new(start, end) {
+                            let valid = columns.get(first - 1).is_some_and(|c| c.contains(&col))
+                                && columns.get(last - 1).is_some_and(|c| c.contains(&end_col));
+                            let result = span.validate_in(text);
+                            if valid {
+                                assert!(result.is_ok(), "{text:?} {span:?}");
+                            } else {
+                                assert!(
+                                    matches!(result, Err(ProvenanceError::SourceBounds)),
+                                    "{text:?} {span:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
