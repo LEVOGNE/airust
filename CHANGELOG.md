@@ -4,6 +4,10 @@
 
 In preparation; details in the [validation record](docs/validation-0.6.17/README.md).
 
+- **Exact `MatchAgent` answers stop at the requested matches.** The exact matcher compared every training entry and sorted all matches although they already come in training order; it now stops after the requested number. For 1,024 entries with the match in the middle, 513 instead of 1,024 entries are compared. Answers, confidences, metadata and the fuzzy matcher are unchanged.
+- **Lexical coverage copies its scope once (`retrieval`).** `LexicalCoverageSource` copied its base search options again after intersecting the filters. With a base filter of 1,024 IDs: 1,024 instead of 2,048 copied IDs. Hits, progress and errors are unchanged.
+- **Training datasets hash and export without temporary JSON (`training-pipeline`).** The fingerprint is streamed into SHA-256, the export is bounded while it is written, and curation checks the 16 MiB limit without building the export. At the limit, the export peaks at 33.5 MB instead of 50.3 MB and the fingerprint at 64 bytes. Checksums, exported bytes, errors and the limit are unchanged.
+- **Web terminal: settings are written together.** `PUT /api/settings` and the chat `/settings` command stored each key in its own commit, so a write error left an arbitrary part of the request saved. They now use one transaction: after an error no key has changed. The replies are unchanged.
 - **The test control no longer schedules Miri and fuzz runs for web-terminal changes (tests only).** No Miri group and no fuzz target enables the `web` feature, so `src/web/**` is no longer one of their inputs; a change limited to the web terminal leaves their earlier results valid. A controller test resolves the features these checks enable and fails if `web` becomes reachable. Every other check keeps the crate-level scope.
 
 ## 0.6.16 — unreleased

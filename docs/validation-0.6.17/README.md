@@ -1,14 +1,20 @@
 # AIRust 0.6.17 validation record (in preparation)
 
-0.6.17 follows 0.6.16. It collects changes from the read-only scan `RESTSCAN1` of the library modules that the earlier scans had not covered ([report](evidence-2026-12-04/restscan1/RESTSCAN1-50da046.md)), under the owner's decision authority of 2026-11-30. No change has been adopted yet.
+0.6.17 follows 0.6.16. It collects changes from the read-only scan `RESTSCAN1` of the library modules that the earlier scans had not covered ([report](evidence-2026-12-04/restscan1/RESTSCAN1-50da046.md)), under the owner's decision authority of 2026-11-30. No public item is added, removed or changed, and no stored format changes.
 
-## How the changes will be supported
+## How the changes are supported
 
 Each change needs a deterministic count in separately built programs (A the base, A2 a separately compiled copy that must count the same, B the change), a test of its own contract that already passes on the base, and a deliberately wrong variant that the new test rejects. A candidate that makes any case worse in requested bytes or peak heap is closed without adoption.
 
-Assigned in this order: `MATCHFIRST1` (rank 1, exact matching stops at the first match only where the current sort cannot prefer a later entry), `COVERSCOPE1` (rank 3, coverage source without a second copy of its base context), then `CURATEJSON1` (rank 2, dataset curation without discarded JSON). Ranks 4, 5, 7 and 8 stay in the report; ranks 6 and 9 touch validation boundaries and need a design first.
+| Change | Commit | Count (A = A2 → B) | Evidence |
+| --- | --- | --- | --- |
+| Exact matching stops after the requested number of matches (`MATCHFIRST1`) | `0f91e4a` | 1,024 entries, match in the middle: 1,024 → 513 entries visited, 9,010 → 4,922 bytes requested for an answer; first match: 1 entry; last match and no match unchanged | [matchfirst1](evidence-2026-12-04/matchfirst1/handover.de.md), [contract](evidence-2026-12-04/matchfirst1/contract.de.md) |
+| Lexical coverage builds its search options once from the intersected scope (`COVERSCOPE1`) | `72e558d` | base filter of 1,024 IDs: copied IDs 2,048 → 1,024, peak heap 116,666 → 59,937 bytes; base and request filters both set: 1,025 → 1 | [coverscope1](evidence-2026-12-04/coverscope1/handover.de.md) |
+| Dataset fingerprints streamed into the hash, exports bounded while writing (`CURATEJSON1`) | `59c73b3` | dataset at the 16 MiB limit: fingerprint peak heap 33,440,832 → 64 bytes, export 50,278,072 → 33,484,864, curation 83,956,159 → 33,742,925; exact limit accepted and one byte more rejected as before | [curatejson1](evidence-2026-12-04/curatejson1/handover.de.md) |
 
-From `WEBSCAN2`, the settings transaction is decided (2026-12-04) and assigned as `SETTX1`: `PUT /api/settings` writes all keys of a request in one transaction and changes no key when a write fails (HTTP 500 as before); the chat `/settings` command writes its changes in one transaction and keeps its reply. The request is a map, so the order of the former single commits, and with it the partial state after an error, was arbitrary.
+The exact matcher already returned matches in training order (sort key distance 0, then position), so stopping after the requested number gives the same answers; the fuzzy matcher still sorts. A new test pins the winner by training position against a later entry with a higher weight, with `İ` and its decomposed lower case. The coverage change uses the helper that 0.6.15 introduced for the lexical and text sources; the existing scope test rejects the wrong variant. The dataset change keeps the checksum over exactly the serialized data, which a new test recomputes from the wire format.
+
+Web terminal: `PUT /api/settings` and the chat `/settings` command write their changes in one transaction (`SETTX1`, `86af82a`): 256 keys need one commit instead of 256, a chat command with three changes one instead of three. With an error forced on the last key, both paths count no commit and one rollback, and every stored value equals the previous state after reopening, where the previous code kept 255 and 2 of the changes; `PUT` still answers HTTP 500 with the same text and the chat its unchanged reply ([settx1](evidence-2026-12-04/settx1/handover.de.md)).
 
 ## Test control
 
