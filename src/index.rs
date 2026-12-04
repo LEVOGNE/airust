@@ -38,16 +38,6 @@ pub(crate) fn shared_mut<T: Clone>(value: &mut Shared<T>) -> &mut T {
         value
     }
 }
-pub(crate) fn shared_owned<T: Clone>(value: Shared<T>) -> T {
-    #[cfg(feature = "shared-index")]
-    {
-        std::sync::Arc::unwrap_or_clone(value)
-    }
-    #[cfg(not(feature = "shared-index"))]
-    {
-        value
-    }
-}
 pub(crate) fn shared_ref<T>(value: &Shared<T>) -> &T {
     #[cfg(feature = "shared-index")]
     {
@@ -574,10 +564,11 @@ impl KnowledgeIndex {
     }
 
     pub fn remove(&mut self, id: &str) -> Option<KnowledgeEntry> {
-        let document = shared_owned(self.documents.remove(id)?);
+        let document = self.documents.remove(id)?;
+        let indexed = shared_ref(&document);
         self.tfidf_norms.take();
-        self.total_tokens -= document.length;
-        for term in document.terms.keys() {
+        self.total_tokens -= indexed.length;
+        for term in indexed.terms.keys() {
             if let Some(postings) = self.postings.get_mut(term) {
                 shared_mut(postings).remove(id);
                 if postings.is_empty() {
@@ -594,13 +585,19 @@ impl KnowledgeIndex {
             self.postings.shrink_to_fit();
             self.vocabulary_capacity = self.postings.capacity();
         }
-        if let Some(ids) = self.normalized_ids.get_mut(&document.normalized) {
+        if let Some(ids) = self.normalized_ids.get_mut(&indexed.normalized) {
             shared_mut(ids).remove(id);
             if ids.is_empty() {
-                self.normalized_ids.remove(&document.normalized);
+                self.normalized_ids.remove(&indexed.normalized);
             }
         }
-        Some(document.entry)
+        #[cfg(feature = "shared-index")]
+        let entry = Arc::try_unwrap(document)
+            .map(|indexed| indexed.entry)
+            .unwrap_or_else(|shared| shared.entry.clone());
+        #[cfg(not(feature = "shared-index"))]
+        let entry = document.entry;
+        Some(entry)
     }
 
     pub fn clear(&mut self) {
@@ -1849,6 +1846,50 @@ fn checked_distance<E>(
 #[cfg(test)]
 mod optimization_tests {
     use super::*;
+
+    #[test]
+    fn remove_then_replace_in_sister_preserves_groups_postings_and_scores() {
+        let a = KnowledgeEntry::new("a", "Common old old");
+        let b = KnowledgeEntry::new("b", "common OLD old");
+        let c = KnowledgeEntry::new("c", "common third");
+        let next = KnowledgeEntry::new("a", "third new new");
+        let before = KnowledgeIndex::from_entries([a.clone(), b.clone(), c.clone()]).unwrap();
+        let removed = KnowledgeIndex::from_entries([b.clone(), c.clone()]).unwrap();
+        let replaced = KnowledgeIndex::from_entries([next.clone(), b, c]).unwrap();
+        let signature = |ix: &KnowledgeIndex, algorithm| {
+            let options = SearchOptions {
+                algorithm,
+                ..Default::default()
+            };
+            ix.search_with_options("common old third new", &options)
+                .into_iter()
+                .map(|r| (r.entry.id.clone(), r.score.to_bits(), r.matched_terms))
+                .collect::<Vec<_>>()
+        };
+        let check = |actual: &KnowledgeIndex, expected: &KnowledgeIndex| {
+            assert_eq!(
+                actual.to_json().unwrap().as_bytes(),
+                expected.to_json().unwrap().as_bytes()
+            );
+            assert_eq!(actual.normalized_ids, expected.normalized_ids);
+            assert_eq!(actual.postings, expected.postings);
+            assert_eq!(actual.total_tokens, expected.total_tokens);
+            for algorithm in [SearchAlgorithm::Bm25, SearchAlgorithm::Tfidf] {
+                assert_eq!(signature(actual, algorithm), signature(expected, algorithm));
+            }
+        };
+        let mut original = before.clone();
+        let mut sister = original.clone();
+        check(&original, &before);
+        check(&sister, &before);
+        assert_eq!(original.remove("a").unwrap(), a);
+        assert!(original.remove("a").is_none());
+        check(&original, &removed);
+        check(&sister, &before);
+        assert_eq!(sister.upsert(next).unwrap(), Some(a));
+        check(&sister, &replaced);
+        check(&original, &removed);
+    }
 
     #[test]
     fn repeated_query_guard_matches_independent_normalization() {
