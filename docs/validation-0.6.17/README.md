@@ -20,6 +20,14 @@ Web terminal: `PUT /api/settings` and the chat `/settings` command write their c
 
 `TESTSCOPE1`: `src/web/**` is no longer an input of the 14 Miri groups and the six fuzz targets, because none of them can compile the web terminal (0.6.16 had to argue this by hand to skip its candidate deep checks). The new controller test passes, and two deliberately wrong variants fail it: a fuzz target that keeps `src/web/**` as input, and a Miri group that enables `web`. All 27 controller tests pass and the plan check reports the documentation in sync.
 
+## Checks
+
+The release gates run fresh on the release commit. On the branch so far:
+
+- Quick candidate run `20261204T142257Z-5464f2c0` on `b82720a` (`TESTSCOPE1`): format, Clippy, 277 default and 1,085 all-feature tests, contracts, test control (27 tests) and PDF backend, every check executed in this fresh checkout.
+- Quick candidate run `20261204T143231Z-8aa80036` on `4ad4bb7` (with `MATCHFIRST1`, `COVERSCOPE1`, `CURATEJSON1` and `SETTX1`): 278 default and 1,088 all-feature tests, format and Clippy, and `fuzz-lexical/short` without a finding, selected by the change to `src/retrieval/coverage.rs`; contracts, test control and PDF backend reused with identical inputs.
+- Each change passed its own quick run on its own commit (hand-overs).
+
 ## Observed, not assigned
 
 - **Bot vector rows are stored in a random order.** `VectorDB::rebuild_all` inserts the terms of each document in the iteration order of a `HashMap` with a random seed, so two runs of the same build store the same rows (source, term, score) under different row IDs. Searches and scores are unaffected; a release consumer of 0.6.16 compares these rows as a set. Sorting the terms would make the database reproducible at the cost of one sort per document; it is recorded as `BOTVECORDER1` and not scheduled.
