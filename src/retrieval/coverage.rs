@@ -1,8 +1,8 @@
 #![doc = include_str!("../../docs/LEXICAL-COVERAGE.md")]
 
 use super::{
-    scope, LexicalQueryAnalysis, LexicalQueryOptions, RankingEvidence, RankingKind, RetrievalBatch,
-    RetrievalCandidate, RetrievalError, RetrievalOptions, RetrievalSource,
+    scoped_search, LexicalQueryAnalysis, LexicalQueryOptions, RankingEvidence, RankingKind,
+    RetrievalBatch, RetrievalCandidate, RetrievalError, RetrievalOptions, RetrievalSource,
 };
 use crate::{Engine, KnowledgeEntry, SearchOptions};
 
@@ -147,7 +147,7 @@ impl<'a> LexicalCoverageSource<'a> {
             self.search.bm25.k1(),
             self.search.bm25.b()
         );
-        let Some(context) = scope(self.search.context.as_ref(), request.context()) else {
+        let Some(options) = scoped_search(&self.search, request) else {
             return Ok(LexicalCoverageBatch {
                 hits: Vec::new(),
                 analysis: None,
@@ -156,11 +156,6 @@ impl<'a> LexicalCoverageSource<'a> {
         };
         let analysis = self.coverage.query.analyze(query)?;
         request.checkpoint()?;
-        let options = SearchOptions {
-            limit: request.candidates(),
-            context: Some(context),
-            ..self.search.clone()
-        };
         #[cfg(feature = "execution")]
         let lexical = if let Some(control) = request.control() {
             self.index
