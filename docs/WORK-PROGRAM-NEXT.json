@@ -1109,14 +1109,14 @@
       "priority": "P2",
       "category": 8,
       "name": "Second read-only scan of the web terminal and its bots",
-      "status": "eight_adopted_for_0.6.16_three_open",
+      "status": "eight_adopted_for_0.6.16_settings_assigned_two_open",
       "source": "Analysis agent on 8803fe3 (2026-12-04); effects derived from the code, unmeasured.",
       "result": "Report docs/validation-0.6.16/evidence-2026-12-04/webscan2/WEBSCAN2-8803fe3.md: one correctness finding (UTF8TRUNC1, fixed in 0.6.13), eight copy candidates and four paths with single commits.",
       "adopted": "For 0.6.16 with deterministic counts against A and A2: PDFUPLOAD1 (rank 1), CHATCTX1 (2), PROCBIN1 (3), BOTIDF1 (4), BOTKB1 (5), PAIRHASH1 (7); DELTX1 and CHATTX1 from the single-commit paths, each a decided change of the failure behaviour (no partial records). Record: docs/validation-0.6.16/README.md.",
       "open": [
         "Rank 6, Tatoeba import: borrowed text and a split iterator instead of a copy of the upload and a vector of columns per row; keep the UTF-8 check of the whole file first.",
         "Rank 8, WebSocket console: serialize borrowed messages directly; exact field order and escaping against base bytes.",
-        "Settings update in one transaction: changes the report of the chat settings command after a failed write; needs a decision on the failure contract."
+        "Settings update in one transaction: decided 2026-12-04 and assigned as SETTX1 for 0.6.17 (PUT /api/settings all-or-nothing with HTTP 500 as before; the chat /settings command keeps its reply)."
       ]
     },
     {
@@ -1130,7 +1130,8 @@
       "assigned": [
         "MATCHFIRST1 (rank 1): exact MatchAgent answers stop at the first match, only where the current sort provably cannot prefer a later entry; fixed oracle test on the base first.",
         "COVERSCOPE1 (rank 3): LexicalCoverageSource builds its search options from the intersected scope, in the form of CTXCOPY1.",
-        "CURATEJSON1 (rank 2): dataset curation without the discarded JSON text, the hash buffer and the deep export copy; checksum, export bytes, error order and the 16 MiB limit unchanged."
+        "CURATEJSON1 (rank 2): dataset curation without the discarded JSON text, the hash buffer and the deep export copy; checksum, export bytes, error order and the 16 MiB limit unchanged.",
+        "SETTX1 (from WEBSCAN2): settings writes in one transaction, see WEBSCAN2."
       ],
       "open": [
         "Ranks 4, 5, 7 and 8 stay in the report.",

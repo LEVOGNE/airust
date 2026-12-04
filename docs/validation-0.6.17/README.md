@@ -8,6 +8,8 @@ Each change needs a deterministic count in separately built programs (A the base
 
 Assigned in this order: `MATCHFIRST1` (rank 1, exact matching stops at the first match only where the current sort cannot prefer a later entry), `COVERSCOPE1` (rank 3, coverage source without a second copy of its base context), then `CURATEJSON1` (rank 2, dataset curation without discarded JSON). Ranks 4, 5, 7 and 8 stay in the report; ranks 6 and 9 touch validation boundaries and need a design first.
 
+From `WEBSCAN2`, the settings transaction is decided (2026-12-04) and assigned as `SETTX1`: `PUT /api/settings` writes all keys of a request in one transaction and changes no key when a write fails (HTTP 500 as before); the chat `/settings` command writes its changes in one transaction and keeps its reply. The request is a map, so the order of the former single commits, and with it the partial state after an error, was arbitrary.
+
 ## Known limits
 
 - **One host.** All counts and tests run on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
