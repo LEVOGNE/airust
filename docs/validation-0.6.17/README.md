@@ -16,6 +16,8 @@ The exact matcher already returned matches in training order (sort key distance 
 
 Web terminal: `PUT /api/settings` and the chat `/settings` command write their changes in one transaction (`SETTX1`, `86af82a`): 256 keys need one commit instead of 256, a chat command with three changes one instead of three. With an error forced on the last key, both paths count no commit and one rollback, and every stored value equals the previous state after reopening, where the previous code kept 255 and 2 of the changes; `PUT` still answers HTTP 500 with the same text and the chat its unchanged reply ([settx1](evidence-2026-12-04/settx1/handover.de.md)).
 
+Assigned to the analysis agent and not yet adopted: `FUZZDATASET1` (a dataset mode in the knowledge fuzz target), `CTXFORMAT1` (rank 4), `IDEALDCG1` (rank 5), `MCPBIND1` (rank 6, the source lookup reuses the snapshot that the binding found), `FEEDBACKIDS1` (rank 7), `TOOLNAME1` (rank 8) and `BOTVECORDER1`. Rank 9 stays in the report.
+
 ## Test control
 
 `TESTSCOPE1`: `src/web/**` is no longer an input of the 14 Miri groups and the six fuzz targets, because none of them can compile the web terminal (0.6.16 had to argue this by hand to skip its candidate deep checks). The new controller test passes, and two deliberately wrong variants fail it: a fuzz target that keeps `src/web/**` as input, and a Miri group that enables `web`. All 27 controller tests pass and the plan check reports the documentation in sync.
@@ -27,6 +29,7 @@ The release gates run fresh on the release commit. On the branch so far:
 - Quick candidate run `20261204T142257Z-5464f2c0` on `b82720a` (`TESTSCOPE1`): format, Clippy, 277 default and 1,085 all-feature tests, contracts, test control (27 tests) and PDF backend, every check executed in this fresh checkout.
 - Quick candidate run `20261204T143231Z-8aa80036` on `4ad4bb7` (with `MATCHFIRST1`, `COVERSCOPE1`, `CURATEJSON1` and `SETTX1`): 278 default and 1,088 all-feature tests, format and Clippy, and `fuzz-lexical/short` without a finding, selected by the change to `src/retrieval/coverage.rs`; contracts, test control and PDF backend reused with identical inputs.
 - Each change passed its own quick run on its own commit (hand-overs).
+- Hosted CI on `4ad4bb7` (GitHub Actions run `47355041845`): `./test.sh` passed on Linux and on macOS arm64, and the minimum-Rust, local-embedding, native-worker and PDF-backend jobs passed. Only `cargo package --locked` failed in both check jobs, because `airust-pdf-backend` 0.3.6 is not yet on crates.io.
 
 ## Observed, not assigned
 

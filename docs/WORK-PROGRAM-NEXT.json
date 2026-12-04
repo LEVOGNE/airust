@@ -1131,11 +1131,12 @@
         "MATCHFIRST1 (rank 1): exact MatchAgent answers stop at the first match, only where the current sort provably cannot prefer a later entry; fixed oracle test on the base first.",
         "COVERSCOPE1 (rank 3): LexicalCoverageSource builds its search options from the intersected scope, in the form of CTXCOPY1.",
         "CURATEJSON1 (rank 2): dataset curation without the discarded JSON text, the hash buffer and the deep export copy; checksum, export bytes, error order and the 16 MiB limit unchanged.",
-        "SETTX1 (from WEBSCAN2): settings writes in one transaction, see WEBSCAN2."
+        "SETTX1 (from WEBSCAN2): settings writes in one transaction, see WEBSCAN2.",
+        "FUZZDATASET1: dataset mode in the knowledge fuzz target for TrainingDataset::from_json.",
+        "CTXFORMAT1 (rank 4), IDEALDCG1 (rank 5), MCPBIND1 (rank 6: reuse the snapshot found by binding, only if the second lookup's error is provably unreachable), FEEDBACKIDS1 (rank 7), TOOLNAME1 (rank 8, closed without a measurable gain)."
       ],
       "open": [
-        "Ranks 4, 5, 7 and 8 stay in the report.",
-        "Ranks 6 (MCP source binding) and 9 (model promotion) touch validation boundaries and need a design first."
+        "Rank 9 (model promotion) stays in the report."
       ],
       "adopted": "MATCHFIRST1 (0f91e4a), COVERSCOPE1 (72e558d), CURATEJSON1 (59c73b3), each with deterministic counts against A and A2 and byte-identical outputs; record docs/validation-0.6.17/README.md."
     },
@@ -1144,7 +1145,7 @@
       "priority": "P3",
       "category": 2,
       "name": "Store bot vector rows in a reproducible order",
-      "status": "observed_not_scheduled",
+      "status": "assigned_for_0.6.17",
       "observed": "2026-12-04, 0.6.16 web consumer: VectorDB::rebuild_all inserts each document's terms in HashMap iteration order (random seed), so two runs of one build store identical (source, term, score) rows under different row IDs; searches, scores and the transaction are unaffected.",
       "option": "Insert the terms sorted; one sort per document during the rebuild, to be counted before adoption. No format change."
     },
