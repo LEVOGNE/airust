@@ -1,0 +1,19 @@
+
+running 2 tests
+test truncation_preserves_complete_characters_and_sentence_priority ... FAILED
+test truncation_preserves_existing_boundaries ... ok
+
+failures:
+
+---- truncation_preserves_complete_characters_and_sentence_priority stdout ----
+
+thread 'truncation_preserves_complete_characters_and_sentence_priority' (<tid>) panicked at <tmp>/utf8trunc-unit.Njisme/unit.rs:8:30:
+end byte index 500 is not a char boundary; it is inside 'é' (bytes 499..501 of string)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    truncation_preserves_complete_characters_and_sentence_priority
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
