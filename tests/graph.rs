@@ -500,3 +500,44 @@ fn repeated_node_and_edge_updates_match_public_source_relationships() {
         }
     }
 }
+
+#[test]
+fn remove_node_only_forgets_incident_relation_ids() {
+    let mut g = graph(&["hub", "a", "b"]);
+    for (id, source, target) in [
+        ("loop", "hub", "hub"),
+        ("out", "hub", "b"),
+        ("in", "a", "hub"),
+        ("parallel", "a", "hub"),
+        ("keep", "a", "b"),
+    ] {
+        add(
+            &mut g,
+            id,
+            source,
+            target,
+            RelationType::Related,
+            id == "parallel",
+        );
+    }
+    assert!(g.remove_node("hub"));
+    assert!(!g.remove_node("hub"));
+    assert_eq!(g.nodes().collect::<Vec<_>>(), ["a", "b"]);
+    assert_eq!(g.relation_count(), 1);
+    for id in ["loop", "out", "in", "parallel"] {
+        assert!(g.get_relation(id).is_none());
+        assert!(g.remove_relation(id).is_none());
+    }
+    assert_eq!(
+        g.relations().map(Relation::id).collect::<Vec<_>>(),
+        ["keep"]
+    );
+    for (id, other) in [("a", "b"), ("b", "a")] {
+        let neighbors = g.neighbors(id, TraversalDirection::Both).unwrap();
+        assert_eq!(neighbors.len(), 1);
+        assert_eq!(
+            (neighbors[0].id, neighbors[0].relation.id()),
+            (other, "keep")
+        );
+    }
+}

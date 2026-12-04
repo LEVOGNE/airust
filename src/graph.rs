@@ -293,14 +293,12 @@ impl KnowledgeGraph {
         let Some(index) = self.nodes.remove(id) else {
             return false;
         };
-        let edges: BTreeSet<_> = self
-            .graph
-            .edges_directed(index, Direction::Outgoing)
-            .chain(self.graph.edges_directed(index, Direction::Incoming))
-            .map(|edge| edge.id())
-            .collect();
-        for edge in edges {
-            self.relations.remove(self.graph[edge].id());
+        for edge in self.graph.edges_directed(index, Direction::Outgoing).chain(
+            self.graph
+                .edges_directed(index, Direction::Incoming)
+                .filter(|edge| edge.source() != index),
+        ) {
+            self.relations.remove(edge.weight().id());
         }
         self.graph.remove_node(index);
         true
