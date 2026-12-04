@@ -27,6 +27,7 @@ Settings updates write each key in its own commit, and the chat settings command
 To be completed on the release commit. On the branch so far:
 
 - Quick candidate run `20261204T120529Z-d8cf3c34` on `1393da8` (`PDFUPLOAD1`, `CHATCTX1`, `PROCBIN1`, on the 0.6.15 head with `UTF8TRUNC1`): 277 default and 1,080 all-feature tests, Clippy, contracts, test control and PDF backend. The checkout had no earlier run record, so no risk-triggered short run was selected.
+- Quick candidate run `20261204T123339Z-ce7920a5` on `c1fd6e3` (with `DELTX1` and `CHATTX1`): 277 default and 1,082 all-feature tests, Clippy; contracts, test control and PDF backend reused with identical inputs.
 - Each change passed its own quick run on its own commit (hand-overs).
 
 ## Known limits
