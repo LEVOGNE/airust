@@ -49,6 +49,7 @@ To be completed on the release commit. On the branch so far:
 - Deep fuzzing of all six targets on `5a6b6ab` (code equal to `a740367`), no artifact in any (bounded searches, not proofs): knowledge 148,877 executions, lexical 15,112, memory 489,128 in 1,201 s each, MCP sessions 49,050 in 601 s, model worker 21,531,006 in 901 s (run `20261204T070611Z-8f48b00c`), PDF 32,724 in 1,501 s (`20261204T083210Z-0f6abe87`); peak RSS 358 to 780 MB. Builds of the analysis agent shared the host.
 - Concurrency suite repeated 25 times: 2,600 test passes, none failed (`20261204T085837Z-4b7cbac2`); stress example passed (`20261204T090501Z-cf409283`).
 - Each change passed its own quick candidate run on its own commit (run identities in the hand-overs).
+- Public API of the candidate `549622f` against the 0.6.13 candidate `f4c768e` (rustdoc JSON with all features, nightly, from `git archive`; paths, fields, variants, trait implementations and method signatures): 3,876 items on both sides, none added, removed or changed. The release gate repeats this against 0.6.13 from crates.io.
 
 ## Known limits
 
