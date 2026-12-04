@@ -650,3 +650,45 @@ fn scalar_metadata_obeys_the_encoded_byte_limit_at_every_root() {
         }
     }
 }
+
+#[cfg(feature = "advanced-search")]
+#[test]
+fn scoped_text_options_keep_operator_budgets_and_empty_intersection_recipe() {
+    use airust::text_search::{AnalyzerConfig, TermOperator, TextIndex, TextSearchOptions};
+    let entries = vec![
+        KnowledgeEntry::new("a", "rust graph").with_metadata(json!({"group": "eins"})),
+        KnowledgeEntry::new("b", "rust").with_metadata(json!({"group": "eins"})),
+        KnowledgeEntry::new("c", "rust graph").with_metadata(json!({"group": "zwei"})),
+    ];
+    let index = TextIndex::from_entries(AnalyzerConfig::german(), entries).unwrap();
+    let options = TextSearchOptions::new(1)
+        .with_operator(TermOperator::All)
+        .with_query_limits(10, 4, 2, 2)
+        .unwrap()
+        .with_context(Context::new().with_metadata("group", "eins"));
+    let mut retriever = Retriever::new(TextSource::new(&index).with_options(options));
+    let request = RetrievalOptions::new(2).with_context(
+        Context::new()
+            .with_entry("a")
+            .with_entry("b")
+            .with_entry("c"),
+    );
+    let result = retriever.query("rust graph", &request).unwrap();
+    assert_eq!(
+        result
+            .hits()
+            .iter()
+            .map(|h| h.id.as_str())
+            .collect::<Vec<_>>(),
+        ["a"]
+    );
+    assert!(matches!(
+        retriever.query("rust graph x", &request),
+        Err(RetrievalError::Source(_))
+    ));
+    let conflict =
+        RetrievalOptions::new(2).with_context(Context::new().with_metadata("group", "zwei"));
+    let denied = retriever.query("rust graph x", &conflict).unwrap();
+    assert_eq!(denied.recipe(), "airust-text-v1");
+    assert!(denied.hits().is_empty());
+}

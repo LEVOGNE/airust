@@ -387,6 +387,13 @@ fn scope(base: Option<&Context>, request: Option<&Context>) -> Option<Context> {
         (None, None) => Some(Context::default()),
     }
 }
+fn scoped_search(base: &SearchOptions, request: &RetrievalOptions) -> Option<SearchOptions> {
+    Some(SearchOptions {
+        context: Some(scope(base.context.as_ref(), request.context())?),
+        limit: request.candidates,
+        ..*base
+    })
+}
 fn kind(algorithm: SearchAlgorithm, phrase: bool) -> RankingKind {
     match (algorithm, phrase) {
         (SearchAlgorithm::Bm25, false) => RankingKind::Bm25,
@@ -429,12 +436,9 @@ impl RetrievalSource for LexicalSource<'_> {
         query: &str,
         request: &RetrievalOptions,
     ) -> Result<RetrievalBatch<'a>, RetrievalError> {
-        let mut options = self.options.clone();
-        let Some(context) = scope(options.context.as_ref(), request.context()) else {
+        let Some(options) = scoped_search(&self.options, request) else {
             return Ok(RetrievalBatch::new(self.recipe(), Vec::new()));
         };
-        options.context = Some(context);
-        options.limit = request.candidates;
         request.checkpoint()?;
         let analysis = self
             .query_analysis
@@ -498,14 +502,11 @@ impl RetrievalSource for TextSource<'_> {
         query: &str,
         request: &RetrievalOptions,
     ) -> Result<RetrievalBatch<'a>, RetrievalError> {
-        let mut search = self.options.search_options().clone();
-        let Some(context) = scope(search.context.as_ref(), request.context()) else {
+        let Some(search) = scoped_search(self.options.search_options(), request) else {
             return Ok(RetrievalBatch::new("airust-text-v1", Vec::new()));
         };
-        search.context = Some(context);
-        search.limit = request.candidates;
         let algorithm = search.algorithm;
-        let options = self.options.clone().with_search(search);
+        let options = self.options.copy_with_search(search);
         #[cfg(feature = "execution")]
         let hits = if let Some(control) = request.control() {
             self.index.search_controlled(query, &options, control)

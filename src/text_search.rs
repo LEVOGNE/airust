@@ -273,6 +273,10 @@ impl TextSearchOptions {
             ..Self::default()
         }
     }
+    #[cfg(feature = "retrieval")]
+    pub(crate) fn copy_with_search(&self, search: SearchOptions) -> Self {
+        Self { search, ..*self }
+    }
     pub fn with_search(mut self, search: SearchOptions) -> Self {
         self.search = search;
         self
