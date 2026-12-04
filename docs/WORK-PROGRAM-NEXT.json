@@ -1091,12 +1091,17 @@
       "priority": "P2",
       "category": 8,
       "name": "Read-only scan of remove and upsert callers that hold a sister clone",
-      "status": "reported_2026-12-04_first_candidate_assigned_for_0.6.15",
+      "status": "first_adopted_for_0.6.15_second_set_aside_third_assigned",
       "source": "Analysis agent on work-0.6.14 at 3114af2, after ENGINEREMOVE1; effects derived from the code, unmeasured.",
       "candidates": [
         "Internal callers that discard the entry returned by remove (index.rs:594, snapshots.rs:614/623/660/673, versioning.rs:449/474/544/546, semantic.rs:498): with shared-index each still copies ID, text and metadata of the old entry. Low risk on an internal path; public single operations keep returning the old entry; revision journal, snapshot statistics and publication after the conflict check must stay. Assigned as REMOVEDROP1.",
         "Replacement with the same text and changed metadata bypasses remove, and Arc::make_mut copies the whole indexed document with its term table while a sister clone lives (index.rs:483, text_search.rs:598, semantic.rs:438). Medium risk: another ownership split could raise the cost of ordinary inserts.",
         "VersionedIndex::upsert and the restoration of a live entry analyse the text again when it equals the current text (versioning.rs:436/449/544, also MemoryStore::remember through memory.rs:473). Medium risk: revision and journal must advance even for equal payloads."
+      ],
+      "decisions": [
+        "REMOVEDROP1 adopted for 0.6.15 (918be1c).",
+        "Metadata change with a sister clone: the proposed Arc around the term table would add an allocation to every ordinary insert to cheapen a rare case; set aside under the no-regression rule.",
+        "VERSAMETEXT1 (versioned replacement with byte-identical text skips analysis at the write site; revision and journal still advance) assigned."
       ]
     }
   ],
