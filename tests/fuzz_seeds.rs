@@ -31,3 +31,15 @@ fn text_query_mode_checks_overlaps_unicode_and_mixed_operators() {
         fuzz_lexical::LexicalCampaign::exercise(case);
     }
 }
+
+#[test]
+fn cache_seeds_cover_replacement_and_all_three_damage_modes() {
+    for seed in [
+        b"\x01\x00\x02qa\x01\x00\x00\x21\x00".as_slice(),
+        b"\x01\x00\x02qa\x01\x00\x00\x60\x01",
+        b"\x01\x00\x02qa\x01\x00\x00\x9f\x02",
+        b"\x01\x00\x02qa",
+    ] {
+        fuzz_lexical::LexicalCampaign::exercise(seed);
+    }
+}

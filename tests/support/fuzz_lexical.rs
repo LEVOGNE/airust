@@ -85,9 +85,19 @@ impl ParsedCorpus {
         }
         Formula::assert_index(&engine, input.byte());
         NeighborChecks::run(&engine, input.byte());
-        if input.byte().is_multiple_of(3) {
-            CacheProbe::run(&engine, input.byte());
-        }
+        let selector = input.byte();
+        // The trailing JSON probe expects only the original cache selectors to consume a salt.
+        let salt_bytes = if selector.is_multiple_of(3) {
+            input.take(1)
+        } else {
+            &input.data[input.at..]
+        };
+        let salt = salt_bytes
+            .first()
+            .or(input.data.last())
+            .copied()
+            .unwrap_or(0);
+        CacheProbe::run(&engine, selector, salt);
     }
 
     fn text(input: &mut Input<'_>) -> String {
@@ -722,7 +732,22 @@ impl NeighborChecks {
 struct CacheProbe;
 
 impl CacheProbe {
-    fn run(engine: &Engine, salt: u8) {
+    fn reference(cache: &airust::cache::IndexCache) -> &'static (Engine, Vec<u8>) {
+        static REFERENCE: std::sync::OnceLock<(Engine, Vec<u8>)> = std::sync::OnceLock::new();
+        REFERENCE.get_or_init(|| {
+            let mut reference = Engine::new();
+            let text = format!("qa {}", "term ".repeat(64));
+            reference
+                .upsert(KnowledgeEntry::new("reference", text))
+                .expect("valid reference");
+            cache.save(&reference).expect("reference cache");
+            let bytes = std::fs::read(cache.path()).expect("reference bytes");
+            assert!(bytes.len() >= 64 + 256);
+            (reference, bytes)
+        })
+    }
+
+    fn run(engine: &Engine, selector: u8, salt: u8) {
         let dir = tempfile::tempdir().expect("cache directory");
         let path = dir.path().join("index.cache");
         let cache = airust::cache::IndexCache::new(
@@ -730,10 +755,18 @@ impl CacheProbe {
             airust::cache::CacheIdentity::new("fuzz-seeds").expect("cache identity"),
         )
         .with_limits(airust::cache::CacheLimits::new(1_048_576, 10_000).expect("cache limits"));
+        let engine = if matches!(selector, 0x21 | 0x60 | 0x9f | 0xde) {
+            std::fs::write(&path, b"invalid cache").expect("initial cache");
+            cache
+                .save(engine)
+                .expect("bounded corpus fits cache limits");
+            engine
+        } else {
+            let (reference, bytes) = Self::reference(&cache);
+            std::fs::write(&path, bytes).expect("copy reference cache");
+            reference
+        };
         let entries: Vec<_> = engine.entries().cloned().collect();
-        if cache.save(engine).is_err() {
-            return;
-        }
         let mut originals = entries.clone();
         let loaded = cache.load(&mut originals).expect("saved cache loads");
         assert!(originals.is_empty());
@@ -778,8 +811,9 @@ impl CacheProbe {
             _ => {
                 bytes[0] = 0;
                 std::fs::write(&path, &bytes).expect("bad magic");
-                let mut kept = entries;
+                let mut kept = entries.clone();
                 assert!(cache.load(&mut kept).is_err());
+                assert_eq!(kept, entries);
             }
         }
     }
