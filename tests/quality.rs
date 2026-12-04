@@ -179,3 +179,26 @@ fn public_reference_literal_identifiers_have_manual_expected_top_hits() {
     }
     assert_eq!(checked, 8);
 }
+
+#[test]
+fn ideal_grades_match_the_sorted_reference_bit_for_bit() {
+    let grades = [1u8, 0, 7, 31, 1, 7, 11, 0, 4, 31, 2];
+    let ids: Vec<_> = (0..grades.len()).map(|i| i.to_string()).collect();
+    let judgments = Judgments::new(ids.iter().cloned().zip(grades)).unwrap();
+    let mut sorted = grades;
+    sorted.sort_unstable_by(|a, b| b.cmp(a));
+    let dcg = |g: &[u8], k: usize| -> f64 {
+        g.iter()
+            .take(k)
+            .enumerate()
+            .map(|(i, &grade)| ((1u64 << grade) - 1) as f64 / ((i + 2) as f64).log2())
+            .sum()
+    };
+    for policy in [Policy::NonRelevant, Policy::RequireJudged] {
+        for cutoff in 1..=grades.len() + 1 {
+            let metrics = evaluate_ranking(&ids, &judgments, cutoff, policy).unwrap();
+            let expected = dcg(&grades, cutoff) / dcg(&sorted, cutoff);
+            assert_eq!(metrics.ndcg_at_k().unwrap().to_bits(), expected.to_bits());
+        }
+    }
+}

@@ -167,15 +167,13 @@ pub fn evaluate_ranking<S: AsRef<str>>(
         }
         dcg += gain(grade) / discount(position + 1);
     }
-    let mut ideal: Vec<_> = judgments
-        .grades
-        .values()
-        .copied()
-        .filter(|&g| g > 0)
-        .collect();
-    ideal.sort_unstable_by(|a, b| b.cmp(a));
-    let ideal_dcg: f64 = ideal
-        .into_iter()
+    let mut grade_counts = [0usize; 32];
+    for &grade in judgments.grades.values() {
+        grade_counts[usize::from(grade)] += 1;
+    }
+    let ideal_dcg: f64 = (1u8..=31)
+        .rev()
+        .flat_map(|grade| std::iter::repeat_n(grade, grade_counts[usize::from(grade)]))
         .take(cutoff)
         .enumerate()
         .map(|(n, g)| gain(g) / discount(n + 1))
