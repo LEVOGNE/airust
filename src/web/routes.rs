@@ -222,12 +222,15 @@ pub async fn query(
             )
         } else {
             let (result, winning_agent) = s.query_best(&req.input);
-            let resp: String = result.response.clone().into();
+            let resp = if req.add_context {
+                let text = result.response.to_string();
+                s.add_context_to_agents(req.input.clone(), result.response);
+                text
+            } else {
+                result.response.into()
+            };
             let conf = result.confidence;
             let used: Vec<String> = s.active_agents.clone();
-            if req.add_context {
-                s.add_context_to_agents(req.input.clone(), result.response);
-            }
             (resp, conf, winning_agent, Some(used), result.metadata)
         };
 
@@ -2428,6 +2431,79 @@ mod small_list_tests {
 #[cfg(test)]
 mod small_settings_tests {
     use super::*;
+    #[tokio::test]
+    async fn chat_updates_each_active_context_and_preserves_wire_answers() {
+        use crate::context_agent::{ContextAgent, ContextFormat};
+        use crate::tfidf_agent::TfidfAgent;
+        use crate::web::state::{AgentWrapper, AppState};
+        use std::sync::{Arc, Mutex};
+        for answer in [
+            ResponseFormat::Text("Grüße".into()),
+            ResponseFormat::Markdown("*Grüße*".into()),
+            ResponseFormat::Json(serde_json::json!({"é": [1, 2]})),
+        ] {
+            let (_dir, state) = AppState::for_tests(&[]);
+            let histories = Arc::new(Mutex::new(Vec::new()));
+            {
+                let mut s = state.write().await;
+                s.agents.retain(|a| matches!(a, AgentWrapper::Exact(_)));
+                s.knowledge_base.push_example(crate::TrainingExample {
+                    input: "question".into(),
+                    output: answer.clone(),
+                    metadata: None,
+                    weight: 1.0,
+                });
+                for index in 0..2 {
+                    let histories = histories.clone();
+                    let format = ContextFormat::Custom(Box::new(move |history| {
+                        histories
+                            .lock()
+                            .unwrap()
+                            .push((index, serde_json::to_value(history).unwrap()));
+                        String::new()
+                    }));
+                    s.agents.push(AgentWrapper::Context(
+                        ContextAgent::new(TfidfAgent::new(), 5).with_context_format(format),
+                    ));
+                }
+                s.train_from_knowledge();
+                s.active_agents = vec!["exact".into()];
+            }
+            for (enabled, add_context) in
+                [(false, true), (true, false), (true, true), (true, false)]
+            {
+                if enabled {
+                    state.write().await.active_agents = vec!["exact".into(), "context".into()];
+                }
+                let Json(reply) = query(
+                    State(state.clone()),
+                    Json(QueryRequest {
+                        input: "question".into(),
+                        add_context,
+                        chat_id: None,
+                    }),
+                )
+                .await
+                .unwrap();
+                assert_eq!(reply.response, String::from(answer.clone()));
+                assert_eq!(reply.agent, "exact");
+            }
+            let expected = serde_json::json!([["question", answer]]);
+            let empty = serde_json::json!([]);
+            assert_eq!(
+                *histories.lock().unwrap(),
+                [
+                    (0, empty.clone()),
+                    (1, empty.clone()),
+                    (0, empty.clone()),
+                    (1, empty),
+                    (0, expected.clone()),
+                    (1, expected)
+                ]
+            );
+        }
+    }
+
     #[tokio::test]
     async fn prefix_answers_chat_and_persistent_colors() {
         for theme in [None, Some("light")] {

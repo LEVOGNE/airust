@@ -141,10 +141,20 @@ impl AppState {
     }
 
     pub fn add_context_to_agents(&mut self, question: String, answer: ResponseFormat) {
-        for agent in &mut self.agents {
-            if self.active_agents.contains(&agent.name().to_string()) {
-                agent.add_context(question.clone(), answer.clone());
+        if !self.active_agents.iter().any(|name| name == "context") {
+            return;
+        }
+        let mut contexts = self
+            .agents
+            .iter_mut()
+            .filter(|a| matches!(a, AgentWrapper::Context(_)))
+            .peekable();
+        while let Some(agent) = contexts.next() {
+            if contexts.peek().is_none() {
+                agent.add_context(question, answer);
+                break;
             }
+            agent.add_context(question.clone(), answer.clone());
         }
     }
 
