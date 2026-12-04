@@ -18,6 +18,10 @@ None of these changes claims a speed gain. Each is supported by a deterministic 
 | SQLite statements prepared once per batch (`SQLITEPREP1`) | `45c50d8` | 256 changes: 260 → 5 statement preparations | [sqliteprep1](evidence-2026-12-03/sqliteprep1/handover.de.md) |
 | Evidence receipts streamed and borrowed (`FRESHEXPORT1`) | `53ab0ce` | receipt over 64 sourced facts: export 661 → 13 allocations, peak 61,816 → 39,488 bytes | [freshexport1](evidence-2026-12-03/freshexport1/handover.de.md) |
 | Feedback ledger exported without copies (`FEEDBACKJSON1`) | `2b377d7` | 1,000 events: 4,013 → 16 allocations, peak 512,144 → 262,144 bytes | [feedbackjson1](evidence-2026-12-03/feedbackjson1/handover.de.md) |
+| Graph node removal without a temporary edge set (`GRAPHRM1`) | `4a5e434` | 256 edges with 64 self-loops: 33 → 0 allocations | [graphrm1](evidence-2026-12-03/graphrm1/handover.de.md) |
+| Code span columns checked in one line scan (`SPANVAL1`) | `65e3696` | both ends on line 512: 1,024 → 512 lines visited | [spanval1](evidence-2026-12-03/spanval1/handover.de.md) |
+| Excerpt bounds found without collecting the matches (`EXCERPTBOUND1`) | `92db195` | full window: 725 → 717 allocations, 8,160 bytes less requested | [excerptbound1](evidence-2026-12-03/excerptbound1/handover.de.md) |
+| Evaluation runs summarized through borrowed metrics (`QGMETRICS1`) | `ba97a96` | 1,000 cases: 448,522 → 352,522 bytes requested, one allocation fewer | [qgmetrics1](evidence-2026-12-03/qgmetrics1/handover.de.md) |
 
 ## Fixed outputs
 
