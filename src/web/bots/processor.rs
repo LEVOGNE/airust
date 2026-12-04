@@ -174,7 +174,11 @@ impl ProcessorBot {
             return text.to_string();
         }
 
-        let truncated = &text[..max_len];
+        let mut end = max_len;
+        while !text.is_char_boundary(end) {
+            end -= 1;
+        }
+        let truncated = &text[..end];
 
         let last_period = truncated.rfind(". ");
         let last_excl = truncated.rfind("! ");
@@ -424,6 +428,58 @@ mod pair_tests {
             .unwrap()
             .collect::<rusqlite::Result<_>>()
             .unwrap()
+    }
+
+    #[test]
+    fn truncation_preserves_complete_characters_and_sentence_priority() {
+        for character in ['é', '界', '🦀'] {
+            let prefix = "a".repeat(499);
+            let input = format!("{prefix}{character}rest");
+            assert_eq!(
+                ProcessorBot::truncate_at_sentence(&input, 500),
+                format!("{prefix}...")
+            );
+            let input = format!("Done! {}{character}rest", "a".repeat(493));
+            assert_eq!(ProcessorBot::truncate_at_sentence(&input, 500), "Done!");
+        }
+    }
+
+    #[test]
+    fn truncation_preserves_existing_boundaries() {
+        for prefix in ["a".repeat(500), "é".repeat(250)] {
+            assert_eq!(ProcessorBot::truncate_at_sentence(&prefix, 500), prefix);
+            assert_eq!(
+                ProcessorBot::truncate_at_sentence(&format!("{prefix}rest"), 500),
+                format!("{prefix}...")
+            );
+        }
+        let text = format!("First? Second. {}", "a".repeat(500));
+        assert_eq!(
+            ProcessorBot::truncate_at_sentence(&text, 500),
+            "First? Second."
+        );
+        let text = format!("First {}", "a".repeat(500));
+        assert_eq!(ProcessorBot::truncate_at_sentence(&text, 500), "First...");
+    }
+
+    #[test]
+    fn processed_unicode_answer_keeps_the_pair_and_approves_the_source() {
+        let (db, config, run) = setup();
+        let prefix = "a".repeat(499);
+        let text = format!("Frage? {prefix}界ende.");
+        let source = db
+            .insert_raw_data(run, None, None, &text, "unicode")
+            .unwrap();
+        assert_eq!(ProcessorBot::process(&db, &config).unwrap(), (1, 1));
+        let pairs = db.get_approved_data().unwrap();
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].raw_data_id, Some(source));
+        assert_eq!(pairs[0].input, "Frage?");
+        assert_eq!(pairs[0].output, format!("{prefix}..."));
+        assert_eq!(
+            statuses(&db.conn.lock().unwrap()),
+            [(source, "approved".into()), (source + 1, "pending".into())]
+        );
     }
 
     #[test]
