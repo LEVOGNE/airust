@@ -18,6 +18,7 @@ Tests only: the lexical fuzzing campaign publishes a durable cache only for four
 To be completed on the release commit. On the branch so far:
 
 - Quick candidate run `20261204T064928Z-d301dddc` on `375b626` (`REMOVEDROP1`): 277 default and 1,068 all-feature tests, Clippy, contracts, test control and PDF backend. The checkout had no earlier run record, so no risk-triggered short run was selected.
+- Quick candidate run `20261204T093850Z-535a69ed` on `024377d` (with `VERSAMETEXT1` and `FUZZRATE2`): 277 default and 1,070 all-feature tests, Clippy, the short concurrency suite and the short lexical and memory fuzz runs without a finding; contracts, test control and PDF backend reused. Miri `memory`, `index`, `core`, `core-heavy` and `stability-state` are due on the stack; `VERSAMETEXT1` passed `index` and `memory` on its own commit.
 - `REMOVEDROP1` passed its own quick run and Miri `index` (43 tests) and `memory` (17 tests) on its own commit (hand-over).
 
 ## Known limits
