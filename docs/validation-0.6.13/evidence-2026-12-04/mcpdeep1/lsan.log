@@ -1,0 +1,13 @@
+INFO: Running with entropic power schedule (0xFF, 100).
+INFO: Seed: 20261204
+INFO: Loaded 1 modules   (230792 inline 8-bit counters): 230792 [0x64973fe59f90, 0x64973fe92518), 
+INFO: Loaded 1 PC tables (230792 PCs): 230792 [0x64973fe92518,0x649740217d98), 
+INFO:        4 files found in seeds
+INFO:      887 files found in corpus
+INFO: -max_len is not provided; libFuzzer will not generate inputs larger than 4096 bytes
+INFO: seed corpus: files: 891 min: 1b max: 89b total: 31089b rss: 71Mb
+#256	pulse  cov: 12368 ft: 28452 corp: 201/1564b exec/s: 128 rss: 251Mb
+#512	pulse  cov: 12599 ft: 32227 corp: 365/6162b exec/s: 85 rss: 448Mb
+#892	INITED cov: 12698 ft: 33251 corp: 513/14584b exec/s: 74 rss: 463Mb
+#892	DONE   cov: 12698 ft: 33251 corp: 513/14584b lim: 89 exec/s: 74 rss: 463Mb
+Done 892 runs in 12 second(s)
