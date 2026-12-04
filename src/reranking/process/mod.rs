@@ -232,6 +232,8 @@ impl Reranker for ProcessReranker {
         let next_id = id
             .checked_add(1)
             .ok_or(RerankError::Configuration("worker request ID exhausted"))?;
+        // Bytes are validated before serialization; JSON escaping has a
+        // bounded sixfold expansion inside the separate wire-frame limit.
         let request = Request {
             id,
             query,
