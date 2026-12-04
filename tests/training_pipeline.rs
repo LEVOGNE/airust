@@ -225,3 +225,44 @@ fn dataset_checksum_covers_exact_wire_data_before_validation() {
         Err(PipelineError::Invalid("dataset metadata"))
     ));
 }
+
+#[path = "support/fuzz_dataset.rs"]
+mod fuzz_dataset;
+
+#[test]
+fn dataset_import_campaign_checks_seeds_and_error_order() {
+    use fuzz_dataset::DatasetCampaign;
+    for seed in [
+        b"dataset:V".as_slice(),
+        b"dataset:R{}",
+        b"dataset:R\xff",
+        b"dataset:M\0\x01x",
+        b"dataset:Gquery",
+        b"dataset:E",
+        b"dataset:C",
+    ] {
+        DatasetCampaign::exercise(seed.strip_prefix(DatasetCampaign::PREFIX).unwrap());
+    }
+}
+
+#[test]
+fn dataset_import_accepts_exactly_sixteen_mib_then_reports_budget() {
+    let (ledger, items, policy) = dataset();
+    let dataset = curate_feedback("n", &ledger, &items, &policy).unwrap();
+    let mut bytes = dataset.to_json().unwrap().into_bytes();
+    let limit = 16 * 1024 * 1024;
+    bytes.reserve_exact(limit + 1 - bytes.len());
+    bytes.resize(limit, b' ');
+    assert_eq!(
+        TrainingDataset::from_json(std::str::from_utf8(&bytes).unwrap())
+            .unwrap()
+            .fingerprint()
+            .unwrap(),
+        dataset.fingerprint().unwrap()
+    );
+    bytes.push(b' ');
+    assert!(matches!(
+        TrainingDataset::from_json(std::str::from_utf8(&bytes).unwrap()),
+        Err(PipelineError::Budget)
+    ));
+}
