@@ -43,12 +43,11 @@ impl VectorDB {
             doc_terms.push(terms);
         }
 
-        let mut idf: HashMap<String, f64> = HashMap::new();
-        for (term, df) in &doc_freq {
-            idf.insert(term.clone(), (total_docs / df).ln() + 1.0);
+        for df in doc_freq.values_mut() {
+            *df = (total_docs / *df).ln() + 1.0;
         }
 
-        let idf = &idf;
+        let idf = &doc_freq;
         let rows: Vec<(i64, String, f64)> = all_data
             .iter()
             .zip(&doc_terms)
@@ -167,6 +166,46 @@ mod tests {
             }
         }
         (all_data.len(), total_vectors)
+    }
+
+    #[test]
+    fn rebuilt_scores_and_rank_order_match_for_repeated_and_unique_terms() {
+        for docs in [
+            ["alpha alpha alpha", "alpha beta", "beta beta gamma"],
+            ["alpha delta", "beta epsilon", "gamma zeta"],
+        ] {
+            let open = || Arc::new(Database::open(":memory:").unwrap());
+            let reference = open();
+            let candidate = open();
+            for db in [&reference, &candidate] {
+                for input in docs {
+                    db.insert_approved_data(None, input, "", 1.0, None).unwrap();
+                }
+            }
+            assert_eq!(
+                VectorDB::rebuild_all(&candidate).unwrap(),
+                rebuild_row_by_row(&reference)
+            );
+            assert_eq!(stored(&candidate), stored(&reference));
+            for query in ["alpha", "gamma alpha", "delta beta", "absent"] {
+                let hits = |db| {
+                    VectorDB::search(db, query, 10)
+                        .unwrap()
+                        .into_iter()
+                        .map(|hit| {
+                            (
+                                hit.source_id,
+                                hit.input,
+                                hit.output,
+                                hit.source_url,
+                                hit.score.to_bits(),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                };
+                assert_eq!(hits(&candidate), hits(&reference));
+            }
+        }
     }
 
     #[test]
