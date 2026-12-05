@@ -394,3 +394,81 @@ fn large_candidate_sets_are_unique_scoped_and_match_full_reference_prefixes() {
         );
     }
 }
+
+#[test]
+fn filtered_fusion_equals_the_separately_filtered_arms() {
+    let index = index();
+    for context in [
+        None,
+        Some(Context::new().with_metadata("scope", "allowed")),
+        Some(Context::new().with_entry("a").with_entry("b")),
+        Some(Context::new().with_entry("missing")),
+    ] {
+        for (lexical_weight, semantic_weight) in [(1.0, 1.0), (1.0, 0.0), (0.0, 1.0), (0.4, 1.7)] {
+            let mut options = HybridSearchOptions::new(3)
+                .with_candidates(3)
+                .unwrap()
+                .with_weights(lexical_weight, semantic_weight)
+                .unwrap();
+            if let Some(context) = &context {
+                options = options.with_context(context.clone());
+            }
+            let outcome = index
+                .hybrid_search("Rust", &mut Provider::new(), &options)
+                .unwrap();
+            let (lexical_weight, semantic_weight) =
+                (options.lexical_weight(), options.semantic_weight());
+            let mut expected =
+                std::collections::BTreeMap::<String, (f64, Option<usize>, Option<usize>)>::new();
+            if lexical_weight > 0.0 {
+                let search = SearchOptions {
+                    limit: 3,
+                    context: context.clone(),
+                    ..SearchOptions::default()
+                };
+                for (rank, hit) in index
+                    .lexical()
+                    .search_with_options("Rust", &search)
+                    .iter()
+                    .enumerate()
+                {
+                    let entry = expected.entry(hit.entry.id.clone()).or_default();
+                    entry.0 += lexical_weight / (60.0 + (rank + 1) as f64);
+                    entry.1 = Some(rank + 1);
+                }
+            }
+            if semantic_weight > 0.0 {
+                let mut semantic = airust::semantic::SemanticSearchOptions::new(3);
+                if let Some(context) = &context {
+                    semantic = semantic.with_context(context.clone());
+                }
+                for (rank, hit) in index
+                    .search("Rust", &mut Provider::new(), &semantic)
+                    .unwrap()
+                    .iter()
+                    .enumerate()
+                {
+                    let entry = expected.entry(hit.entry.id.clone()).or_default();
+                    entry.0 += semantic_weight / (60.0 + (rank + 1) as f64);
+                    entry.2 = Some(rank + 1);
+                }
+            }
+            let mut got = std::collections::BTreeMap::new();
+            for result in outcome.results() {
+                got.insert(
+                    result.entry.id.clone(),
+                    (result.score, result.lexical_rank, result.semantic_rank),
+                );
+            }
+            assert_eq!(got.len(), expected.len().min(3), "{context:?}");
+            for (id, value) in &got {
+                let reference = expected[id];
+                assert_eq!(
+                    (value.0.to_bits(), value.1, value.2),
+                    (reference.0.to_bits(), reference.1, reference.2),
+                    "{id} {context:?}"
+                );
+            }
+        }
+    }
+}

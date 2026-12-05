@@ -255,6 +255,7 @@ impl SemanticIndex {
         }
         let mut semantic_used = false;
         let mut fallback_reason = None;
+        let mut context = None;
         let semantic = if options.semantic_weight > 0.0 {
             let mut semantic_options =
                 SemanticSearchOptions::new(options.candidates).with_min_score(options.min_score)?;
@@ -265,7 +266,9 @@ impl SemanticIndex {
             if let Some(control) = options.control() {
                 semantic_options = semantic_options.with_control(control.clone());
             }
-            match self.search(query, provider, &semantic_options) {
+            let found = self.search(query, provider, &semantic_options);
+            context = semantic_options.into_context();
+            match found {
                 Ok(results) => {
                     semantic_used = true;
                     results
@@ -286,12 +289,13 @@ impl SemanticIndex {
         } else {
             options.lexical_weight
         };
+        let context = context.filter(|_| lexical_weight > 0.0);
         let lexical = if lexical_weight > 0.0 {
             let search = SearchOptions {
                 limit: options.candidates,
                 algorithm: options.algorithm,
                 bm25: options.bm25,
-                context: options.context.clone(),
+                context: context.or_else(|| options.context.clone()),
             };
             #[cfg(feature = "execution")]
             let hits = if let Some(control) = options.control() {

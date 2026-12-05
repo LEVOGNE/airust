@@ -291,6 +291,10 @@ impl SemanticSearchOptions {
     pub fn context(&self) -> Option<&Context> {
         self.context.as_ref()
     }
+
+    pub(crate) fn into_context(self) -> Option<Context> {
+        self.context
+    }
 }
 
 impl Default for SemanticSearchOptions {
