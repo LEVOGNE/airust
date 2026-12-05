@@ -214,7 +214,7 @@ pub fn curate_feedback(
             unique.insert(key, item);
         }
     }
-    let mut votes = BTreeMap::<(&str, &str), (usize, usize, Vec<String>)>::new();
+    let mut votes = BTreeMap::<(&str, &str), (usize, usize, Vec<&str>)>::new();
     for event in ledger.events() {
         if event.namespace() != namespace || !policy.trusted.contains(event.id()) {
             continue;
@@ -226,7 +226,7 @@ pub fn curate_feedback(
             Rating::Helpful => v.0 += 1,
             Rating::Unhelpful => v.1 += 1,
         }
-        v.2.push(event.id().into());
+        v.2.push(event.id());
     }
     let mut rows = Vec::new();
     for ((q, d), item) in unique {
@@ -246,7 +246,7 @@ pub fn curate_feedback(
             relevant: helpful > unhelpful,
             helpful: *helpful,
             unhelpful: *unhelpful,
-            events: events.clone(),
+            events: events.iter().map(|&id| id.to_owned()).collect(),
         });
     }
     let data = DatasetData {

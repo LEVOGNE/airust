@@ -266,3 +266,55 @@ fn dataset_import_accepts_exactly_sixteen_mib_then_reports_budget() {
         Err(PipelineError::Budget)
     ));
 }
+
+#[test]
+fn curated_rows_keep_trusted_event_order_and_skip_rejected_pairs() {
+    let mut ledger = FeedbackLedger::default();
+    let votes = [
+        ("e1", "accepted", Rating::Helpful),
+        ("u1", "accepted", Rating::Unhelpful),
+        ("e2", "few", Rating::Helpful),
+        ("e3", "accepted", Rating::Helpful),
+        ("e4", "tied", Rating::Helpful),
+        ("e5", "tied", Rating::Unhelpful),
+        ("e6", "accepted", Rating::Unhelpful),
+        ("e7", "accepted", Rating::Helpful),
+        ("e8", "unlisted", Rating::Helpful),
+        ("e9", "unlisted", Rating::Helpful),
+    ];
+    for (id, query, rating) in votes {
+        ledger
+            .record(FeedbackEvent::new(id, "n", query, "answer", rating).unwrap())
+            .unwrap();
+    }
+    let items = ["accepted", "few", "tied"].map(|q| TrainingItem::new(q, q, "answer").unwrap());
+    let trusted = votes
+        .iter()
+        .map(|v| v.0.to_owned())
+        .filter(|id| id.starts_with('e'));
+    let policy = CurationPolicy::new(trusted)
+        .unwrap()
+        .with_minimums(2, 1)
+        .unwrap();
+    let dataset = curate_feedback("n", &ledger, &items, &policy).unwrap();
+    let wire: serde_json::Value = serde_json::from_str(&dataset.to_json().unwrap()).unwrap();
+    let rows = wire["data"]["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{wire}");
+    assert_eq!(rows[0]["id"], "accepted");
+    assert_eq!(
+        rows[0]["events"],
+        serde_json::json!(["e1", "e3", "e6", "e7"])
+    );
+    assert_eq!(
+        (rows[0]["helpful"].as_u64(), rows[0]["unhelpful"].as_u64()),
+        (Some(3), Some(1))
+    );
+    assert_eq!(wire["data"]["considered"], 3);
+    assert_eq!(
+        TrainingDataset::from_json(&dataset.to_json().unwrap())
+            .unwrap()
+            .to_json()
+            .unwrap(),
+        dataset.to_json().unwrap()
+    );
+}
