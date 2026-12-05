@@ -1178,6 +1178,18 @@
       "status": "waiting_for_owner",
       "observed": "2026-12-04 ~16:00: the analysis agent's workspace ran out of credits; its open branches were finished by the lead developer on 2026-12-05.",
       "next": "The owner adds credits; until then the lead developer does the scans and counts."
+    },
+    {
+      "id": "HYBRIDCTX3",
+      "priority": "P2",
+      "category": 8,
+      "name": "Hybrid search copies its request context once",
+      "status": "adopted_for_0.6.17",
+      "source": "Lead developer's read-only pass on 2026-12-05 over modules no scan had named: hybrid fusion, retrieval citations and query analysis, rank explanations, index cursors, MCP transport; only the hybrid context copy was worth a count.",
+      "result": "bca4c56: both arms with 1,024 filter IDs 2,520 -> 1,325 allocations, peak unchanged, no case worse. HYBRIDCTX1 and HYBRIDCTX2 closed (peak of semantic-only searches rose; the second shadowed instead of dropping).",
+      "open": [
+        "Query analysis clones each term before its duplicate check (retrieval/query.rs); a few bytes per term, not scheduled."
+      ]
     }
   ],
   "next_action": "0.6.5 to 0.6.11 are published and closed. 0.6.12 passed every check on f95a6c0 that can run before publication; its publication waits for a crates.io token that may publish airust-pdf-backend 0.3.6 (the vault token gets 403 for it). 0.6.13: the candidate checks on work-0.6.13 are complete for 673ed49/9de8ed6 (see docs/SESSION-HANDOFF.md and docs/validation-0.6.13/README.md); these historical runs need not be repeated. The later fix UTF8TRUNC1 (4acf7d5) has its own quick runs; the release gates run fresh on the release commit. Next, after the token: publish backend 0.3.6 and 0.6.12, merge master into work-0.6.13, release commit with the version step, the final gates of docs/validation-0.6.13/RELEASE.md, publication and the registry checks. 0.6.14 (work-0.6.14) and 0.6.15 (work-0.6.15) are frozen, with their candidate checks recorded in their validation records. 0.6.16 (work-0.6.16) holds eight WEBSCAN2 changes and is frozen; its deep checks follow. Each version is published only after the previous one, with fresh gates on its own release commit after master is merged in. 0.6.17 (work-0.6.17) collects TESTSCOPE1, MATCHFIRST1, COVERSCOPE1, CURATEJSON1 and SETTX1; IDEALDCG1, MCPBIND1, FEEDBACKIDS1, BOTVECORDER1 and FUZZDATASET1 are adopted, CTXFORMAT1 and TOOLNAME1 closed; the analysis agent is out of credits. WEBSCAN2 ranks 6 and 8 stay open. OPT06 step 3 waits for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
