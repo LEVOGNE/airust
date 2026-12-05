@@ -33,7 +33,7 @@ Closed without adoption: `CTXFORMAT1` (rank 4, context formatting into one strin
 
 ## Checks
 
-The release gates run fresh on the release commit. On the branch so far:
+The release gates run fresh on the release commit ([release verification](RELEASE.md)). On the branch so far:
 
 - Quick candidate run `20261204T142257Z-5464f2c0` on `b82720a` (`TESTSCOPE1`): format, Clippy, 277 default and 1,085 all-feature tests, contracts, test control (27 tests) and PDF backend, every check executed in this fresh checkout.
 - Quick candidate run `20261204T143231Z-8aa80036` on `4ad4bb7` (with `MATCHFIRST1`, `COVERSCOPE1`, `CURATEJSON1` and `SETTX1`): 278 default and 1,088 all-feature tests, format and Clippy, and `fuzz-lexical/short` without a finding, selected by the change to `src/retrieval/coverage.rs`; contracts, test control and PDF backend reused with identical inputs.
