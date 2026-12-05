@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use crate::web::db::Database;
@@ -10,8 +10,8 @@ impl VectorDB {
         crate::text::tokenize(text)
     }
 
-    fn compute_tf(terms: &[String]) -> HashMap<String, f64> {
-        let mut tf = HashMap::new();
+    fn compute_tf(terms: &[String]) -> BTreeMap<String, f64> {
+        let mut tf = BTreeMap::new();
         let total = terms.len() as f64;
         for term in terms {
             *tf.entry(term.clone()).or_insert(0.0) += 1.0;
@@ -222,6 +222,46 @@ mod tests {
             assert!(count > 20);
             assert_eq!((rows, count, max), stored(&reference));
         }
+    }
+
+    #[test]
+    fn rebuilds_store_the_same_rows_under_the_same_ids() {
+        let directory = tempfile::tempdir().unwrap();
+        let in_id_order = |db: &Database| {
+            let conn = db.conn.lock().unwrap();
+            let mut stmt = conn
+                .prepare("SELECT id, source_id, term, tfidf_score FROM vectors ORDER BY id")
+                .unwrap();
+            stmt.query_map([], |row| {
+                Ok((
+                    row.get::<_, i64>(0)?,
+                    row.get::<_, i64>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, f64>(3)?.to_bits(),
+                ))
+            })
+            .unwrap()
+            .map(|row| row.unwrap())
+            .collect::<Vec<_>>()
+        };
+        let first = database(&directory, "first.db");
+        let second = database(&directory, "second.db");
+        VectorDB::rebuild_all(&first).unwrap();
+        VectorDB::rebuild_all(&second).unwrap();
+        let rows = in_id_order(&first);
+        assert!(rows.len() > 20);
+        assert_eq!(rows, in_id_order(&second));
+        for pair in rows.windows(2) {
+            if pair[0].1 == pair[1].1 {
+                assert!(pair[0].2 < pair[1].2, "{pair:?}");
+            }
+        }
+        VectorDB::rebuild_all(&second).unwrap();
+        let again = in_id_order(&second);
+        assert_eq!(
+            again.iter().map(|r| (r.1, &r.2, r.3)).collect::<Vec<_>>(),
+            rows.iter().map(|r| (r.1, &r.2, r.3)).collect::<Vec<_>>()
+        );
     }
 
     #[test]
