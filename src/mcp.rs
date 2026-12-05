@@ -485,7 +485,10 @@ impl McpServer {
         }
         Ok(())
     }
-    fn binding(&self, entry: &KnowledgeEntry) -> Result<Option<Passage>, &'static str> {
+    fn binding(
+        &self,
+        entry: &KnowledgeEntry,
+    ) -> Result<Option<(Passage, &DocumentSnapshot)>, &'static str> {
         let Some(meta) = entry
             .metadata
             .as_ref()
@@ -521,19 +524,11 @@ impl McpServer {
         passage
             .validate_entry(snapshot, entry)
             .map_err(|_| "entry differs from its document passage")?;
-        Ok(Some(passage))
+        Ok(Some((passage, snapshot)))
     }
     fn source_for(&self, id: &str, start: usize, end: usize) -> Result<Value, &'static str> {
         let entry = self.data.index.get(id).ok_or("unknown entry")?;
-        if let Some(parent) = self.binding(entry)? {
-            let snapshot = self
-                .data
-                .documents
-                .get(&(
-                    parent.document_id().to_owned(),
-                    parent.revision().to_owned(),
-                ))
-                .ok_or("unknown snapshot")?;
+        if let Some((parent, snapshot)) = self.binding(entry)? {
             let passage = parent
                 .subspan(snapshot, start, end)
                 .map_err(|_| "invalid entry-relative range")?;

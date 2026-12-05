@@ -367,6 +367,101 @@ async fn exact_revision_and_utf8_spans_are_verified_without_path_access() {
 }
 
 #[tokio::test]
+async fn bound_sources_match_their_own_snapshot_for_search_and_matches() {
+    let limits = DocumentLimits::default();
+    let document = |id: &str, pages: [&str; 2]| {
+        DocumentSnapshot::from_pages(
+            id,
+            SourceFingerprint::from_bytes(id.as_bytes(), &limits).unwrap(),
+            "extract-v1",
+            TextSpace::Extracted,
+            [(1, pages[0].into()), (2, pages[1].into())],
+            &limits,
+        )
+        .unwrap()
+    };
+    let loaded = [
+        document(
+            "manual",
+            ["Grüße 🌍 Rust ownership", "Rust ownership rules"],
+        ),
+        document(
+            "guide",
+            ["ownership in Rust guides", "borrowing and ownership"],
+        ),
+    ];
+    let unloaded = document("archive", ["archived ownership notes", "old pages"]);
+    let mut entries = Vec::new();
+    for snapshot in &loaded {
+        for page in snapshot.pages() {
+            let passage = snapshot.page_passage(page.page_number()).unwrap();
+            entries.push(passage.to_entry(snapshot).unwrap());
+        }
+    }
+    entries.push(
+        unloaded
+            .page_passage(1)
+            .unwrap()
+            .to_entry(&unloaded)
+            .unwrap(),
+    );
+    entries.push(KnowledgeEntry::new("plain", "plain ownership notes"));
+    let server = McpServer::new(entries, loaded.clone(), McpLimits::default()).unwrap();
+    let mut client = Client::new(server);
+    client.initialize().await;
+    let check = |source: &Value, text: &str, statuses: &mut BTreeMap<String, usize>| {
+        let status = source["status"].as_str().unwrap().to_owned();
+        *statuses.entry(status.clone()).or_default() += 1;
+        if status != "snapshot_bound" {
+            assert_eq!(source.as_object().unwrap().len(), 2, "{source}");
+            return;
+        }
+        let passage = &source["passage"];
+        let snapshot = loaded
+            .iter()
+            .find(|s| s.document_id() == passage["document_id"])
+            .unwrap();
+        let parsed = snapshot
+            .passage_from_json(&passage.to_string(), &limits)
+            .unwrap();
+        assert_eq!(parsed.resolve(snapshot).unwrap(), text);
+        assert_eq!(
+            source["source"],
+            serde_json::to_value(parsed.source_reference().unwrap()).unwrap()
+        );
+    };
+    let mut statuses = BTreeMap::new();
+    let response = client
+        .call(1, "airust_search", json!({"query":"ownership","limit":10}))
+        .await;
+    let hits = data(&response)["retrieval"]["hits"].as_array().unwrap();
+    let sources = data(&response)["sources"].as_array().unwrap();
+    assert_eq!(hits.len(), sources.len());
+    for (hit, source) in hits.iter().zip(sources) {
+        assert_eq!(hit["id"], source["entry_id"]);
+        check(source, hit["excerpt"].as_str().unwrap(), &mut statuses);
+    }
+    let response = client
+        .call(
+            2,
+            "airust_find_matches",
+            json!({"text":"Rust ownership","limit":10,"min_similarity":0.0}),
+        )
+        .await;
+    for item in data(&response)["matches"].as_array().unwrap() {
+        check(
+            &item["source"],
+            item["excerpt"].as_str().unwrap(),
+            &mut statuses,
+        );
+    }
+    assert!(statuses["snapshot_bound"] >= 8, "{statuses:?}");
+    assert_eq!(statuses["snapshot_unavailable"], 2, "{statuses:?}");
+    assert_eq!(statuses["not_attached"], 2, "{statuses:?}");
+    client.finish().await;
+}
+
+#[tokio::test]
 async fn argument_injection_and_invalid_values_remain_bounded_errors() {
     let mut client = Client::new(server(McpLimits::default()));
     client.initialize().await;
