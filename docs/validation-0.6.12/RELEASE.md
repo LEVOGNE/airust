@@ -26,4 +26,5 @@
   - exact-source branch, master and tag CI
   - an anonymous registry download, compared byte for byte
   - a registry consumer
+  - the MCP Registry entry, after the crate is published and with the owner's explicit approval for each step: the rendered README of the published version contains the `mcp-name:` line, `mcp-publisher publish` accepts `server.json`, and the registry lists `io.github.LEVOGNE/airust` with this version
 - **Measurements.** The change that claims a speed gain was measured against its predecessor and a separately compiled copy of the predecessor, under a rule frozen before the first sample of the frozen programs and after a control pilot ([validation record](README.md)). Six changes taken over afterwards and the PDF backend bound are supported by deterministic counts, not by timing. The release commit adds documentation and the version number; the measurements are reused, not repeated.

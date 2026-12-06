@@ -12,7 +12,8 @@ class RegistryEntry:
     CONTINUES = re.compile(r'[A-Za-z0-9._/-]')
 
     def __init__(self, root, package):
-        self.entry = json.loads((root / 'server.json').read_text())
+        self.text = (root / 'server.json').read_text()
+        self.entry = json.loads(self.text)
         self.readme = re.sub(r'<!--.*?-->', '', (root / package['readme']).read_text(), flags=re.S)
         self.package = package
 
@@ -25,9 +26,8 @@ class RegistryEntry:
                 found[f'package {number} release tag'] = version if tag in item.get('identifier', '') else item.get('identifier')
             else:
                 found[f'package {number} version'] = item.get('version')
-        install = self.entry.get('_meta', {}).get('io.modelcontextprotocol.registry/publisher-provided', {}).get('install')
-        if install is not None:
-            found['install hint'] = version if f'--version {version} ' in install else install
+        for number, pinned in enumerate(re.findall(r'--version (\S+)', self.text)):
+            found[f'install command {number}'] = pinned
         for where, value in found.items():
             if value != version:
                 raise SystemExit(f'{where} is {value!r}, not the crate version {version}; the MCP Registry entry would describe another release.')

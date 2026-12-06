@@ -116,6 +116,14 @@ Commit `943245e` (branch commit `7b676f62`, `PDFCLEAN1`). The two whitespace rul
 
 Not part of this release. The product branch is correct and accepted by the review, and a deterministic count puts the whole index on the base corpus at 0.79 (0.81 with `shared-index`) of today's heap, but two control pilots could not hold a band of 3 % for short operations on this host, so its time cost is not decidable. Record: [measurements of 2026-12-02](../measurements/optimization-2026-12-02/README.md).
 
+## MCP Registry entry (prepared, not yet published)
+
+The README carries the visible line `mcp-name: io.github.LEVOGNE/airust`, and `server.json` describes the entry for the official MCP Registry (schema 2025-12-11). The registry verifies a crate by reading the README that crates.io renders for the published version and searching it for this token followed by a boundary; crates.io removes HTML comments, so a hidden line would not count. This was read from the registry's documentation and validator source at commit `0a04a16817d4` (2026-12-01), and the same two requests were replayed against the published 0.6.11: they return the rendered README (24,255 bytes), which has no such line, so the entry needs a published 0.6.12.
+
+`scripts/check_support.py` now fails when a version in `server.json` (server, package, pinned install commands, or the release tag of an MCPB package) differs from the crate version, when the README line is missing, hidden in a comment, written in another case or glued to further name characters, when the description exceeds the registry's 100 characters, or when no package is listed. Fourteen probes on copies of the repository gave the expected result: the unchanged state and an added MCPB package with this release tag pass, twelve wrong variants fail with their own message. `server.json` validates against the official schema without an error.
+
+Open and stated as such: the package type is not decided. A crate entry cannot express Cargo features, and `cargo install airust` without features builds the library, prints a warning and installs no executable (observed with 0.6.11, exit code 0); the executable is `airust-mcp` and needs `--features mcp`. The `packages` section in `server.json` is therefore a proposal. Nothing was sent to the registry, and no client was tested against an entry.
+
 ## Checks
 
 The gates are listed in the [release verification](RELEASE.md); the run identities and counts of every gate are in the release manifest on the release page.
