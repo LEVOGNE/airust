@@ -16,7 +16,7 @@ AIRust stores, finds and returns evidence. It does not generate answers and it i
 
 **Small by design.** With the optional `web` feature, AIRust is a single server binary of about 13 MB with a built-in DOS-style terminal, using about 12 MB of memory when idle (macOS arm64, stripped release build, measured for 0.6.5). On Linux x86_64 the stripped binary is about 16 MB and uses about 14 MB when idle ([measured for 0.6.11](docs/validation-0.6.11/README.md#web-binary-size-and-idle-memory-on-linux-measured)). No Python, Node, Docker or external AI service is required.
 
-<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.11/assets/airust-terminal.png" alt="AIRust web terminal showing HELP and an answered question" width="720"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/master/assets/airust-demo.gif" alt="AIRust web terminal of 0.6.11 answering two questions from its built-in sample knowledge, the second typed in lower case without a question mark" width="800"></p>
 
 ## Start in 15 minutes
 
