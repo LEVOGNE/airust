@@ -13,6 +13,14 @@ Select and record test runs with the resource-aware test control in [docs/TESTPL
 
 Follow CONTRIBUTING.md for release, backend provenance and compatibility requirements. Original knowledge, user databases and retained evidence are not build artifacts.
 
+## MCP Registry entry
+
+AIRust is listed in the official MCP Registry as `io.github.LEVOGNE/airust`; `server.json` in the repository root describes the entry.
+
+- Every release raises the versions in `server.json` together with `Cargo.toml`. `scripts/check_support.py` fails when they differ.
+- After `cargo publish`, always run `mcp-publisher publish` in the repository root so that the registry knows the new version, and check the entry at `https://registry.modelcontextprotocol.io/v0/servers?search=io.github.LEVOGNE/airust`. A registry version is immutable, like a crate version.
+- The line `mcp-name: io.github.LEVOGNE/airust` in `README.md` stays visible and unchanged. The registry reads it from the README that crates.io renders for the published version, and crates.io removes HTML comments.
+
 ## Resume roadmap work
 
 For roadmap/release continuation, read docs/SESSION-HANDOFF.md first, then ROADMAP.md and docs/WORK-PROGRAM-NEXT.json. Verify current Git/release receipts before repeating completed work. Keep the handoff and work-program statuses current after each coherent step; retain original test/measurement identities and external-input gates. The user's planning preference is approximately 70% quality/documentation/integration/real validation and 30% justified new capabilities. Do not blindly implement or publish every roadmap version, duplicate existing control mechanisms, or create nominal crates merely to match conceptual component names.

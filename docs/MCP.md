@@ -6,6 +6,8 @@ Enable `mcp` explicitly. It enables `documents`, `provenance`, `retrieval`, `exe
 
 ## Install and start
 
+The official MCP Registry lists this server as `io.github.LEVOGNE/airust`. The crate does not build the executable by default; install it with the `mcp` feature:
+
 ```bash
 cargo install airust --version 0.6.12 --locked --no-default-features --features mcp --bin airust-mcp
 airust-mcp --knowledge /absolute/path/knowledge.json

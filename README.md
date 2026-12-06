@@ -78,6 +78,8 @@ airust-mcp --knowledge /absolute/path/knowledge.json
 
 Use `--document /absolute/path/snapshot.json` for checked document coordinates. Select one knowledge file or one or more document snapshots. The client can read every loaded document. The five tools search, read a passage, compare entries, suggest relations and report status over standard input/output. Returned source text is untrusted content. See [client configuration, schemas and limits](docs/MCP.md) and [the trust boundary](docs/MCP-SECURITY.md).
 
+MCP Registry name: `mcp-name: io.github.LEVOGNE/airust`
+
 ## Try the complete reference workflow
 
 The source checkout includes an application example that imports Markdown, saves immutable snapshots, returns citations and serves the same collection over MCP:

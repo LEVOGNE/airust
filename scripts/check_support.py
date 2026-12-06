@@ -5,6 +5,54 @@ import tomllib
 
 
 root = Path(__file__).resolve().parents[1]
+
+
+class RegistryEntry:
+    NAME = re.compile(r'[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+')
+    CONTINUES = re.compile(r'[A-Za-z0-9._/-]')
+
+    def __init__(self, root, package):
+        self.entry = json.loads((root / 'server.json').read_text())
+        self.readme = re.sub(r'<!--.*?-->', '', (root / package['readme']).read_text(), flags=re.S)
+        self.package = package
+
+    def versions(self):
+        version = self.package['version']
+        found = {'server.json version': self.entry.get('version')}
+        for number, item in enumerate(self.entry.get('packages', [])):
+            if item.get('registryType') == 'mcpb':
+                tag = f'/releases/download/v{version}/'
+                found[f'package {number} release tag'] = version if tag in item.get('identifier', '') else item.get('identifier')
+            else:
+                found[f'package {number} version'] = item.get('version')
+        install = self.entry.get('_meta', {}).get('io.modelcontextprotocol.registry/publisher-provided', {}).get('install')
+        if install is not None:
+            found['install hint'] = version if f'--version {version} ' in install else install
+        for where, value in found.items():
+            if value != version:
+                raise SystemExit(f'{where} is {value!r}, not the crate version {version}; the MCP Registry entry would describe another release.')
+
+    def name(self):
+        name = self.entry.get('name', '')
+        if not self.NAME.fullmatch(name):
+            raise SystemExit(f'server.json name {name!r} is not a registry server name.')
+        token = 'mcp-name: ' + name
+        start = self.readme.find(token)
+        while start >= 0:
+            rest = self.readme[start + len(token):start + len(token) + 1]
+            if not self.CONTINUES.match(rest):
+                return name
+            start = self.readme.find(token, start + 1)
+        raise SystemExit(f'{self.package["readme"]} has no visible line "{token}"; the MCP Registry reads it from the README that crates.io renders, which drops HTML comments.')
+
+    def check(self):
+        if not 1 <= len(self.entry.get('description', '')) <= 100:
+            raise SystemExit('server.json description must have 1 to 100 characters.')
+        if not self.entry.get('packages'):
+            raise SystemExit('server.json lists no package.')
+        self.versions()
+        return self.name()
+
 manifest = tomllib.loads((root / 'Cargo.toml').read_text())
 support = json.loads((root / 'docs/support-matrix.json').read_text())
 if set(manifest['features']) != set(support['features']) or manifest['features']['default'] != support['default_features']:
@@ -29,4 +77,5 @@ for name in entry_points:
         target = target.split('#', 1)[0]
         if target and not (path.parent / target).exists():
             raise SystemExit(f'Broken entry-point link in {name}: {target}')
-print(f'Support matrix verified: {len(support["features"])} declared entries; entry-point links exist.')
+registry_name = RegistryEntry(root, package).check()
+print(f'Support matrix verified: {len(support["features"])} declared entries; entry-point links exist; MCP Registry entry {registry_name} matches {package["version"]}.')
