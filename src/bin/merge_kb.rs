@@ -16,31 +16,31 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut inputs = Vec::new();
     let mut include_embedded = false;
     let mut positional_only = false;
-    let mut args = env::args().skip(1);
+    let mut args = env::args_os().skip(1);
     while let Some(arg) = args.next() {
         if positional_only {
             inputs.push(PathBuf::from(arg));
             continue;
         }
-        match arg.as_str() {
-            "--help" | "-h" => {
+        match arg.to_str() {
+            Some("--help" | "-h") => {
                 println!("merge_kb [SOURCE.json ...] [--output TARGET.json] [--include-embedded]");
                 println!("Without sources: knowledge/*.json excluding the destination. Exact duplicates are removed.");
                 return Ok(());
             }
-            "--output" => {
+            Some("--output") => {
                 let value = args
                     .next()
-                    .filter(|value| !value.starts_with('-'))
+                    .filter(|value| !value.as_encoded_bytes().starts_with(b"-"))
                     .ok_or("--output requires a path")?;
                 output = value.into();
             }
-            "--" => positional_only = true,
-            "--include-embedded" => include_embedded = true,
-            value if value.starts_with('-') => {
-                return Err(format!("Unknown option: {value}").into())
+            Some("--") => positional_only = true,
+            Some("--include-embedded") => include_embedded = true,
+            _ if arg.as_encoded_bytes().starts_with(b"-") => {
+                return Err(format!("Unknown option: {}", arg.to_string_lossy()).into())
             }
-            value => inputs.push(PathBuf::from(value)),
+            _ => inputs.push(PathBuf::from(arg)),
         }
     }
     if inputs.is_empty() {

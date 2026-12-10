@@ -18,7 +18,13 @@ fn main() {
 }
 
 fn run() -> CliResult {
-    let args: Vec<String> = env::args().skip(1).collect();
+    let args: Vec<String> = env::args_os()
+        .skip(1)
+        .map(|arg| {
+            arg.into_string()
+                .map_err(|arg| format!("Unknown command or option: {}", arg.to_string_lossy()))
+        })
+        .collect::<Result<_, _>>()?;
     let mut port = DEFAULT_PORT;
     let mut detached = false;
     let mut daemon = false;
@@ -511,6 +517,32 @@ fn run_knowledge_management() {
     }
 }
 
+fn read_knowledge_path() -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::{ffi::OsStr, io::BufRead, os::unix::ffi::OsStrExt};
+
+        let mut bytes = Vec::new();
+        let _ = io::stdin().lock().read_until(b'\n', &mut bytes);
+        match std::str::from_utf8(&bytes) {
+            Ok(text) => PathBuf::from(text.trim()),
+            Err(_) => {
+                let path = bytes
+                    .strip_suffix(b"\r\n")
+                    .or_else(|| bytes.strip_suffix(b"\n"))
+                    .unwrap_or(&bytes);
+                PathBuf::from(OsStr::from_bytes(path))
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let mut path = String::new();
+        let _ = io::stdin().read_line(&mut path);
+        PathBuf::from(path.trim())
+    }
+}
+
 fn create_knowledge_base() {
     let mut kb = KnowledgeBase::new();
 
@@ -568,19 +600,15 @@ fn create_knowledge_base() {
     print!("> ");
     let _ = io::stdout().flush();
 
-    let mut path_str = String::new();
-    let _ = io::stdin().read_line(&mut path_str);
-    let path_str = path_str.trim();
-
-    if path_str.is_empty() {
+    let path = read_knowledge_path();
+    if path.as_os_str().is_empty() {
         println!("No path specified. Aborting.");
         return;
     }
 
-    let path = PathBuf::from(path_str);
     match kb.save(Some(path.clone())) {
         Ok(_) => {
-            println!("Knowledge base saved to {:?}", path);
+            println!("Knowledge base saved to {:?}", path.to_string_lossy());
             println!("Would you like to test the knowledge base? (y/n)");
             print!("> ");
             let _ = io::stdout().flush();
@@ -602,16 +630,12 @@ fn load_knowledge_base() {
     print!("> ");
     let _ = io::stdout().flush();
 
-    let mut path_str = String::new();
-    let _ = io::stdin().read_line(&mut path_str);
-    let path_str = path_str.trim();
-
-    if path_str.is_empty() {
+    let path = read_knowledge_path();
+    if path.as_os_str().is_empty() {
         println!("No path specified. Aborting.");
         return;
     }
 
-    let path = PathBuf::from(path_str);
     match KnowledgeBase::load(path) {
         Ok(kb) => {
             println!(

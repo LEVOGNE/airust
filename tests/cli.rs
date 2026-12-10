@@ -2,6 +2,118 @@
 
 use std::{fs, process::Command};
 
+#[cfg(unix)]
+#[test]
+fn args_os_airust_rejects_non_utf8_text() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+    let binary = env!("CARGO_BIN_EXE_airust");
+    let unknown = Command::new(binary).arg("--unknown").output().unwrap();
+    let invalid = OsStr::from_bytes(b"\xfftext");
+    for args in [
+        vec![invalid],
+        vec![OsStr::new("--port"), invalid],
+        vec![
+            OsStr::new("cli"),
+            OsStr::new("query"),
+            OsStr::new("simple"),
+            invalid,
+        ],
+    ] {
+        let output = Command::new(binary).args(args).output().unwrap();
+        assert_eq!(output.status.code(), unknown.status.code());
+        assert!(output.stdout.is_empty());
+        assert!(output
+            .stderr
+            .starts_with(b"Error: Unknown command or option: "));
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn args_os_airust_loads_and_saves_non_utf8_paths() {
+    use std::{
+        ffi::OsStr,
+        io::Write,
+        os::unix::ffi::OsStrExt,
+        process::{Output, Stdio},
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let name = OsStr::from_bytes(b"\xffknowledge.json ");
+    let invoke = |lines: &[&[u8]]| -> Output {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_airust"))
+            .args(["cli", "knowledge"])
+            .current_dir(dir.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut input = child.stdin.take().unwrap();
+        input.write_all(&lines.concat()).unwrap();
+        drop(input);
+        child.wait_with_output().unwrap()
+    };
+    let saved = invoke(&[b"1\nquestion\nanswer\n\n\n", name.as_bytes(), b"\nn\n"]);
+    assert!(saved.status.success());
+    assert!(saved.stderr.is_empty());
+    assert!(String::from_utf8(saved.stdout)
+        .unwrap()
+        .contains("\u{fffd}knowledge.json"));
+    let path = dir.path().join(name);
+    assert!(path.is_file());
+    let loaded = invoke(&[b"2\n", name.as_bytes(), b"\n3\n"]);
+    assert!(loaded.status.success());
+    assert!(loaded.stderr.is_empty());
+    assert!(String::from_utf8(loaded.stdout)
+        .unwrap()
+        .contains("Knowledge base loaded! 1 examples found."));
+}
+
+#[cfg(unix)]
+#[test]
+fn args_os_merge_preserves_non_utf8_paths_and_rejects_non_utf8_options() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+    let binary = env!("CARGO_BIN_EXE_merge_kb");
+    let dir = tempfile::tempdir().unwrap();
+    let input = dir.path().join(OsStr::from_bytes(b"\xffsource.json"));
+    let output_path = dir.path().join(OsStr::from_bytes(b"\xffoutput.json"));
+    fs::write(
+        &input,
+        br#"[{"input":"question","output":"answer","weight":1.0}]"#,
+    )
+    .unwrap();
+    let output = Command::new(binary)
+        .arg(&input)
+        .arg("--output")
+        .arg(&output_path)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(0), "{:?}", output.stderr);
+    assert!(output.stderr.is_empty());
+    assert!(String::from_utf8(output.stdout)
+        .unwrap()
+        .contains("\u{fffd}output.json"));
+    assert_eq!(
+        airust::KnowledgeBase::load(output_path)
+            .unwrap()
+            .get_examples()
+            .len(),
+        1
+    );
+
+    let unknown = Command::new(binary).arg("--unknown").output().unwrap();
+    let output = Command::new(binary)
+        .arg(OsStr::from_bytes(b"--\xffoption"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), unknown.status.code());
+    assert!(output.stdout.is_empty());
+    assert!(output.stderr.starts_with(b"Merge failed: Unknown option: "));
+}
+
 #[test]
 fn cli_reports_version_and_rejects_invalid_ports_before_starting() {
     let version = Command::new(env!("CARGO_BIN_EXE_airust"))

@@ -1,8 +1,9 @@
 use airust::mcp::{McpLimits, McpServer};
-use std::{io::Write, path::PathBuf, process::ExitCode, time::Duration};
+use std::{ffi::OsString, io::Write, path::PathBuf, process::ExitCode, time::Duration};
+const UNKNOWN_OPTION: &str = "unknown option; use --help for usage";
 const USAGE:&str="AIRust MCP server\n\nUsage:\n  airust-mcp --knowledge FILE [OPTIONS]\n  airust-mcp --document SNAPSHOT.json [--document SNAPSHOT.json ...] [OPTIONS]\n\nOptions:\n  --timeout-ms N        Default operation budget (1..60000; default 10000)\n  --max-concurrent N    Worker slots (1..64; default 4)\n  --max-file-mib N      Maximum bytes per input file in MiB (default 256)\n  --max-result-kib N    Tool result budget in KiB (4..1024; default 64)\n  --help               Print this help and exit\n  --version            Print the version and exit\n\nServer stdout contains MCP JSON-RPC only. Startup messages go to stderr.\nFiles are read at startup; tools cannot open paths, write data, run commands or fetch URLs.";
 fn main() -> ExitCode {
-    let args = std::env::args().skip(1).collect::<Vec<_>>();
+    let args = std::env::args_os().skip(1).collect::<Vec<_>>();
     if args == ["--help"] {
         return print_line(USAGE);
     }
@@ -32,20 +33,21 @@ fn print_line(text: &str) -> ExitCode {
         ExitCode::FAILURE
     }
 }
-fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
+fn run(args: Vec<OsString>) -> Result<(), Box<dyn std::error::Error>> {
     let mut knowledge = None;
     let mut documents = Vec::new();
     let mut limits = McpLimits::default();
     let mut i = 0;
     while i < args.len() {
-        let key = &args[i];
+        let key = args[i].to_str().ok_or(UNKNOWN_OPTION)?;
         i += 1;
         let value = args
             .get(i)
-            .filter(|v| !v.starts_with('-'))
+            .filter(|v| !v.as_encoded_bytes().starts_with(b"-"))
             .ok_or("each option requires a value; use --help for usage")?;
         i += 1;
-        match key.as_str() {
+        let text_value = || value.to_str().ok_or(UNKNOWN_OPTION);
+        match key {
             "--knowledge" => {
                 if knowledge.replace(PathBuf::from(value)).is_some() {
                     return Err("--knowledge may appear only once".into());
@@ -57,21 +59,21 @@ fn run(args: Vec<String>) -> Result<(), Box<dyn std::error::Error>> {
                 }
                 documents.push(PathBuf::from(value));
             }
-            "--timeout-ms" => limits.default_timeout_ms = value.parse()?,
-            "--max-concurrent" => limits.max_concurrent = value.parse()?,
+            "--timeout-ms" => limits.default_timeout_ms = text_value()?.parse()?,
+            "--max-concurrent" => limits.max_concurrent = text_value()?.parse()?,
             "--max-file-mib" => {
-                limits.max_file_bytes = value
+                limits.max_file_bytes = text_value()?
                     .parse::<usize>()?
                     .checked_mul(1024 * 1024)
                     .ok_or("file byte limit overflow")?
             }
             "--max-result-kib" => {
-                limits.max_result_bytes = value
+                limits.max_result_bytes = text_value()?
                     .parse::<usize>()?
                     .checked_mul(1024)
                     .ok_or("result byte limit overflow")?
             }
-            _ => return Err("unknown option; use --help for usage".into()),
+            _ => return Err(UNKNOWN_OPTION.into()),
         }
     }
     limits.validate()?;

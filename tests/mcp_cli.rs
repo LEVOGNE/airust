@@ -44,6 +44,40 @@ fn cli_rejects_missing_ambiguous_and_overflowing_options() {
 
 #[tokio::test]
 async fn actual_stdio_process_loads_knowledge_and_document_files_without_modifying_them() {
+    assert_stdio_loads_inputs(std::ffi::OsStr::new("fixture.json")).await;
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn args_os_mcp_loads_non_utf8_knowledge_and_document_paths() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+
+    assert_stdio_loads_inputs(OsStr::from_bytes(b"\xfffixture.json")).await;
+}
+
+#[cfg(unix)]
+#[test]
+fn args_os_mcp_rejects_non_utf8_text_without_stdout() {
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt, process::Command};
+
+    let binary = env!("CARGO_BIN_EXE_airust-mcp");
+    let unknown = Command::new(binary)
+        .args(["--unknown", "value"])
+        .output()
+        .unwrap();
+    let invalid = OsStr::from_bytes(b"\xfftext");
+    for args in [
+        [invalid, OsStr::new("value")],
+        [OsStr::new("--timeout-ms"), invalid],
+    ] {
+        let output = Command::new(binary).args(args).output().unwrap();
+        assert_eq!(output.status.code(), unknown.status.code());
+        assert!(output.stdout.is_empty());
+        assert_eq!(output.stderr, unknown.stderr);
+    }
+}
+
+async fn assert_stdio_loads_inputs(name: &std::ffi::OsStr) {
     let dir = tempfile::tempdir().unwrap();
     let limits = DocumentLimits::default();
     let document = DocumentSnapshot::new(
@@ -65,10 +99,11 @@ async fn actual_stdio_process_loads_knowledge_and_document_files_without_modifyi
         ),
         ("--document", document.to_json(10000).unwrap()),
     ] {
-        let path = dir.path().join(format!("{flag}.json"));
+        let path = dir.path().join(name);
         std::fs::write(&path, &bytes).unwrap();
         let mut child = Command::new(env!("CARGO_BIN_EXE_airust-mcp"))
-            .args([flag, path.to_str().unwrap()])
+            .arg(flag)
+            .arg(&path)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
