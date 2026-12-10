@@ -1109,14 +1109,12 @@
       "priority": "P2",
       "category": 8,
       "name": "Second read-only scan of the web terminal and its bots",
-      "status": "eight_adopted_for_0.6.16_settings_adopted_for_0.6.17_two_open",
+      "status": "all_candidates_decided",
       "source": "Analysis agent on 8803fe3 (2026-12-04); effects derived from the code, unmeasured.",
       "result": "Report docs/validation-0.6.16/evidence-2026-12-04/webscan2/WEBSCAN2-8803fe3.md: one correctness finding (UTF8TRUNC1, fixed in 0.6.13), eight copy candidates and four paths with single commits.",
       "adopted": "For 0.6.16 with deterministic counts against A and A2: PDFUPLOAD1 (rank 1), CHATCTX1 (2), PROCBIN1 (3), BOTIDF1 (4), BOTKB1 (5), PAIRHASH1 (7); DELTX1 and CHATTX1 from the single-commit paths, each a decided change of the failure behaviour (no partial records). Record: docs/validation-0.6.16/README.md.",
       "open": [
-        "Rank 6, Tatoeba import: borrowed text and a split iterator instead of a copy of the upload and a vector of columns per row; keep the UTF-8 check of the whole file first.",
-        "Rank 8, WebSocket console: serialize borrowed messages directly; exact field order and escaping against base bytes.",
-        "Settings update in one transaction: adopted for 0.6.17 as SETTX1 (86af82a)."
+        "Rank 6 adopted for 0.6.18 as TATOEBA1 (cd65dae); rank 8 as WSCONSOLE1 (1358163); the settings transaction as SETTX1 in 0.6.17."
       ]
     },
     {
@@ -1199,7 +1197,7 @@
       "status": "three_adopted_for_0.6.18",
       "source": "Analysis agent on 865a8d8 (reported 2026-12-10); effects derived from the code, unmeasured.",
       "open": [
-        "Local reranker: one score vector with an internal marker instead of Option<f64> per document; only if a count shows less heap and the error order stays."
+        "RERANKVEC1 counted (16,384 -> 8,192 bytes for 1,024 scores, after inference) and set aside: needs an internal marker value for a gain that inference dwarfs."
       ],
       "adopted": "CTXOPTS1 (8241726), FUZZYROWS1 (56cae41), CTXEXCERPT1 (ae6d95c, prefix-term test 4cb59f5); record docs/validation-0.6.18/README.md."
     }

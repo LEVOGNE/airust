@@ -13,6 +13,17 @@ Both option types are rebuilt from a complete struct literal, so a field added l
 
 Excerpt trimming normalizes each word once for all query terms (`CTXEXCERPT1`, `ae6d95c`). The base count showed the cost: for a text of 6,001 words with the match at its end, the normalization iterator ran 6,001 times for one query term and 192,001 times for 32 terms ([base count](evidence-2026-12-10/ctxexcerpt1/handover.de.md)). The terms are now a sorted list that is narrowed byte by byte while a word is normalized once: 6,001 calls for 32 terms, 5,677 instead of 6,893 bytes requested, peak heap unchanged at 2,527 bytes; with the match at the start one call as before. All 20 outputs of A, A2 and B are byte-identical and no case is worse ([hand-over](evidence-2026-12-10/ctxexcerpt1/change/handover.de.md), [oracle](evidence-2026-12-10/ctxexcerpt1/change/oracle.de.md)). The analysis agent's test pins the first matching word in text order (a term that sorts later but occurs earlier) and exact UTF-8 bounds. The lead developer added a test for terms that are prefixes of each other (`4cb59f5`): it passes on the code before the change and fails for two deliberately wrong variants of the narrowing; its first draft did not reach the excerpt search for the negative cases and was corrected before it was counted.
 
+Web terminal, the two candidates that `WEBSCAN2` had left open:
+
+| Change | Commit | Count (A = A2 → B) | Evidence |
+| --- | --- | --- | --- |
+| Tatoeba import parses the upload in place (`TATOEBA1`) | `cd65dae` | 200,000 skipped rows: 200,001 → 0 parser allocations; seven cases byte-identical, including the row limit and the order of the UTF-8 error | [tatoeba1](evidence-2026-12-10/tatoeba1/handover.de.md) |
+| Console frames serialized from borrowed entries (`WSCONSOLE1`) | `1358163` | history of 500 entries on a new connection: peak heap 429,186 → 65,536 bytes; 16 cases with byte-identical frames | [wsconsole1](evidence-2026-12-10/wsconsole1/handover.de.md) |
+
+The console frames keep the field order that `serde_json::json!` produced: sorted keys by default, insertion order when a dependent crate enables `serde_json/preserve_order`; both builds were compared. Lock release and subscription order are untouched.
+
+Counted and set aside: `RERANKVEC1`. In a lab program one score vector instead of an `Option<f64>` per document halves 16,384 to 8,192 bytes for 1,024 scores, with one allocation either way ([count](evidence-2026-12-10/rerankvec1/handover.de.md)). The count starts after model inference, beside which 8 KiB do not matter, and the change would need an internal marker value among the scores; it is not scheduled.
+
 ## Checks
 
 The release gates run fresh on the release commit. On the branch so far:
