@@ -1200,6 +1200,22 @@
         "RERANKVEC1 counted (16,384 -> 8,192 bytes for 1,024 scores, after inference) and set aside: needs an internal marker value for a gain that inference dwarfs."
       ],
       "adopted": "CTXOPTS1 (8241726), FUZZYROWS1 (56cae41), CTXEXCERPT1 (ae6d95c, prefix-term test 4cb59f5); record docs/validation-0.6.18/README.md."
+    },
+    {
+      "id": "RESTSCAN3",
+      "priority": "P1",
+      "category": 2,
+      "name": "Read-only pass over input boundaries of the library",
+      "status": "one_fixed_for_0.6.19_one_open",
+      "source": "Analysis agent on d982b52 (2026-12-11).",
+      "fixed": "READLEN1 (a2e4961): SourceFingerprint::from_reader returned a panic for a Read adapter that overstates its count; now an InvalidData error, with a test that fails before the fix.",
+      "open": [
+        "McpServer::load_knowledge checks max_entries after decoding the whole file; bounded by the file byte limit; an earlier stop changes error precedence and needs a design."
+      ],
+      "not_scheduled": [
+        "create_ngrams output size (caller-controlled).",
+        "Collection limits after iterator consumption (caller-controlled iterator; a delivered-element limit would change the duplicate contract)."
+      ]
     }
   ],
   "next_action": "0.6.5 to 0.6.11 are published and closed. 0.6.12 passed every check on f95a6c0 that can run before publication; its publication waits for a crates.io token that may publish airust-pdf-backend 0.3.6 (the vault token gets 403 for it). 0.6.13: the candidate checks on work-0.6.13 are complete for 673ed49/9de8ed6 (see docs/SESSION-HANDOFF.md and docs/validation-0.6.13/README.md); these historical runs need not be repeated. The later fix UTF8TRUNC1 (4acf7d5) has its own quick runs; the release gates run fresh on the release commit. Next, after the token: publish backend 0.3.6 and 0.6.12, merge master into work-0.6.13, release commit with the version step, the final gates of docs/validation-0.6.13/RELEASE.md, publication and the registry checks. 0.6.14 (work-0.6.14) and 0.6.15 (work-0.6.15) are frozen, with their candidate checks recorded in their validation records. 0.6.16 (work-0.6.16) holds eight WEBSCAN2 changes and is frozen; its deep checks follow. Each version is published only after the previous one, with fresh gates on its own release commit after master is merged in. 0.6.17 (work-0.6.17) collects TESTSCOPE1, MATCHFIRST1, COVERSCOPE1, CURATEJSON1 and SETTX1; IDEALDCG1, MCPBIND1, FEEDBACKIDS1, BOTVECORDER1 and FUZZDATASET1 are adopted, CTXFORMAT1 and TOOLNAME1 closed; the analysis agent is out of credits. WEBSCAN2 ranks 6 and 8 stay open. OPT06 step 3 waits for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.19 — unreleased
+
+In preparation; details in the [validation record](docs/validation-0.6.19/README.md).
+
+- **`SourceFingerprint::from_reader` rejects a reader that reports more bytes than its buffer holds (`documents`).** Such a reader made the call panic; it now returns an I/O error. Readers that keep the `Read` contract, such as files, are unaffected.
+
 ## 0.6.18 — unreleased
 
 In preparation; details in the [validation record](docs/validation-0.6.18/README.md).
