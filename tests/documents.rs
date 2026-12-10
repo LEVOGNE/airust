@@ -855,3 +855,34 @@ fn page_lookup_matches_span_lookup_for_empty_and_multibyte_pages() {
         );
     }
 }
+
+#[test]
+fn a_reader_that_reports_more_bytes_than_its_buffer_is_an_error_not_a_panic() {
+    struct Overstating(usize);
+    impl io::Read for Overstating {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            Ok(buffer.len() + self.0)
+        }
+    }
+    let limits = DocumentLimits::default();
+    for excess in [1, 65_536, 1 << 20] {
+        let error = SourceFingerprint::from_reader(Overstating(excess), &limits).unwrap_err();
+        assert!(
+            matches!(&error, DocumentError::Io(inner) if inner.kind() == io::ErrorKind::InvalidData),
+            "{excess}: {error:?}"
+        );
+    }
+    let small = DocumentLimits {
+        max_source_bytes: 3,
+        ..DocumentLimits::default()
+    };
+    assert!(SourceFingerprint::from_reader(io::Cursor::new(b"abc"), &small).is_ok());
+    assert!(matches!(
+        SourceFingerprint::from_reader(io::Cursor::new(b"abcd"), &small),
+        Err(DocumentError::Limit("source bytes"))
+    ));
+    assert!(matches!(
+        SourceFingerprint::from_reader(Overstating(1), &small),
+        Err(DocumentError::Io(_))
+    ));
+}

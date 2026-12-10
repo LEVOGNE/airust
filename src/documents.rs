@@ -125,6 +125,13 @@ impl SourceFingerprint {
             if count == 0 {
                 break;
             }
+            if count > length {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "reader reported more bytes than its buffer holds",
+                )
+                .into());
+            }
             total = total
                 .checked_add(count as u64)
                 .filter(|&n| n <= limits.max_source_bytes)
