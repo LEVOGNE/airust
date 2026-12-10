@@ -24,7 +24,10 @@ use rmcp::{
     transport::async_rw::AsyncRwTransport,
     ErrorData, RoleServer, ServerHandler, ServiceExt,
 };
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{
+    de::{DeserializeOwned, SeqAccess, Visitor},
+    Deserialize, Deserializer, Serialize,
+};
 use serde_json::{json, Value};
 use std::{
     collections::BTreeMap,
@@ -255,6 +258,28 @@ fn bounded_file(path: &Path, maximum: usize) -> Result<String, McpError> {
     })
 }
 
+struct KnowledgeEntries {
+    max_entries: usize,
+}
+
+impl<'de> Visitor<'de> for KnowledgeEntries {
+    type Value = Vec<KnowledgeEntry>;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("a sequence")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut entries = Vec::new();
+        while let Some(entry) = seq.next_element::<KnowledgeEntry>()? {
+            if entries.len() <= self.max_entries {
+                entries.push(entry);
+            }
+        }
+        Ok(entries)
+    }
+}
+
 fn add_size(total: &mut usize, count: usize, maximum: usize) -> Result<(), McpError> {
     *total = total
         .checked_add(count)
@@ -398,8 +423,13 @@ impl McpServer {
     pub fn load_knowledge(path: impl AsRef<Path>, limits: McpLimits) -> Result<Self, McpError> {
         limits.validate()?;
         let input = bounded_file(path.as_ref(), limits.max_file_bytes)?;
-        let entries: Vec<KnowledgeEntry> =
-            serde_json::from_str(&input).map_err(crate::input::json_error)?;
+        let mut decoder = serde_json::Deserializer::from_str(&input);
+        let entries = decoder
+            .deserialize_seq(KnowledgeEntries {
+                max_entries: limits.max_entries,
+            })
+            .and_then(|entries| decoder.end().map(|()| entries))
+            .map_err(crate::input::json_error)?;
         drop(input);
         Self::from_entries(entries, limits)
     }
@@ -1150,6 +1180,136 @@ fn definitions(limits: &McpLimits) -> Vec<Tool> {
 #[cfg(test)]
 mod response_tests {
     use super::*;
+
+    #[test]
+    fn knowledge_file_import_preserves_error_precedence() {
+        use serde_json::error::Category::{Data, Syntax};
+
+        let cases = [
+            (
+                "too many",
+                r#"[{"id":"a","text":"x"},{"id":"b","text":"x"}]"#,
+                128,
+                None,
+                "MCP data limit or invariant: entry count",
+            ),
+            (
+                "late syntax",
+                r#"[{"id":"a","text":"x"},{"id":"b","text":"x"},?]"#,
+                128,
+                Some(Syntax),
+                "expected value at line 1 column 46",
+            ),
+            (
+                "invalid prefix",
+                r#"[{"id":"","text":"x"},{"id":"b","text":"x"}]"#,
+                128,
+                None,
+                "MCP data limit or invariant: entry ID",
+            ),
+            (
+                "invalid prefix and late syntax",
+                r#"[{"id":"","text":"x"},{"id":"b","text":"x"},?]"#,
+                128,
+                Some(Syntax),
+                "expected value at line 1 column 45",
+            ),
+            (
+                "invalid extra type",
+                r#"[{"id":"a","text":"x"},{"id":1,"text":"x"}]"#,
+                128,
+                Some(Data),
+                "invalid type: integer `1`, expected a string at line 1 column 30",
+            ),
+            (
+                "invalid extra id",
+                r#"[{"id":"a","text":"x"},{"id":"","text":"x"}]"#,
+                128,
+                None,
+                "MCP data limit or invariant: entry count",
+            ),
+            (
+                "trailing characters",
+                r#"[{"id":"a","text":"x"},{"id":"b","text":"x"}] {}"#,
+                128,
+                Some(Syntax),
+                "trailing characters at line 1 column 47",
+            ),
+            (
+                "file byte limit",
+                r#"[{"id":"","text":"x"},{"id":"b","text":"x"},?]"#,
+                16,
+                None,
+                "MCP data limit or invariant: input file bytes",
+            ),
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.json");
+        for (name, input, max_file_bytes, category, message) in cases {
+            std::fs::write(&path, input).unwrap();
+            let limits = McpLimits {
+                max_entries: 1,
+                max_file_bytes,
+                ..McpLimits::default()
+            };
+            let Err(error) = McpServer::load_knowledge(&path, limits) else {
+                panic!("{name}: expected an import error");
+            };
+            match (&error, category) {
+                (McpError::Json(error), Some(category)) => {
+                    assert_eq!(error.classify(), category, "{name}");
+                }
+                (McpError::Data(_), None) => {}
+                _ => panic!("{name}: unexpected error category: {error:?}"),
+            }
+            assert_eq!(error.to_string().as_bytes(), message.as_bytes(), "{name}");
+        }
+    }
+
+    #[test]
+    fn knowledge_file_import_preserves_accepted_entries_and_search_bytes() {
+        let entries = [
+            KnowledgeEntry::new("a", "Rust ownership Grüße 🌍")
+                .with_metadata(json!({"label": "東京\n\"\\"})),
+            KnowledgeEntry::new("b", "Rust borrowing"),
+        ];
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("knowledge.json");
+        for count in 0..=entries.len() {
+            let expected = &entries[..count];
+            let bytes = serde_json::to_vec(expected).unwrap();
+            std::fs::write(&path, &bytes).unwrap();
+            let limits = McpLimits {
+                max_entries: entries.len(),
+                max_file_bytes: bytes.len(),
+                ..McpLimits::default()
+            };
+            let loaded = McpServer::load_knowledge(&path, limits.clone()).unwrap();
+            let direct = McpServer::from_entries(expected.iter().cloned(), limits).unwrap();
+            assert_eq!(
+                loaded.data.index.to_json().unwrap().as_bytes(),
+                direct.data.index.to_json().unwrap().as_bytes()
+            );
+            assert_eq!(loaded.stats().entries, count);
+            assert_eq!(
+                serde_json::to_vec(&loaded.stats()).unwrap(),
+                serde_json::to_vec(&direct.stats()).unwrap()
+            );
+            let search = |server: &McpServer| {
+                let command = Command::parse(
+                    "airust_search",
+                    json!({"query": "Rust", "limit": 2}),
+                    server.limits(),
+                )
+                .unwrap_or_else(|error| panic!("{}", error.message));
+                let response = server
+                    .execute_response(command, &WorkControl::default())
+                    .unwrap_or_else(|error| panic!("{}", error.message));
+                serde_json::to_vec(&response).unwrap()
+            };
+            assert_eq!(search(&loaded), search(&direct));
+        }
+    }
 
     fn server(max_result_bytes: usize) -> McpServer {
         McpServer::from_entries(
