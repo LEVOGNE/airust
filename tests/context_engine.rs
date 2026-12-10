@@ -564,3 +564,34 @@ fn excerpt_uses_the_first_matching_word_even_when_its_term_sorts_later() {
         assert_eq!(item.text(), "界 über 世界 世");
     }
 }
+
+#[test]
+fn excerpt_distinguishes_terms_that_are_prefixes_of_each_other() {
+    let filler = "世界 ".repeat(20);
+    for (word, query, expected) in [
+        ("rust", "rusty rust rustic zebra", "rust"),
+        ("rustic", "rust rustic rusty zebra", "rustic"),
+        ("straße", "strasse straßen straße zebra", "straße"),
+        ("rusty", "rust rustic zebra", "zebra"),
+        ("rus", "rust rusty zebra", "zebra"),
+        ("rustics", "rust rustic zebra", "zebra"),
+    ] {
+        let text = format!("{filler}{word} {filler}zebra");
+        let index = index(&[("a", &text)]);
+        let assembler = ContextAssembler::new(&index);
+        let options = ContextOptions::new(1, 24).with_item_bytes(24);
+        let bundle = assembler.query(query, None, &options).unwrap();
+        let item = &bundle.items()[0];
+        let anchor = text.find(expected).unwrap();
+        assert!(
+            item.start_byte() <= anchor && anchor - item.start_byte() <= 6,
+            "{word} {query}: {}",
+            item.text()
+        );
+        assert!(
+            item.text().contains(expected),
+            "{word} {query}: {}",
+            item.text()
+        );
+    }
+}
