@@ -382,6 +382,32 @@ mod sqlite_tests {
     use airust::storage::sqlite::SqliteStore;
     use rusqlite::Connection;
     #[test]
+    fn busy_timeout_beyond_the_sqlite_range_is_a_configuration_error() {
+        use std::time::Duration;
+        let dir = tempfile::tempdir().unwrap();
+        let mut store = SqliteStore::open(dir.path().join("store.db"), "tenant").unwrap();
+        let largest = i32::MAX as u64;
+        for accepted in [0, 1, largest] {
+            store
+                .set_busy_timeout(Duration::from_millis(accepted))
+                .unwrap();
+        }
+        for rejected in [
+            Duration::from_millis(largest + 1),
+            Duration::from_secs(u64::MAX),
+            Duration::MAX,
+        ] {
+            assert!(matches!(
+                store.set_busy_timeout(rejected),
+                Err(StorageError::Configuration("busy timeout"))
+            ));
+        }
+        store
+            .set_busy_timeout(Duration::from_millis(largest) + Duration::from_micros(999))
+            .unwrap();
+        assert!(store.revision().is_ok());
+    }
+    #[test]
     fn durable_namespaces_reopen_read_only_and_stale_connections_are_checked() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("store.db");

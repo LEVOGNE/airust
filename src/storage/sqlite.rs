@@ -144,6 +144,9 @@ impl SqliteStore {
         })
     }
     pub fn set_busy_timeout(&mut self, timeout: Duration) -> Result<(), StorageError> {
+        if timeout.as_millis() > i32::MAX as u128 {
+            return Err(StorageError::Configuration("busy timeout"));
+        }
         self.connection.busy_timeout(timeout)?;
         Ok(())
     }
