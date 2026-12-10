@@ -1175,9 +1175,9 @@
       "priority": "P2",
       "category": 9,
       "name": "Analysis agent without credits",
-      "status": "waiting_for_owner",
+      "status": "resolved_2026-12-10",
       "observed": "2026-12-04 ~16:00: the analysis agent's workspace ran out of credits; its open branches were finished by the lead developer on 2026-12-05.",
-      "next": "The owner adds credits; until then the lead developer does the scans and counts."
+      "next": "The analysis agent works again."
     },
     {
       "id": "HYBRIDCTX3",
@@ -1189,6 +1189,22 @@
       "result": "bca4c56: both arms with 1,024 filter IDs 2,520 -> 1,325 allocations, peak unchanged, no case worse. HYBRIDCTX1 and HYBRIDCTX2 closed (peak of semantic-only searches rose; the second shadowed instead of dropping).",
       "open": [
         "Query analysis clones each term before its duplicate check (retrieval/query.rs); a few bytes per term, not scheduled."
+      ]
+    },
+    {
+      "id": "RESTSCAN2",
+      "priority": "P2",
+      "category": 8,
+      "name": "Second read-only scan of the remaining library modules",
+      "status": "assigned_three_for_0.6.18",
+      "source": "Analysis agent on 865a8d8 (reported 2026-12-10); effects derived from the code, unmeasured.",
+      "assigned": [
+        "CTXOPTS1 (rank 1): ContextAssembler::query builds the lexical, semantic and hybrid options with the effective scope instead of cloning the options' own context first.",
+        "FUZZYROWS1 (rank 2): bounded_distance puts the shorter side on the columns, as the controlled variant does.",
+        "CTXEXCERPT1 (rank 3): count normalization calls and characters for 1, 8 and 32 terms first; change only if no case and no peak gets worse."
+      ],
+      "open": [
+        "Local reranker: one score vector with an internal marker instead of Option<f64> per document; only if a count shows less heap and the error order stays."
       ]
     }
   ],
