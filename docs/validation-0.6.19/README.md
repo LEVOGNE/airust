@@ -16,7 +16,7 @@
 
 ## Checks
 
-The release gates run fresh on the release commit. On the branch so far: quick candidate run `20261210T231423Z-77bdeb1c` on `9f65158` (with `READLEN1`): format, Clippy, 279 default and 1,102 all-feature tests, contracts, test control and PDF backend, every check executed in this fresh checkout.
+The release gates run fresh on the release commit. On the branch so far: quick candidate run `20261210T231423Z-77bdeb1c` on `9f65158` (with `READLEN1`): format, Clippy, 279 default and 1,102 all-feature tests, contracts, test control and PDF backend, every check executed in this fresh checkout. Quick candidate run `20261210T233622Z-34d01bf4` on `2512a50` (with `MCPCOUNT1`): 279 default and 1,104 all-feature tests, format and Clippy, and the short concurrency suite and `fuzz-mcp/short` without a finding, selected by the change to `src/mcp.rs`; contracts, test control and PDF backend reused.
 
 ## Known limits
 
