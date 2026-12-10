@@ -15,7 +15,7 @@
 
 ## Checks
 
-The release gates run fresh on the release commit.
+The release gates run fresh on the release commit. On the branch so far: quick candidate run `20261210T231423Z-77bdeb1c` on `9f65158` (with `READLEN1`): format, Clippy, 279 default and 1,102 all-feature tests, contracts, test control and PDF backend, every check executed in this fresh checkout.
 
 ## Known limits
 
