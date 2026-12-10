@@ -1671,43 +1671,7 @@ pub async fn import_tatoeba(
         .await
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("Read error: {}", e)))?;
 
-    let text = String::from_utf8(data.to_vec())
-        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid UTF-8: {}", e)))?;
-
-    let mut pairs: TrainingBatch = Vec::new();
-    let mut skipped = 0;
-
-    for line in text.lines() {
-        let line = line.trim();
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        FieldLimit::count(
-            "Tatoeba rows",
-            pairs.len() + skipped + 1,
-            FieldLimit::TATOEBA_ROWS,
-        )?;
-        let parts: Vec<&str> = line.split('\t').collect();
-        if parts.len() >= 2 {
-            let src = parts[0].trim();
-            let tgt = parts[1].trim();
-            if !src.is_empty() && !tgt.is_empty() && src.len() >= 2 && tgt.len() >= 2 {
-                pairs.push((
-                    None,
-                    crate::TrainingExample {
-                        input: src.to_string(),
-                        output: ResponseFormat::Text(tgt.to_string()),
-                        weight: 1.0,
-                        metadata: None,
-                    },
-                ));
-            } else {
-                skipped += 1;
-            }
-        } else {
-            skipped += 1;
-        }
-    }
+    let (pairs, skipped) = parse_tatoeba(&data)?;
 
     let imported = pairs.len();
 
@@ -1727,6 +1691,48 @@ pub async fn import_tatoeba(
         skipped,
         total,
     }))
+}
+
+fn parse_tatoeba(data: &[u8]) -> Result<(TrainingBatch, usize), (StatusCode, String)> {
+    let text = std::str::from_utf8(data)
+        .map_err(|e| (StatusCode::BAD_REQUEST, format!("Invalid UTF-8: {}", e)))?;
+
+    let mut pairs: TrainingBatch = Vec::new();
+    let mut skipped = 0;
+
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        FieldLimit::count(
+            "Tatoeba rows",
+            pairs.len() + skipped + 1,
+            FieldLimit::TATOEBA_ROWS,
+        )?;
+        let mut parts = line.split('\t');
+        if let (Some(src), Some(tgt)) = (parts.next(), parts.next()) {
+            let src = src.trim();
+            let tgt = tgt.trim();
+            if !src.is_empty() && !tgt.is_empty() && src.len() >= 2 && tgt.len() >= 2 {
+                pairs.push((
+                    None,
+                    crate::TrainingExample {
+                        input: src.to_string(),
+                        output: ResponseFormat::Text(tgt.to_string()),
+                        weight: 1.0,
+                        metadata: None,
+                    },
+                ));
+            } else {
+                skipped += 1;
+            }
+        } else {
+            skipped += 1;
+        }
+    }
+
+    Ok((pairs, skipped))
 }
 
 #[cfg(test)]
@@ -2877,5 +2883,88 @@ mod settings_transaction_tests {
                 assert_eq!(settings(&reopened), expected);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tatoeba_tests {
+    use super::*;
+    use crate::web::state::AppState;
+    use axum::{body::Body, extract::FromRequest, http::Request};
+
+    async fn upload(
+        state: &SharedState,
+        data: &[u8],
+    ) -> Result<Json<TatoebaImportResponse>, (StatusCode, String)> {
+        let mut body = b"--fixture\r\nContent-Disposition: form-data; name=\"file\"; filename=\"pairs.tsv\"\r\nContent-Type: text/plain\r\n\r\n".to_vec();
+        body.extend_from_slice(data);
+        body.extend_from_slice(b"\r\n--fixture--\r\n");
+        let request = Request::post("/api/import/tatoeba")
+            .header("content-type", "multipart/form-data; boundary=fixture")
+            .body(Body::from(body))
+            .unwrap();
+        import_tatoeba(
+            State(state.clone()),
+            Multipart::from_request(request, &()).await.unwrap(),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn tatoeba_upload_keeps_column_and_error_order() {
+        let (_directory, state) = AppState::for_tests(&[]);
+        let Json(reply) = upload(&state, "\n # ignored\r\n 東京 \t Grüße \tunused\r\nshort\t\tignored\nq\tvalid\n\télève\tbonjour\nxx\t yy \t\tother\n".as_bytes()).await.unwrap();
+        assert_eq!(
+            serde_json::to_string(&reply).unwrap(),
+            r#"{"success":true,"imported":3,"skipped":2,"total":3}"#
+        );
+        let rows = state
+            .read()
+            .await
+            .db
+            .training_data_in_insertion_order()
+            .unwrap();
+        let pairs = rows
+            .iter()
+            .map(|row| (row.input.as_str(), row.output_text.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            pairs,
+            [("東京", "Grüße"), ("élève", "bonjour"), ("xx", "yy")]
+        );
+
+        let mut data = b"invalid\n".repeat(200_000);
+        let Json(reply) = upload(&state, &data).await.unwrap();
+        assert_eq!(
+            serde_json::to_string(&reply).unwrap(),
+            r#"{"success":true,"imported":0,"skipped":200000,"total":3}"#
+        );
+        data.extend_from_slice(b"invalid\n");
+        assert_eq!(
+            upload(&state, &data).await.err().unwrap(),
+            (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "Tatoeba rows exceeds 200000 entries".into()
+            )
+        );
+        let len = data.len();
+        data.push(0xff);
+        assert_eq!(
+            upload(&state, &data).await.err().unwrap(),
+            (
+                StatusCode::BAD_REQUEST,
+                format!("Invalid UTF-8: invalid utf-8 sequence of 1 bytes from index {len}")
+            )
+        );
+        assert_eq!(
+            state
+                .read()
+                .await
+                .db
+                .training_data_in_insertion_order()
+                .unwrap()
+                .len(),
+            3
+        );
     }
 }
