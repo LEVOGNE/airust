@@ -6,6 +6,7 @@ In preparation; details in the [validation record](docs/validation-0.6.19/README
 
 - **`SourceFingerprint::from_reader` rejects a reader that reports more bytes than its buffer holds (`documents`).** Such a reader made the call panic; it now returns an I/O error. Readers that keep the `Read` contract, such as files, are unaffected.
 - **The MCP server keeps at most the allowed entries while reading a knowledge file (`mcp`).** A file with more entries than `max_entries` was decoded completely before it was rejected. For 100,000 entries and a limit of 10,000 the peak heap falls from 14.1 MB to 4.2 MB. Every error and its precedence are unchanged.
+- **`SqliteStore::set_busy_timeout` rejects a timeout SQLite cannot represent (`sqlite-storage`).** A duration above `i32::MAX` milliseconds made the call panic inside the SQLite binding; it is now a configuration error.
 
 ## 0.6.18 — unreleased
 
