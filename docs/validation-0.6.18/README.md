@@ -1,10 +1,21 @@
 # AIRust 0.6.18 validation record (in preparation)
 
-0.6.18 follows 0.6.17. It collects changes from the read-only scan `RESTSCAN2` by the analysis agent (on `865a8d8`, with the `HYBRIDCTX3` pass up to `a6af5c5` taken into account), under the owner's decision authority of 2026-11-30. No change has been adopted yet.
+0.6.18 follows 0.6.17. It collects changes from the read-only scan `RESTSCAN2` by the analysis agent (on `865a8d8`, with the `HYBRIDCTX3` pass up to `a6af5c5` taken into account), under the owner's decision authority of 2026-11-30. No public item is added, removed or changed, and no stored format changes.
 
 Each change needs a deterministic count in separately built programs (A the base, A2 a separately compiled copy that must count the same, B the change), a test of its own contract that already passes on the base, and a deliberately wrong variant that the new test rejects. A candidate that makes any case worse in requested bytes or peak heap is closed without adoption.
 
-Assigned in this order: `CTXOPTS1` (rank 1: `ContextAssembler::query` clones the search options of all three modes and then replaces their context with the computed scope), `FUZZYROWS1` (rank 2: `bounded_distance` sizes both rows by its second argument), `CTXEXCERPT1` (rank 3: excerpt trimming normalizes the same word once per query term; count first). The local-reranker result vector stays a note until a count shows a gain.
+| Change | Commit | Count (A = A2 → B) | Evidence |
+| --- | --- | --- | --- |
+| Context assembly builds its ranker options with the effective scope (`CTXOPTS1`) | `8241726` | 1,024 filter IDs with large metadata: per mode 1,024 ID copies and 8,197 metadata bytes fewer; peak heap lexical 195,759 → 132,946 bytes, semantic 195,767 → 131,484, hybrid unchanged at 200,045; 42 cases byte-identical | [ctxopts1](evidence-2026-12-10/ctxopts1/handover.de.md) |
+| Bounded fuzzy distance sizes its rows by the shorter string (`FUZZYROWS1`) | `56cae41` | 128 against 192 characters in `MatchAgent`: peak heap 5,216 → 4,192 bytes; `match_controlled` already did this and counts the same; 36 cases with equal hits and score bits | [fuzzyrows1](evidence-2026-12-10/fuzzyrows1/handover.de.md) |
+
+Both option types are rebuilt from a complete struct literal, so a field added later cannot be forgotten without a compile error. The distance is symmetric; its new test compares both argument orders against the unbounded reference for multi-byte text at the limits 0, one below, exact and one above.
+
+Counted, change assigned: `CTXEXCERPT1` (rank 3). For a text of 6,001 words with the match at its end, trimming an excerpt calls the normalization iterator 6,001 times for one query term and 192,001 times for 32 terms; the peak heap of the whole request is 2,527 bytes in both cases ([base count](evidence-2026-12-10/ctxexcerpt1/handover.de.md)). The change may normalize each word once, provided that no case and no peak gets worse and the first matching word start stays the same.
+
+## Checks
+
+The release gates run fresh on the release commit. On the branch so far: each adopted change passed its own quick run on its own commit (hand-overs).
 
 ## Known limits
 

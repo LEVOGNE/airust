@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.18 — unreleased
+
+In preparation; details in the [validation record](docs/validation-0.6.18/README.md).
+
+- **Context assembly copies its filter once per query (`context-assembly`).** `ContextAssembler::query` cloned the search options of the chosen mode, including their own filter, and then replaced that filter with the effective scope. With 1,024 filter IDs the lexical and semantic modes peak at about 132,000 instead of 196,000 bytes. Bundles, errors, progress and cancellation are unchanged.
+- **Fuzzy matching sizes its work rows by the shorter text.** `MatchAgent` with the fuzzy strategy allocated two rows of the candidate's length even when the query was shorter. Distances, limits and rankings are unchanged.
+
 ## 0.6.17 — unreleased
 
 In preparation; details in the [validation record](docs/validation-0.6.17/README.md).
