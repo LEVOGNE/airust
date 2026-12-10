@@ -3,10 +3,10 @@ use axum::{
     extract::Extension,
     response::IntoResponse,
 };
-use serde::{Deserialize, Serialize};
+use serde::{ser::SerializeMap, Deserialize, Serialize, Serializer};
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use tokio::sync::{broadcast, mpsc, Mutex};
 
 const MAX_HISTORY: usize = 500;
@@ -79,14 +79,67 @@ pub async fn ws_console(
         .on_upgrade(move |socket| handle_socket(socket, console))
 }
 
+static JSON_KEEPS_INSERTION_ORDER: LazyLock<bool> = LazyLock::new(|| {
+    // Match the ordering of json! even if a consumer enables serde_json/preserve_order.
+    let mut keys = serde_json::Map::new();
+    keys.insert("b".into(), serde_json::Value::Null);
+    keys.insert("a".into(), serde_json::Value::Null);
+    keys.keys().next().is_some_and(|key| key == "b")
+});
+
+struct ConsoleEntry<'a>(&'a LogEntry);
+
+impl Serialize for ConsoleEntry<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if *JSON_KEEPS_INSERTION_ORDER {
+            return self.0.serialize(serializer);
+        }
+        let mut map = serializer.serialize_map(Some(3))?;
+        map.serialize_entry("level", &self.0.level)?;
+        map.serialize_entry("message", &self.0.message)?;
+        map.serialize_entry("timestamp", &self.0.timestamp)?;
+        map.end()
+    }
+}
+
+struct ConsoleHistory<'a>(&'a VecDeque<LogEntry>);
+
+impl Serialize for ConsoleHistory<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.iter().map(ConsoleEntry))
+    }
+}
+
+enum ConsoleFrame<'a> {
+    History(&'a VecDeque<LogEntry>),
+    Log(&'a LogEntry),
+}
+
+impl Serialize for ConsoleFrame<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let kind = match self {
+            Self::History(_) => "history",
+            Self::Log(_) => "log",
+        };
+        let mut map = serializer.serialize_map(Some(2))?;
+        if *JSON_KEEPS_INSERTION_ORDER {
+            map.serialize_entry("type", kind)?;
+        }
+        match self {
+            Self::History(entries) => map.serialize_entry("entries", &ConsoleHistory(entries))?,
+            Self::Log(entry) => map.serialize_entry("entry", &ConsoleEntry(entry))?,
+        }
+        if !*JSON_KEEPS_INSERTION_ORDER {
+            map.serialize_entry("type", kind)?;
+        }
+        map.end()
+    }
+}
+
 async fn handle_socket(mut socket: WebSocket, console: ConsoleState) {
     {
         let hist = console.history.lock().await;
-        let entries: Vec<&LogEntry> = hist.iter().collect();
-        if let Ok(json) = serde_json::to_string(&serde_json::json!({
-            "type": "history",
-            "entries": entries,
-        })) {
+        if let Ok(json) = serde_json::to_string(&ConsoleFrame::History(&hist)) {
             let _ = socket.send(Message::Text(json)).await;
         }
     }
@@ -96,10 +149,7 @@ async fn handle_socket(mut socket: WebSocket, console: ConsoleState) {
     loop {
         tokio::select! {
             Ok(entry) = rx.recv() => {
-                if let Ok(json) = serde_json::to_string(&serde_json::json!({
-                    "type": "log",
-                    "entry": entry,
-                })) {
+                if let Ok(json) = serde_json::to_string(&ConsoleFrame::Log(&entry)) {
                     if socket.send(Message::Text(json)).await.is_err() {
                         break;
                     }
@@ -207,4 +257,36 @@ async fn handle_console_command(command: &str, console: &ConsoleState) {
             ),
         )
         .await;
+}
+
+#[cfg(test)]
+mod serialization_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn console_frames_match_json_value_field_order_and_escaping() {
+        let entry = LogEntry {
+            timestamp: "12:01:02".into(),
+            level: "warn".into(),
+            message: "Grüße 東京 \"\\\r\n\t\0".into(),
+        };
+        let mut history = VecDeque::new();
+        for first in [true, false] {
+            let entries: Vec<_> = history.iter().collect();
+            let wire = serde_json::to_string(&ConsoleFrame::History(&history)).unwrap();
+            assert_eq!(
+                wire,
+                serde_json::to_string(&json!({"type":"history","entries":entries})).unwrap()
+            );
+            if first {
+                history.push_back(entry.clone());
+            }
+        }
+        let wire = serde_json::to_string(&ConsoleFrame::Log(&entry)).unwrap();
+        assert_eq!(
+            wire,
+            serde_json::to_string(&json!({"type":"log","entry":entry})).unwrap()
+        );
+    }
 }
