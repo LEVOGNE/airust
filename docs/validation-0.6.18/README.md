@@ -11,13 +11,14 @@ Each change needs a deterministic count in separately built programs (A the base
 
 Both option types are rebuilt from a complete struct literal, so a field added later cannot be forgotten without a compile error. The distance is symmetric; its new test compares both argument orders against the unbounded reference for multi-byte text at the limits 0, one below, exact and one above.
 
-Counted, change assigned: `CTXEXCERPT1` (rank 3). For a text of 6,001 words with the match at its end, trimming an excerpt calls the normalization iterator 6,001 times for one query term and 192,001 times for 32 terms; the peak heap of the whole request is 2,527 bytes in both cases ([base count](evidence-2026-12-10/ctxexcerpt1/handover.de.md)). The change may normalize each word once, provided that no case and no peak gets worse and the first matching word start stays the same.
+Excerpt trimming normalizes each word once for all query terms (`CTXEXCERPT1`, `ae6d95c`). The base count showed the cost: for a text of 6,001 words with the match at its end, the normalization iterator ran 6,001 times for one query term and 192,001 times for 32 terms ([base count](evidence-2026-12-10/ctxexcerpt1/handover.de.md)). The terms are now a sorted list that is narrowed byte by byte while a word is normalized once: 6,001 calls for 32 terms, 5,677 instead of 6,893 bytes requested, peak heap unchanged at 2,527 bytes; with the match at the start one call as before. All 20 outputs of A, A2 and B are byte-identical and no case is worse ([hand-over](evidence-2026-12-10/ctxexcerpt1/change/handover.de.md), [oracle](evidence-2026-12-10/ctxexcerpt1/change/oracle.de.md)). The analysis agent's test pins the first matching word in text order (a term that sorts later but occurs earlier) and exact UTF-8 bounds. The lead developer added a test for terms that are prefixes of each other (`4cb59f5`): it passes on the code before the change and fails for two deliberately wrong variants of the narrowing; its first draft did not reach the excerpt search for the negative cases and was corrected before it was counted.
 
 ## Checks
 
 The release gates run fresh on the release commit. On the branch so far:
 
 - Quick candidate run `20261210T221554Z-3b0ac87c` on `66b6c95` (with `CTXOPTS1` and `FUZZYROWS1`): format, Clippy, 279 default and 1,097 all-feature tests, contracts, test control and PDF backend, every check executed in this fresh checkout; without an earlier run record no risk-triggered short run was selected.
+- Quick candidate run `20261210T222947Z-8547a60c` on `c94832c` (with `CTXEXCERPT1` and the prefix-term test; the later commit adds documentation only): format, Clippy, 279 default and 1,099 all-feature tests and contracts; test control and PDF backend reused.
 - Each adopted change passed its own quick run on its own commit (hand-overs).
 
 ## Known limits
