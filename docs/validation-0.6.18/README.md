@@ -15,7 +15,10 @@ Counted, change assigned: `CTXEXCERPT1` (rank 3). For a text of 6,001 words with
 
 ## Checks
 
-The release gates run fresh on the release commit. On the branch so far: each adopted change passed its own quick run on its own commit (hand-overs).
+The release gates run fresh on the release commit. On the branch so far:
+
+- Quick candidate run `20261210T221554Z-3b0ac87c` on `66b6c95` (with `CTXOPTS1` and `FUZZYROWS1`): format, Clippy, 279 default and 1,097 all-feature tests, contracts, test control and PDF backend, every check executed in this fresh checkout; without an earlier run record no risk-triggered short run was selected.
+- Each adopted change passed its own quick run on its own commit (hand-overs).
 
 ## Known limits
 
