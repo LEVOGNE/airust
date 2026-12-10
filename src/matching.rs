@@ -16,7 +16,8 @@ pub(crate) fn bounded_distance(a: &str, b: &str, limit: usize) -> Option<usize> 
     if b.is_empty() {
         return (a.len() <= limit).then_some(a.len());
     }
-    let limit = limit.min(a.len().max(b.len()));
+    let (a, b) = if a.len() < b.len() { (b, a) } else { (a, b) };
+    let limit = limit.min(a.len());
     let unreachable = limit + 1;
     let mut previous = vec![unreachable; b.len() + 1];
     let mut current = vec![unreachable; b.len() + 1];
@@ -166,6 +167,34 @@ mod bounded_tests {
             }
         }
         assert_eq!(bounded_distance("a", "bbb", usize::MAX), Some(3));
+    }
+
+    #[test]
+    fn asymmetric_multibyte_distance_respects_the_cap_in_both_orders() {
+        for (left, right) in [
+            ("", "🦀"),
+            ("café", "café"),
+            ("🦀é", "x🦀éx"),
+            ("界a", "世界🌍bb"),
+            ("aa界", "bbbb🦀🦀"),
+        ] {
+            let distance = levenshtein_distance(left, right);
+            for (a, b) in [(left, right), (right, left)] {
+                for maximum in [0, distance.saturating_sub(1), distance, distance + 1] {
+                    let expected = (distance <= maximum).then_some(distance);
+                    assert_eq!(
+                        bounded_distance(a, b, maximum),
+                        expected,
+                        "{a:?} {b:?} {maximum}"
+                    );
+                    #[cfg(feature = "execution")]
+                    assert_eq!(
+                        distance_checked(a, b, Some(maximum), &mut || Ok::<_, ()>(())).unwrap(),
+                        expected
+                    );
+                }
+            }
+        }
     }
 
     #[test]
