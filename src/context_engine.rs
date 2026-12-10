@@ -370,8 +370,12 @@ impl<'a> ContextAssembler<'a> {
         let mut fallback_reason = None;
         let seeds: Vec<_> = match options.mode {
             ContextMode::Lexical => {
-                let mut search = options.lexical.clone();
-                search.context = Some(scope.clone());
+                let search = SearchOptions {
+                    limit: options.lexical.limit,
+                    algorithm: options.lexical.algorithm,
+                    bm25: options.lexical.bm25,
+                    context: Some(scope.clone()),
+                };
                 self.lexical
                     .search_with_options(query, &search)
                     .into_iter()
@@ -392,7 +396,7 @@ impl<'a> ContextAssembler<'a> {
             ContextMode::Semantic => {
                 let index = self.semantic.ok_or(ContextError::MissingSemanticIndex)?;
                 let provider = provider.ok_or(ContextError::MissingProvider)?;
-                let search = options.semantic.clone().with_context(scope.clone());
+                let search = options.semantic.for_context(scope.clone());
                 let results = index.search(query, provider, &search)?;
                 semantic_used = !index.is_empty() && search.limit() > 0;
                 results
@@ -414,7 +418,7 @@ impl<'a> ContextAssembler<'a> {
             ContextMode::Hybrid => {
                 let index = self.semantic.ok_or(ContextError::MissingSemanticIndex)?;
                 let provider = provider.ok_or(ContextError::MissingProvider)?;
-                let search = options.hybrid.clone().with_context(scope.clone());
+                let search = options.hybrid.for_context(scope.clone());
                 let outcome = index.hybrid_search(query, provider, &search)?;
                 semantic_used = outcome.semantic_used();
                 fallback_reason = outcome.fallback_reason().map(str::to_owned);

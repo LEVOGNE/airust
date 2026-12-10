@@ -521,3 +521,32 @@ fn empty_bundle_preserves_every_field_and_does_not_open_inputs() {
         assert_eq!(results[0], results[1]);
     }
 }
+
+#[test]
+fn three_rankers_receive_the_intersected_scope_before_selecting_hits() {
+    let (index, mut provider) = semantic();
+    let scope = || Context::new().with_entry("other");
+    let ranker = || Context::new().with_entry("other").with_entry("car");
+    let assembler = ContextAssembler::from_semantic(&index);
+    for options in [
+        ContextOptions::new(1, 100)
+            .with_scope(scope())
+            .with_lexical(SearchOptions {
+                limit: 1,
+                context: Some(ranker()),
+                ..SearchOptions::default()
+            }),
+        ContextOptions::new(1, 100)
+            .with_scope(scope())
+            .with_semantic(SemanticSearchOptions::new(1).with_context(ranker())),
+        ContextOptions::new(1, 100)
+            .with_scope(scope())
+            .with_hybrid(HybridSearchOptions::new(1).with_context(ranker())),
+    ] {
+        let bundle = assembler
+            .query("Rust", Some(&mut provider), &options)
+            .unwrap();
+        assert_eq!(ids(&bundle), ["other"]);
+        assert_eq!(bundle.items()[0].references()[0].origin().rank(), Some(1));
+    }
+}

@@ -150,6 +150,24 @@ impl HybridSearchOptions {
         Ok(self)
     }
 
+    #[cfg(feature = "context-assembly")]
+    pub(crate) fn for_context(&self, context: Context) -> Self {
+        Self {
+            #[cfg(feature = "execution")]
+            control: self.control.clone(),
+            limit: self.limit,
+            candidates: self.candidates,
+            algorithm: self.algorithm,
+            bm25: self.bm25,
+            rrf_k: self.rrf_k,
+            lexical_weight: self.lexical_weight,
+            semantic_weight: self.semantic_weight,
+            min_score: self.min_score,
+            failure_policy: self.failure_policy,
+            context: Some(context),
+        }
+    }
+
     pub fn with_context(mut self, context: Context) -> Self {
         self.context = Some(context);
         self
