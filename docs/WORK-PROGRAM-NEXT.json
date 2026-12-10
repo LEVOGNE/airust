@@ -1206,12 +1206,10 @@
       "priority": "P1",
       "category": 2,
       "name": "Read-only pass over input boundaries of the library",
-      "status": "one_fixed_for_0.6.19_one_open",
+      "status": "two_adopted_for_0.6.19",
       "source": "Analysis agent on d982b52 (2026-12-11).",
-      "fixed": "READLEN1 (a2e4961): SourceFingerprint::from_reader returned a panic for a Read adapter that overstates its count; now an InvalidData error, with a test that fails before the fix.",
-      "open": [
-        "McpServer::load_knowledge checks max_entries after decoding the whole file; bounded by the file byte limit; an earlier stop changes error precedence and needs a design."
-      ],
+      "fixed": "READLEN1 (a2e4961): SourceFingerprint::from_reader returned a panic for a Read adapter that overstates its count; now an InvalidData error, with a test that fails before the fix. MCPCOUNT1 (4640bca): load_knowledge keeps at most max_entries + 1 entries while decoding; error precedence pinned by eight files.",
+      "open": [],
       "not_scheduled": [
         "create_ngrams output size (caller-controlled).",
         "Collection limits after iterator consumption (caller-controlled iterator; a delivered-element limit would change the duplicate contract)."
