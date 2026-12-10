@@ -1220,12 +1220,9 @@
       "priority": "P1",
       "category": 2,
       "name": "Read-only pass over input boundaries of the remaining modules and programs",
-      "status": "one_fixed_one_assigned_rest_recorded",
+      "status": "two_fixed_rest_recorded",
       "source": "Analysis agent on work-0.6.19 (2026-12-11).",
-      "fixed": "BUSYMAX1 (a3c0299): SqliteStore::set_busy_timeout returned a panic above i32::MAX milliseconds; now a configuration error.",
-      "assigned": [
-        "ARGSOS1: airust, airust-mcp and merge_kb read their arguments with env::args(), which panics on a non-UTF-8 argument on Unix."
-      ],
+      "fixed": "BUSYMAX1 (a3c0299): SqliteStore::set_busy_timeout returned a panic above i32::MAX milliseconds; now a configuration error. ARGSOS1 (9a5b3bc): airust, airust-mcp and merge_kb read arguments with args_os().",
       "open": [
         "Late limits in storage batch, SQLite schema and identity, disk-index IDs, memory and feedback imports, evidence receipts, graph cycle work arrays, PDF loader page text, model worker document count; candidates for the MCPCOUNT1 pattern.",
         "airust and merge_kb read knowledge files and lines without a byte limit."
