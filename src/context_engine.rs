@@ -491,10 +491,10 @@ impl<'a> ContextAssembler<'a> {
         scope: &Context,
         options: &ContextOptions,
     ) -> Result<ContextBundle<'a>, ContextError> {
-        let terms: BTreeSet<_> = tokenize(query)
-            .into_iter()
-            .filter(|term| !is_stopword(term))
-            .collect();
+        let mut terms = tokenize(query);
+        terms.retain(|term| !is_stopword(term));
+        terms.sort_unstable();
+        terms.dedup();
         let mut selection = Selection {
             index: self.lexical,
             #[cfg(feature = "provenance")]
@@ -566,7 +566,7 @@ struct Selection<'a, 'o> {
     provenance: Option<&'a crate::provenance::ProvenanceStore>,
     options: &'o ContextOptions,
     scope: &'o Context,
-    terms: BTreeSet<String>,
+    terms: Vec<String>,
     content: BTreeMap<&'a str, usize>,
     seen: BTreeSet<&'a str>,
     bundle: ContextBundle<'a>,
@@ -666,7 +666,7 @@ impl<'a> Selection<'a, '_> {
     }
 }
 
-fn excerpt(text: &str, terms: &BTreeSet<String>, cap: usize) -> (usize, usize) {
+fn excerpt(text: &str, terms: &[String], cap: usize) -> (usize, usize) {
     if cap >= text.len() {
         return (0, text.len());
     }
@@ -683,10 +683,7 @@ fn excerpt(text: &str, terms: &BTreeSet<String>, cap: usize) -> (usize, usize) {
         if character.is_alphanumeric() || is_combining_mark(character) {
             word.get_or_insert(offset);
         } else if let Some(start) = word.take() {
-            if terms
-                .iter()
-                .any(|term| normalized_characters(&text[start..offset]).eq(term.chars()))
-            {
+            if contains_normalized_word(terms, &text[start..offset]) {
                 anchor = start;
                 break;
             }
@@ -698,6 +695,29 @@ fn excerpt(text: &str, terms: &BTreeSet<String>, cap: usize) -> (usize, usize) {
     }
     let end = floor_boundary(text, start.saturating_add(cap).min(text.len()));
     (start, end)
+}
+
+fn contains_normalized_word(mut terms: &[String], word: &str) -> bool {
+    if let [term] = terms {
+        return normalized_characters(word).eq(term.chars());
+    }
+
+    let mut offset = 0;
+    for character in normalized_characters(word) {
+        let mut encoded = [0; 4];
+        for &byte in character.encode_utf8(&mut encoded).as_bytes() {
+            // The terms in this slice share the prefix up to offset.
+            let first = terms.partition_point(|term| term.as_bytes().get(offset) < Some(&byte));
+            terms = &terms[first..];
+            let end = terms.partition_point(|term| term.as_bytes().get(offset) == Some(&byte));
+            terms = &terms[..end];
+            if terms.is_empty() {
+                return false;
+            }
+            offset += 1;
+        }
+    }
+    terms.first().is_some_and(|term| term.len() == offset)
 }
 
 fn floor_boundary(text: &str, mut offset: usize) -> usize {

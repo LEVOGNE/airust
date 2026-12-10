@@ -550,3 +550,17 @@ fn three_rankers_receive_the_intersected_scope_before_selecting_hits() {
         assert_eq!(bundle.items()[0].references()[0].origin().rank(), Some(1));
     }
 }
+
+#[test]
+fn excerpt_uses_the_first_matching_word_even_when_its_term_sorts_later() {
+    let text = format!("{} über {}alpha", "界".repeat(12), "世界 ".repeat(20));
+    let index = index(&[("a", &text)]);
+    let assembler = ContextAssembler::new(&index);
+    for query in ["alpha u\u{308}ber", "ÜBER alpha"] {
+        let options = ContextOptions::new(1, 21).with_item_bytes(21);
+        let bundle = assembler.query(query, None, &options).unwrap();
+        let item = &bundle.items()[0];
+        assert_eq!((item.start_byte(), item.end_byte()), (33, 53));
+        assert_eq!(item.text(), "界 über 世界 世");
+    }
+}
