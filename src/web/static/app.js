@@ -730,7 +730,7 @@ class Api {
         this.#bearer = '';
         this.onUnauthorized?.();
       }
-      if (!response.ok) throw this.failure(response.status, data);
+      if (!response.ok) throw this.failure(response.status, data, bearer);
       return data;
     } catch (error) {
       if (error instanceof ApiError) throw error;
@@ -782,10 +782,11 @@ class Api {
     }
   }
 
-  failure(status, data) {
+  failure(status, data, bearer) {
     const error = data && typeof data.error === 'object' && data.error ? data.error : {};
     const fallback = status === 403 ? 'Access denied.' : Api.fallback;
-    return new ApiError(status, error.code || 'http', error.message || fallback, error.fields || {});
+    const message = bearer && typeof error.message === 'string' ? error.message.replaceAll(bearer, '[token]') : error.message;
+    return new ApiError(status, error.code || 'http', message || fallback, error.fields || {});
   }
 }
 

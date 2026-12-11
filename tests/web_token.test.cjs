@@ -148,6 +148,32 @@ test('a later 401 drops the token and never replays a rejected write', async (t)
   assert.equal(fetch.mock.calls[2].arguments[1].headers.Authorization, undefined);
 });
 
+test('status 200 followed by settings 401 drops the token and opens one prompt', async (t) => {
+  const { api, view } = terminal();
+  const fetch = t.mock.method(globalThis, 'fetch', async () => status());
+  await api.verifyToken(valid);
+  fetch.mock.mockImplementation(async (url) => (url.endsWith('/settings') ? denied() : status()));
+  await view.checkAccess();
+  assert.deepEqual(fetch.mock.calls.slice(1).map(({ arguments: [url] }) => url), [origin + '/api/status', origin + '/api/settings']);
+  assert.equal(view.tokenForm.hidden, false);
+  assert.equal(view.commandForm.hidden, true);
+  fetch.mock.mockImplementation(async () => denied());
+  await view.checkAccess();
+  assert.equal(fetch.mock.calls.at(-1).arguments[1].headers.Authorization, undefined);
+  assert.equal(fetch.mock.callCount(), 4);
+});
+
+test('an error text that echoes the token shows a placeholder instead', async (t) => {
+  const { api } = terminal();
+  const fetch = t.mock.method(globalThis, 'fetch', async () => status());
+  await api.verifyToken(valid);
+  fetch.mock.mockImplementation(async () => new Response(`upstream refused Bearer ${valid}, ${valid}`, { status: 502, headers: { 'content-type': 'text/plain' } }));
+  await assert.rejects(api.get('/status'), { status: 502, message: 'upstream refused Bearer [token], [token]' });
+  const error = { code: 'proxy', message: `header ${valid}` };
+  fetch.mock.mockImplementation(async () => Response.json({ error }, { status: 400 }));
+  await assert.rejects(api.get('/status'), { status: 400, code: 'proxy', message: 'header [token]' });
+});
+
 test('403, a network failure and a timeout are reported without a token prompt', async (t) => {
   const { view } = terminal();
   const messages = [];
