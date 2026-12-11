@@ -6,7 +6,7 @@ use std::{fs, process::Command};
 mod server_stop {
     use std::{
         env, fs,
-        io::{BufRead, BufReader, Write},
+        io::{BufRead, BufReader, Read, Write},
         net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
         os::unix::{fs::PermissionsExt, process::ExitStatusExt},
         path::Path,
@@ -15,13 +15,19 @@ mod server_stop {
         time::{Duration, Instant},
     };
 
-    struct Server(Child);
+    struct TestChild(Child);
 
-    impl Drop for Server {
+    impl TestChild {
+        fn kill_and_reap(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+
+    impl Drop for TestChild {
         fn drop(&mut self) {
             if matches!(self.0.try_wait(), Ok(None) | Err(_)) {
-                let _ = self.0.kill();
-                let _ = self.0.wait();
+                self.kill_and_reap();
             }
         }
     }
@@ -103,7 +109,7 @@ mod server_stop {
             .stdout(fs::File::create(&stdout).unwrap())
             .stderr(fs::File::create(&stderr).unwrap());
         drop((main, console));
-        let mut server = Server(start.spawn().unwrap());
+        let mut server = TestChild(start.spawn().unwrap());
         let pid = server.0.id();
         let expected = format!("AIRust web server running at http://localhost:{port}");
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -128,29 +134,47 @@ mod server_stop {
         let state = path.join("server.json");
         let record: serde_json::Value = serde_json::from_slice(&fs::read(&state).unwrap()).unwrap();
         assert_eq!(record["pid"], pid);
-        let mut stop = command(path)
-            .arg("stop")
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        let deadline = Instant::now() + Duration::from_secs(10);
-        while matches!(stop.try_wait(), Ok(None)) {
-            if Instant::now() >= deadline {
-                let _ = stop.kill();
-                let _ = stop.wait();
-                panic!("stop did not return within ten seconds");
-            }
-            thread::sleep(Duration::from_millis(20));
-        }
-        let stopped = stop.wait_with_output().unwrap();
-        assert_eq!(stopped.status.code(), Some(0), "{:?}", stopped.stderr);
-        assert_eq!(
-            stopped.stdout,
-            format!("AIRust stopped (PID: {pid})\n").as_bytes()
+        let mut stop = TestChild(
+            command(path)
+                .arg("stop")
+                .stdin(Stdio::null())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap(),
         );
-        assert!(stopped.stderr.is_empty());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let stopped = loop {
+            match stop.0.try_wait() {
+                Ok(Some(status)) => break status,
+                Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(20)),
+                Ok(None) => {
+                    stop.kill_and_reap();
+                    panic!("stop did not return within ten seconds");
+                }
+                Err(error) => {
+                    stop.kill_and_reap();
+                    panic!("could not query stop process status: {error}");
+                }
+            }
+        };
+        let mut stdout = Vec::new();
+        stop.0
+            .stdout
+            .take()
+            .unwrap()
+            .read_to_end(&mut stdout)
+            .unwrap();
+        let mut stderr = Vec::new();
+        stop.0
+            .stderr
+            .take()
+            .unwrap()
+            .read_to_end(&mut stderr)
+            .unwrap();
+        assert_eq!(stopped.code(), Some(0), "{stderr:?}");
+        assert_eq!(stdout, format!("AIRust stopped (PID: {pid})\n").as_bytes());
+        assert!(stderr.is_empty());
 
         let deadline = Instant::now() + Duration::from_secs(10);
         let status = loop {
