@@ -1243,6 +1243,7 @@ mod response_tests {
         }
     }
 
+    #[cfg(not(miri))]
     #[test]
     fn knowledge_file_import_preserves_accepted_entries_and_search_bytes() {
         let entries = [
