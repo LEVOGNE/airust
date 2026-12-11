@@ -143,7 +143,7 @@ cargo run --locked --features cli --bin airust -- cli query tfidf "What is AIRus
 cargo run --locked --features web --bin airust
 ```
 
-The dashboard is a DOS-style terminal: type `HELP` (or `?`) for its commands, `KB [filter]` to list knowledge, `CLS` to clear the screen, or just ask a question. It listens on `127.0.0.1:7070`, with its console on `127.0.0.1:7071`. `--port 8080` changes them to 8080 and 8081. `--help` lists commands. The dashboard database is `airust.db` in the working directory; preserve a backup when changing an existing installation.
+The dashboard is a DOS-style terminal: type `HELP` (or `?`) for its commands, `KB [filter]` to list knowledge, `CLS` to clear the screen, or just ask a question. It listens on `127.0.0.1:7070`. The server console listens on the next port, `127.0.0.1:7071`, and requires a separate WebSocket client. The terminal includes no console client. `--port 8080` changes the ports to 8080 and 8081. `--help` lists commands. The dashboard database is `airust.db` in the working directory; preserve a backup when changing an existing installation.
 
 Non-loopback operation requires `AIRUST_API_TOKEN`, containing 32..256 ASCII letters, digits, hyphens or underscores. A configured token also protects loopback operation. For example:
 

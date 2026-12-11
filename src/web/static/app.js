@@ -744,11 +744,41 @@ class Api {
 
   async parse(response) {
     if (response.status === 204) return null;
-    if (!(response.headers.get('content-type') || '').includes('application/json')) return null;
+    const type = response.headers.get('content-type') || '';
+    if (!type.includes('application/json')) {
+      if (response.ok || response.status === 401 || !type.startsWith('text/plain')) return null;
+      return { error: { message: await this.errorText(response) } };
+    }
     try {
       return await response.json();
     } catch {
       return null;
+    }
+  }
+
+  async errorText(response) {
+    if (!response.body) return null;
+    const limit = 512;
+    const bytes = new Uint8Array(limit * 4);
+    const reader = response.body.getReader();
+    let length = 0;
+    let complete = false;
+    try {
+      while (length < bytes.length) {
+        const { done, value } = await reader.read();
+        if (done) {
+          complete = true;
+          break;
+        }
+        const chunk = value.subarray(0, bytes.length - length);
+        bytes.set(chunk, length);
+        length += chunk.length;
+      }
+      const text = new TextDecoder().decode(bytes.subarray(0, length), { stream: !complete });
+      return Terminal.prefix(text.trim(), limit);
+    } finally {
+      if (!complete) void reader.cancel().catch(() => {});
+      reader.releaseLock();
     }
   }
 
@@ -780,12 +810,25 @@ class Theme {
   constructor(store) {
     this.store = store;
     this.mode = 'system';
+    this.settingsRevision = 0;
     this.metas = Array.from(document.querySelectorAll('meta[name="theme-color"]'), (meta) => ({
       meta,
       color: meta.getAttribute('content') || '',
       scheme: (meta.getAttribute('media') || '').includes('dark') ? 'dark' : 'light'
     }));
     this.apply(this.store.get('theme', 'system'), false);
+  }
+
+  async loadSettings(api) {
+    const revision = this.settingsRevision;
+    const settings = await api.get('/settings', { key: 'settings' });
+    if (revision === this.settingsRevision) this.applySetting(settings?.theme);
+  }
+
+  applySetting(mode) {
+    if (mode !== 'light' && mode !== 'dark') return;
+    this.settingsRevision += 1;
+    this.apply(mode, false);
   }
 
   apply(mode, save = true) {
@@ -1029,6 +1072,16 @@ class UI {
 }
 
 class Terminal {
+  static prefix(text, limit) {
+    let end = 0;
+    for (const character of text) {
+      if (limit === 0) break;
+      end += character.length;
+      limit -= 1;
+    }
+    return text.slice(0, end);
+  }
+
   static line(text, kind = '') {
     return Dom.el('div', { class: kind ? `dos-line dos-line--${kind}` : 'dos-line', text });
   }
@@ -1179,11 +1232,17 @@ class Shell {
   }
 
   async ask(text) {
+    if (Api.encoder.encode(text).length > 4096) {
+      this.screen.write('ERROR: Query must contain 1 to 4096 bytes.', 'error');
+      return;
+    }
     if (this.chatId === null) {
-      const chat = await this.app.api.post('/chats', { title: text.slice(0, 60) });
+      const chat = await this.app.api.post('/chats', { title: Terminal.prefix(text, 60) });
       this.chatId = chat.id;
     }
     const answer = await this.app.api.post('/query', { input: text, chat_id: this.chatId });
+    const theme = answer.settings_changed?.find((change) => change.key === 'theme');
+    this.app.theme.applySetting(theme?.value);
     this.screen.write(answer.response);
     this.screen.write(`[${answer.agent} ${Math.round(answer.confidence * 100)}%]`, 'meta');
   }
@@ -1223,9 +1282,14 @@ class TerminalView extends View {
   async checkAccess() {
     try {
       await this.app.api.checkAccess();
+      await this.app.theme.loadSettings(this.app.api);
     } catch (error) {
-      if (error.status !== 401) this.screen.write(`ERROR: ${Api.message(error)}`, 'error');
+      this.reportRequestError(error);
     }
+  }
+
+  reportRequestError(error) {
+    if (error.status !== 401) this.screen.write(`ERROR: ${Api.message(error)}`, 'error');
   }
 
   showTokenPrompt() {
@@ -1254,12 +1318,18 @@ class TerminalView extends View {
     this.tokenInput.readOnly = true;
     try {
       await this.app.api.verifyToken(value);
-      this.closeTokenPrompt();
     } catch (error) {
       this.tokenMessage.textContent = error.status === 401 ? 'Invalid API token.' : Api.message(error);
+      return;
     } finally {
       this.tokenPending = false;
       this.tokenInput.readOnly = false;
+    }
+    this.closeTokenPrompt();
+    try {
+      await this.app.theme.loadSettings(this.app.api);
+    } catch (error) {
+      this.reportRequestError(error);
     }
   }
 
@@ -1354,4 +1424,4 @@ class App {
 }
 
 if (typeof module === 'undefined') new App().start();
-else module.exports = { Api, TerminalView };
+else module.exports = { Api, Screen, Shell, TerminalView, Theme };
