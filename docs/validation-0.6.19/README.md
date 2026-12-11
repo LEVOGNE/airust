@@ -25,7 +25,7 @@ Measured and left as they are: the model worker request (76 kB), the graph cycle
 - `RESTSCAN4` found nothing in snapshots, versioning, provenance, learned ranking, quality metrics and gates, and `pdf2kb`.
 - Paths the scan checked without a finding: the MCP transport budget reader, cache import lengths, disk-index page limits and excerpt spans.
 
-A read-only review by the analysis agent compared this record and the changelog with the evidence after the content was frozen (`REVIEW19`): no finding in the product code or the public API, six wordings corrected here, and each of `mcp`, `evidence-freshness` and `feedback` builds alone without a warning. The test cases it proposed were added afterwards and are named under the checks.
+A read-only review by the analysis agent compared this record and the changelog with the evidence after the content was frozen (`REVIEW19`): no finding in the product code or the public API, six wordings corrected here, and each of `mcp`, `evidence-freshness` and `feedback` builds alone without a warning. The test cases it proposed were added afterwards: the lead developer tightened the reader and busy-timeout tests (`92d99a1`), and three import tests cover a multi-byte entry at the MCP entry and file byte limits, `proofs: null` with a wrong checksum in an evidence receipt, and a feedback field named once plainly and once with a JSON escape ([oracle19](evidence-2026-12-11/oracle19/handover.de.md)). All three also pass on the code before the import changes, with identical message bytes.
 
 ## Checks
 
