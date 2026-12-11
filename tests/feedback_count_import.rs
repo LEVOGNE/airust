@@ -168,3 +168,16 @@ fn feedback_count_oracle_preserves_reordered_fields_and_array_arity() {
         );
     }
 }
+
+#[test]
+fn feedback_count_oracle_rejects_an_escaped_duplicate_field() {
+    let input = r#"{"schema_version":1,"revision":0,"events":[],"ev\u0065nts":[]}"#;
+    let duplicate = r#""ev\u0065nts""#;
+    let column = input.find(duplicate).unwrap() + duplicate.len();
+    assert_error(
+        input,
+        FeedbackLimits::new(1, 16 * 1024).unwrap(),
+        Some(Data),
+        &format!("duplicate field `events` at line 1 column {column}"),
+    );
+}

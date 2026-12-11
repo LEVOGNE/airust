@@ -135,3 +135,16 @@ fn evidence_count_oracle_preserves_export_and_fingerprint_at_limit() {
         assert_eq!(receipt.fingerprint().unwrap(), checksum);
     }
 }
+
+#[test]
+fn evidence_count_oracle_checks_null_proofs_before_checksum() {
+    let (input, _) = envelope("", true);
+    let input = input.replacen(r#""proofs":[]"#, r#""proofs":null"#, 1);
+    let column = input.find("null").unwrap() + "null".len();
+    assert_error(
+        &input,
+        &FreshnessOptions::default(),
+        Some(Data),
+        &format!("invalid type: null, expected a sequence at line 1 column {column}"),
+    );
+}

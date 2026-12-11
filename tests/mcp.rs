@@ -1097,3 +1097,36 @@ fn startup_counts_encoded_metadata_and_keeps_error_precedence() {
     entry.metadata = Some(nested);
     assert_eq!(run(entry, 1, total), "metadata depth or node count");
 }
+
+#[test]
+fn knowledge_file_import_preserves_multibyte_text_and_file_byte_limits() {
+    use airust::mcp::McpError;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("knowledge.json");
+    for (text, fits) in [("é🦀", true), ("é🦀x", false)] {
+        let bytes = serde_json::to_vec(&[KnowledgeEntry::new("a", text)]).unwrap();
+        std::fs::write(&path, &bytes).unwrap();
+        let limits = McpLimits {
+            max_entries: 1,
+            max_entry_bytes: 6,
+            max_file_bytes: bytes.len(),
+            ..McpLimits::default()
+        };
+        let result = McpServer::load_knowledge(&path, limits.clone());
+        if fits {
+            assert_eq!(result.unwrap().stats().entries, 1);
+        } else {
+            assert!(matches!(result, Err(McpError::Data("entry text bytes"))));
+        }
+
+        let smaller_file_budget = McpLimits {
+            max_file_bytes: bytes.len() - 1,
+            ..limits
+        };
+        assert!(matches!(
+            McpServer::load_knowledge(&path, smaller_file_budget),
+            Err(McpError::Data("input file bytes"))
+        ));
+    }
+}
