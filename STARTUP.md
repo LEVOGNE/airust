@@ -129,7 +129,7 @@ The supervised command enables bounded import defaults and validates the result 
 ## Use historical training files and agents
 
 ```bash
-cargo run --locked --features cli --bin merge_kb -- source-a.json source-b.json --output /tmp/airust-merged.json
+cargo run --locked --features cli --bin merge_kb -- source-a.json source-b.json --output /tmp/airust-merged.json   # source-a.json and source-b.json stand for your own training files
 cargo run --locked --features cli --bin airust -- cli query simple "What is AIRust?"
 cargo run --locked --features cli --bin airust -- cli query fuzzy "What is AIRust?"
 cargo run --locked --features cli --bin airust -- cli query tfidf "What is AIRust?"
@@ -152,7 +152,7 @@ export AIRUST_API_TOKEN="$(openssl rand -hex 32)"
 cargo run --locked --features web --bin airust
 ```
 
-The browser asks for the token and holds it in page memory. HTTP clients send it as a Bearer authorization header. `AIRUST_ALLOWED_HOSTS` configures explicit expected hosts. Administration is disabled by default; `AIRUST_ENABLE_ADMIN=1` enables filesystem administration, knowledge load/save and destructive console reset within the documented working-directory restrictions; it requires `AIRUST_API_TOKEN`. [Security and operating limits](docs/SECURITY.md).
+HTTP clients send the token as a Bearer authorization header. **Known defect since 0.6.5:** the built-in terminal page does not ask for the token and does not send it, so with `AIRUST_API_TOKEN` set its own requests are answered with HTTP 401; use the terminal without a token on loopback only, or an HTTP client with the header. `AIRUST_ALLOWED_HOSTS` configures explicit expected hosts. Administration is disabled by default; `AIRUST_ENABLE_ADMIN=1` enables filesystem administration, knowledge load/save and destructive console reset within the documented working-directory restrictions; it requires `AIRUST_API_TOKEN`. [Security and operating limits](docs/SECURITY.md).
 
 Background startup uses `-d`; `airust stop` verifies recorded process identity before signaling. `AIRUST_RUNTIME_DIR` selects an absolute private state directory, defaulting to `$HOME/.local/state/airust`. Its Unix mode is `0700`, and insecure or symlink directories are rejected. Use the console's `reset` only when intending to delete its dashboard database.
 
@@ -164,7 +164,7 @@ export AIRUST_API_TOKEN="$(openssl rand -hex 32)"
 docker run --rm -e AIRUST_API_TOKEN -p 127.0.0.1:7070:7070 -p 127.0.0.1:7071:7071 airust:dev
 ```
 
-The image builds the web feature and requires the token for its container listener. These mappings expose it only on the host's loopback interface. Container data needs an explicit persistent volume to survive container removal. Existing host databases, backups and logs are excluded from the build context.
+The image builds the web feature and requires the token for its container listener. These mappings expose it only on the host's loopback interface. Container data needs an explicit persistent volume to survive container removal. The build context excludes `airust.db` with its WAL and SHM files, `backups/` and `*.log`; a database under another name in the project directory is not excluded.
 
 For the full interface, read [the cookbook](docs/API-COOKBOOK.md). Platform and feature commitments are in [SUPPORT.md](docs/SUPPORT.md); historical changes remain in [CHANGELOG.md](CHANGELOG.md).
 

@@ -5,6 +5,7 @@
 In preparation; details in the [validation record](docs/validation-0.6.20/README.md).
 
 - **`airust` reads its server state file once (`cli`, `web`).** The 4 KiB limit of `server.json` was checked before a second, unbounded read; it now applies to the opened file. Messages and exit codes are unchanged.
+- **Documentation corrected against the code.** `STARTUP.md` no longer claims that the web terminal asks for the API token: since 0.6.5 the terminal page does not send it and is refused with HTTP 401 when `AIRUST_API_TOKEN` is set; this is now stated as a known defect. `docs/MCP.md` no longer names `pdf2kb` output as input for `airust-mcp --knowledge`. Smaller statements in the README, quickstart and support page are made exact.
 
 ## 0.6.19 — unreleased
 

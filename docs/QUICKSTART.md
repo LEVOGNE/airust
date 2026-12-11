@@ -2,7 +2,7 @@
 
 This guide goes from an empty directory to a searched record, a returned source passage and an optional MCP connection. Steps 1 to 4 need Rust 1.89 or newer and nothing else: no model, server, database or network service.
 
-Every Rust example on this page is compiled and run by `cargo test --all-features`. Each step also names the example program that the repository checks run.
+Every Rust example on this page is compiled and run by `cargo test --all-features`. Where a step names an example program, the repository checks run it.
 
 ## 1. Install
 
@@ -56,7 +56,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-Search is lexical (BM25 by default). A score ranks results; it is not a probability. A query without a matching word returns an empty list. In a clone of the AIRust repository the same steps run as `cargo run --locked --example core`.
+Search is lexical (BM25 by default). A score ranks results; it is not a probability. A query without a matching word returns an empty list. In a clone of the AIRust repository, `cargo run --locked --example core` runs the same calls on its own four records.
 
 ## 4. Return the source
 

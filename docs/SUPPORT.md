@@ -8,8 +8,8 @@ AIRust keeps a small default lexical library and explicit optional capabilities.
 | --- | --- |
 | Linux on GitHub-hosted `ubuntu-latest` | Default/all-feature tests, strict Clippy/docs, isolated features, Rust 1.89 provider-neutral checks, Rust 1.92 all-target checks and packaging. |
 | macOS on GitHub-hosted `macos-15` (ARM64) | Core, MCP, persistence, reference CLI/stdio, complete feature checks, strict Clippy/docs and packaging. |
-| Local macOS ARM64 reference host (until 2026-11-28) | Explicit model-backed reference evaluation with recorded hardware, runtime, assets, raw results and process RSS. Published size and latency figures come from this host. |
-| Local Linux x86_64 host (since 2026-11-28) | The resource-aware test control: quick suite, fuzzing, Miri and the checks listed in the [0.6.5 validation record](validation-0.6.5/README.md). No model-backed run and no size or latency measurement has been made on this host. |
+| Local macOS ARM64 reference host (until 2026-11-28) | Explicit model-backed reference evaluation with recorded hardware, runtime, assets, raw results and process RSS. Size and latency figures published up to 0.6.9 come from this host. |
+| Local Linux x86_64 host (since 2026-11-28) | The resource-aware test control: quick suite, fuzzing, Miri and the checks listed in the [0.6.5 validation record](validation-0.6.5/README.md). No model-backed run has been made on this host. Since 0.6.10 it also provides measurements, each named in the validation record of its version: for example the `remember` latency of [0.6.10](validation-0.6.10/README.md) and the web binary size and idle memory since [0.6.11](validation-0.6.11/README.md). |
 | Other targets, including Windows | No current CI validation claim. Consumers validate their own target and native integrations. |
 
 Hosted runner labels identify the configured test environment, not a minimum operating-system deployment version. The actual compiler/host and job result belong to that run. A configured job is reported as passed only after its exact-commit run completes.

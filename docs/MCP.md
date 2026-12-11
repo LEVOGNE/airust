@@ -11,7 +11,7 @@ cargo install airust --version 0.6.12 --locked --no-default-features --features 
 airust-mcp --knowledge /absolute/path/knowledge.json
 ```
 
-`--knowledge` accepts the JSON array produced by `Engine::to_json` or `pdf2kb`. Its entries have `id`, `text` and optional `metadata`. AIRust validates the entire collection before serving it. The server does not parse PDFs, import files through a tool or change the input. Old knowledge works, but old entries do not magically acquire document revisions or global text positions.
+`--knowledge` accepts the JSON array produced by `Engine::to_json`. Its entries have `id`, `text` and optional `metadata`. The output of `pdf2kb` is a different format (training examples with `input`, `output` and `weight`) and is not accepted as it is; for PDF content with citations, use a document snapshot and `--document`. AIRust validates the entire collection before serving it. The server does not parse PDFs, import files through a tool or change the input. Old knowledge works, but old entries do not magically acquire document revisions or global text positions.
 
 Alternatively, load exact snapshots created by `DocumentSnapshot::to_json`:
 
@@ -19,7 +19,7 @@ Alternatively, load exact snapshots created by `DocumentSnapshot::to_json`:
 airust-mcp --document /absolute/path/manual-snapshot.json --document /absolute/path/second-snapshot.json
 ```
 
-This indexes each nonblank supplied page as one entry, or one complete entry for a snapshot without a page map. Blank pages remain in the snapshot. A page or nonpaged text exceeding the entry limit is rejected, not silently cut. For custom chunking, construct passage entries and call `McpServer::new(entries, snapshots, limits)` in Rust. `new` registers the snapshots but indexes only the supplied entries. This is an indexing choice, not an access-control boundary: `airust_read_passage` can read any valid range in every registered snapshot. Register only snapshots the client may read. See [the document API](DOCUMENTS.md).
+This indexes each nonblank supplied page as one entry, or one entry for the nonblank text of a snapshot without a page map. Blank pages remain in the snapshot. A page or nonpaged text exceeding the entry limit is rejected, not silently cut. For custom chunking, construct passage entries and call `McpServer::new(entries, snapshots, limits)` in Rust. `new` registers the snapshots but indexes only the supplied entries. This is an indexing choice, not an access-control boundary: `airust_read_passage` can read any valid range in every registered snapshot. Register only snapshots the client may read. See [the document API](DOCUMENTS.md).
 
 Choose `--knowledge` once **or** one or more `--document` options. There is no default filesystem scan. Relative paths resolve from the process directory; absolute paths make client configuration clearer. Files are opened only at startup. Replacing a file later does not mutate the running collection: restart with the intended data.
 
@@ -36,7 +36,7 @@ A client configuration using the common `mcpServers` convention looks like this;
 }
 ```
 
-Use `--document` instead when exact snapshot citations are required. The executable communicates over standard input/output. It opens no listening port. Startup counts and failures go to standard error; failures escape control characters and are capped at 2048 characters; server-mode standard output contains JSON-RPC only. `--help` and `--version` print ordinary CLI output and exit. Stop the server by closing stdin, stopping the client or sending Ctrl-C.
+Use `--document` instead when exact snapshot citations are required. The executable communicates over standard input/output. It opens no listening port. Startup counts and failures go to standard error; failures escape control characters and are cut after 2048 characters of the message before escaping, so the printed text can be longer; server-mode standard output contains JSON-RPC only. `--help` and `--version` print ordinary CLI output and exit. Stop the server by closing stdin, stopping the client or sending Ctrl-C.
 
 ## Public Rust API
 

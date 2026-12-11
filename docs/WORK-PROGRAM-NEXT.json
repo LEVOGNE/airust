@@ -1260,6 +1260,36 @@
       ],
       "next": "Owner decides; the lead developer recommends file limits for regular files only, so that pipes keep working, and the server.json check at the opened handle, which changes no accepted input.",
       "adopted": "STATEFILE1 (eced826) for 0.6.20: server.json read through one opened handle with the existing 4 KiB limit; no accepted input changes."
+    },
+    {
+      "id": "DOCSCAN1",
+      "priority": "P1",
+      "category": 5,
+      "name": "Entry documents checked against the code",
+      "status": "wording_corrected_for_0.6.20_one_defect_open",
+      "source": "Analysis agent, read-only on work-0.6.20 (2026-12-11); the two main findings were re-read by the lead developer.",
+      "corrected": [
+        "docs/MCP.md said --knowledge accepts pdf2kb output; pdf2kb writes training examples, which the MCP import rejects.",
+        "STARTUP.md said the browser asks for the API token; the terminal page of 0.6.5 and later never sends it (see WEBTOKEN1).",
+        "README and quickstart called the core example 'the same program'; it uses its own four records.",
+        "docs/SUPPORT.md said the Linux host has no size or latency measurement; it has since 0.6.10.",
+        "MCP error cap, snapshot wording, Docker build-context exclusions and merge_kb placeholders made exact."
+      ],
+      "not_changed": [
+        "docs/API-COOKBOOK.md names its version; the version step updates it.",
+        "docs/MCP.md line on a validator that still sends initialize 2025-11-25: historical record, left."
+      ],
+      "conditional": "Docker start needs ps in the runtime image; the base image was not inspected."
+    },
+    {
+      "id": "WEBTOKEN1",
+      "priority": "P1",
+      "category": 2,
+      "name": "The web terminal does not send the configured API token",
+      "status": "defect_confirmed_design_assigned",
+      "observed": "Since the terminal of 0.6.5 (84dc0dd), src/web/static/app.js sends only the CSRF header; src/web/security.rs requires a Bearer header for /api/ and a token subprotocol for the console when AIRUST_API_TOKEN is set. With a token the page's own requests get HTTP 401, and non-loopback operation requires a token, so the terminal is usable on loopback without a token only.",
+      "until_fixed": "STARTUP.md states the defect from 0.6.20 on; the wrong sentence is in the documents of 0.6.5 to 0.6.19.",
+      "constraints": "No browser exists on the test host; any fix needs a test that does not depend on one."
     }
   ],
   "next_action": "0.6.5 to 0.6.11 are published and closed. 0.6.12 passed every check on f95a6c0 that can run before publication; its publication waits for a crates.io token that may publish airust-pdf-backend 0.3.6 (the vault token gets 403 for it). 0.6.13: the candidate checks on work-0.6.13 are complete for 673ed49/9de8ed6 (see docs/SESSION-HANDOFF.md and docs/validation-0.6.13/README.md); these historical runs need not be repeated. The later fix UTF8TRUNC1 (4acf7d5) has its own quick runs; the release gates run fresh on the release commit. Next, after the token: publish backend 0.3.6 and 0.6.12, merge master into work-0.6.13, release commit with the version step, the final gates of docs/validation-0.6.13/RELEASE.md, publication and the registry checks. 0.6.14 (work-0.6.14) and 0.6.15 (work-0.6.15) are frozen, with their candidate checks recorded in their validation records. 0.6.16 (work-0.6.16) holds eight WEBSCAN2 changes and is frozen; its deep checks follow. Each version is published only after the previous one, with fresh gates on its own release commit after master is merged in. 0.6.17 (work-0.6.17) collects TESTSCOPE1, MATCHFIRST1, COVERSCOPE1, CURATEJSON1 and SETTX1; IDEALDCG1, MCPBIND1, FEEDBACKIDS1, BOTVECORDER1 and FUZZDATASET1 are adopted, CTXFORMAT1 and TOOLNAME1 closed; the analysis agent is out of credits. WEBSCAN2 ranks 6 and 8 stay open. OPT06 step 3 waits for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
