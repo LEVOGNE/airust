@@ -1222,10 +1222,14 @@
       "name": "Read-only pass over input boundaries of the remaining modules and programs",
       "status": "two_fixed_rest_recorded",
       "source": "Analysis agent on work-0.6.19 (2026-12-11).",
-      "fixed": "BUSYMAX1 (a3c0299): SqliteStore::set_busy_timeout returned a panic above i32::MAX milliseconds; now a configuration error. ARGSOS1 (9a5b3bc): airust, airust-mcp and merge_kb read arguments with args_os().",
+      "fixed": "BUSYMAX1 (a3c0299): SqliteStore::set_busy_timeout returned a panic above i32::MAX milliseconds; now a configuration error. ARGSOS1 (9a5b3bc): airust, airust-mcp and merge_kb read arguments with args_os(). RETAINSEQ1 (ad79eb4): evidence receipts and feedback ledgers bound retained items while decoding, one decoder in src/input.rs shared with the MCP import.",
       "open": [
-        "Late limits in storage batch, SQLite schema and identity, disk-index IDs, memory and feedback imports, evidence receipts, graph cycle work arrays, PDF loader page text, model worker document count; candidates for the MCPCOUNT1 pattern.",
-        "airust and merge_kb read knowledge files and lines without a byte limit."
+        "MemoryStore::from_json_with_limits (14.1 MB for ten times max_records): the limit follows two other checks; needs a design.",
+        "airust and merge_kb read knowledge files and lines without a byte limit.",
+        "SQLite schema and identity, disk-index IDs, PDF loader page text: not counted."
+      ],
+      "not_scheduled": [
+        "Model worker request (76 kB), graph cycle search (170 kB), storage put above the batch budget (82 kB)."
       ]
     }
   ],
