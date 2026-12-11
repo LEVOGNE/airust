@@ -12,7 +12,7 @@ Two reports of the analysis agent describe changes of visible behaviour and are 
 
 ## Checks
 
-The release gates run fresh on the release commit.
+The release gates run fresh on the release commit. On the branch so far: quick candidate run `20261211T013854Z-50432b0c` on `d4724ab` (with `STATEFILE1`): format, Clippy, 279 default and 1,120 all-feature tests, contracts, test control and PDF backend, every check executed in this fresh checkout.
 
 ## Known limits
 
