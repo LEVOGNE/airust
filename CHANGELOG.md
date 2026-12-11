@@ -6,6 +6,7 @@ In preparation; details in the [validation record](docs/validation-0.6.20/README
 
 - **`airust` reads its server state file once (`cli`, `web`).** The 4 KiB limit of `server.json` was checked before a second, unbounded read; it now applies to the opened file. Messages and exit codes are unchanged.
 - **Web terminal: works again with a configured API token.** Since 0.6.5 the terminal page did not send `AIRUST_API_TOKEN`, so with a token, and therefore for every use beyond loopback, its own requests were refused with HTTP 401. It now asks for the token in a masked line, keeps it in page memory and sends it with its API requests. Without a token nothing changes except one status request at start. Not yet checked in a real browser.
+- **Web terminal: questions with emoji or many non-ASCII characters, error texts and the stored theme.** Since 0.6.5 a first question could fail because its chat title was cut inside an emoji; a question that fitted into the field but exceeded 4,096 bytes was refused and left an empty chat; plain-text errors of the server were replaced by a generic message; and `/settings light` reported success without changing the page. All four are corrected in the page; the server is unchanged. Not yet checked in a real browser.
 - **Documentation corrected against the code.** `docs/MCP.md` no longer names `pdf2kb` output as input for `airust-mcp --knowledge`. Smaller statements in the README, quickstart and support page are made exact.
 
 ## 0.6.19 — unreleased
