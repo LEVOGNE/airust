@@ -1113,9 +1113,8 @@
       "source": "Analysis agent on 8803fe3 (2026-12-04); effects derived from the code, unmeasured.",
       "result": "Report docs/validation-0.6.16/evidence-2026-12-04/webscan2/WEBSCAN2-8803fe3.md: one correctness finding (UTF8TRUNC1, fixed in 0.6.13), eight copy candidates and four paths with single commits.",
       "adopted": "For 0.6.16 with deterministic counts against A and A2: PDFUPLOAD1 (rank 1), CHATCTX1 (2), PROCBIN1 (3), BOTIDF1 (4), BOTKB1 (5), PAIRHASH1 (7); DELTX1 and CHATTX1 from the single-commit paths, each a decided change of the failure behaviour (no partial records). Record: docs/validation-0.6.16/README.md.",
-      "open": [
-        "Rank 6 adopted for 0.6.18 as TATOEBA1 (cd65dae); rank 8 as WSCONSOLE1 (1358163); the settings transaction as SETTX1 in 0.6.17."
-      ]
+      "adopted_later": "Rank 6 for 0.6.18 as TATOEBA1 (cd65dae), rank 8 as WSCONSOLE1 (1358163), the settings transaction as SETTX1 in 0.6.17.",
+      "open": []
     },
     {
       "id": "RESTSCAN1",
@@ -1196,7 +1195,7 @@
       "name": "Second read-only scan of the remaining library modules",
       "status": "three_adopted_for_0.6.18",
       "source": "Analysis agent on 865a8d8 (reported 2026-12-10); effects derived from the code, unmeasured.",
-      "open": [
+      "set_aside": [
         "RERANKVEC1 counted (16,384 -> 8,192 bytes for 1,024 scores, after inference) and set aside: needs an internal marker value for a gain that inference dwarfs."
       ],
       "adopted": "CTXOPTS1 (8241726), FUZZYROWS1 (56cae41), CTXEXCERPT1 (ae6d95c, prefix-term test 4cb59f5); record docs/validation-0.6.18/README.md."
@@ -1250,7 +1249,7 @@
       "name": "Byte limits for files and input lines in airust and merge_kb",
       "status": "report_done_waiting_for_owner",
       "source": "Analysis agent, read-only report on work-0.6.19 (2026-12-11).",
-      "today": "airust and merge_kb load knowledge files through the unbounded KnowledgeBase::load; airust reads 17 kinds of interactive lines without a byte limit; server.json has a 4 KiB check before a second, unbounded read by path.",
+      "today": "airust and merge_kb load knowledge files through the unbounded KnowledgeBase::load; airust reads 17 kinds of interactive lines without a byte limit; server.json had a 4 KiB check before a second, unbounded read by path when the report was written (fixed by STATEFILE1).",
       "proposal": "64 MiB per knowledge file as in the web terminal, raised with --max-file-mib up to 256; input lines of 4,096 bytes (questions, choices, paths) and 1 MiB (training texts), raised with --max-line-bytes.",
       "visible_changes": [
         "A valid knowledge file above 67,108,864 bytes is rejected with 'input exceeds byte limit' unless the option raises the limit.",
@@ -1258,21 +1257,21 @@
         "A source whose length changes while it is read is rejected.",
         "An interactive line above its limit ends the dialogue with exit code 1."
       ],
-      "next": "Owner decides; the lead developer recommends file limits for regular files only, so that pipes keep working, and the server.json check at the opened handle, which changes no accepted input.",
-      "adopted": "STATEFILE1 (eced826) for 0.6.20: server.json read through one opened handle with the existing 4 KiB limit; no accepted input changes."
+      "next": "Owner decides; the lead developer recommends file limits for regular files only, so that pipes keep working. The server.json check at the opened handle is done (STATEFILE1).",
+      "adopted": "STATEFILE1 (eced826) for 0.6.20: server.json read through one opened handle with the existing 4 KiB limit; no accepted input changes. STATEFILE2 (151c7ce, picked as 4d8ce6d, port variables 0aa6506) adds a test that stops a running server; STOPTEST1 is its open rest."
     },
     {
       "id": "DOCSCAN1",
       "priority": "P1",
       "category": 5,
       "name": "Entry documents checked against the code",
-      "status": "wording_corrected_for_0.6.20_one_defect_open",
+      "status": "wording_corrected_for_0.6.20_browser_acceptance_open",
       "source": "Analysis agent, read-only on work-0.6.20 (2026-12-11); the two main findings were re-read by the lead developer.",
       "corrected": [
         "docs/MCP.md said --knowledge accepts pdf2kb output; pdf2kb writes training examples, which the MCP import rejects.",
-        "STARTUP.md said the browser asks for the API token; the terminal page of 0.6.5 and later never sends it (see WEBTOKEN1).",
+        "STARTUP.md said the browser asks for the API token; the terminal page of 0.6.5 to 0.6.19 never sent it. Fixed for 0.6.20 as WEBTOKEN1 (a8011a3); acceptance in a real browser is open.",
         "README and quickstart called the core example 'the same program'; it uses its own four records.",
-        "docs/SUPPORT.md said the Linux host has no size or latency measurement; it has since 0.6.10.",
+        "docs/SUPPORT.md said the Linux host has no size or latency measurement; it has since 0.6.6 (74fc136).",
         "MCP error cap, snapshot wording, Docker build-context exclusions and merge_kb placeholders made exact."
       ],
       "not_changed": [
@@ -1287,8 +1286,8 @@
       "category": 2,
       "name": "The web terminal does not send the configured API token",
       "status": "fixed_for_0.6.20_browser_acceptance_open",
-      "observed": "Since the terminal of 0.6.5 (84dc0dd), src/web/static/app.js sends only the CSRF header; src/web/security.rs requires a Bearer header for /api/ and a token subprotocol for the console when AIRUST_API_TOKEN is set. With a token the page's own requests get HTTP 401, and non-loopback operation requires a token, so the terminal is usable on loopback without a token only.",
-      "constraints": "No browser exists on the test host; any fix needs a test that does not depend on one.",
+      "observed": "Before a8011a3: since the terminal of 0.6.5 (84dc0dd), src/web/static/app.js sends only the CSRF header; src/web/security.rs requires a Bearer header for /api/ and a token subprotocol for the console when AIRUST_API_TOKEN is set. With a token the page's own requests get HTTP 401, and non-loopback operation requires a token, so the terminal is usable on loopback without a token only.",
+      "constraints": "Browser acceptance has not been run; the router and Node tests cover the fix so far.",
       "fixed": "a8011a3: masked token line after HTTP 401 on /api/status, Bearer header on /api/ requests, token in page memory only; router test and five Node tests of the page logic.",
       "open": "One acceptance run in a real browser (rendering, focus, password manager) needs the owner's approval for a headless browser check."
     },
@@ -1323,7 +1322,7 @@
       "content": "In tests/cli.rs the wait loop for the stop child leaves on an error of try_wait and falls into an unbounded wait_with_output. Handle the error branch on its own: kill, wait, then fail with the original error. Tests only."
     }
   ],
-  "next_action": "0.6.5 to 0.6.11 are published and closed. 0.6.12 passed every check on f95a6c0 that can run before publication; its publication waits for a crates.io token that may publish airust-pdf-backend 0.3.6 (the vault token gets 403 for it). 0.6.13: the candidate checks on work-0.6.13 are complete for 673ed49/9de8ed6 (see docs/SESSION-HANDOFF.md and docs/validation-0.6.13/README.md); these historical runs need not be repeated. The later fix UTF8TRUNC1 (4acf7d5) has its own quick runs; the release gates run fresh on the release commit. Next, after the token: publish backend 0.3.6 and 0.6.12, merge master into work-0.6.13, release commit with the version step, the final gates of docs/validation-0.6.13/RELEASE.md, publication and the registry checks. 0.6.14 (work-0.6.14) and 0.6.15 (work-0.6.15) are frozen, with their candidate checks recorded in their validation records. 0.6.16 (work-0.6.16) holds eight WEBSCAN2 changes and is frozen; its deep checks follow. Each version is published only after the previous one, with fresh gates on its own release commit after master is merged in. 0.6.17 (work-0.6.17) collects TESTSCOPE1, MATCHFIRST1, COVERSCOPE1, CURATEJSON1 and SETTX1; IDEALDCG1, MCPBIND1, FEEDBACKIDS1, BOTVECORDER1 and FUZZDATASET1 are adopted, CTXFORMAT1 and TOOLNAME1 closed; the analysis agent is out of credits. WEBSCAN2 ranks 6 and 8 stay open. OPT06 step 3 waits for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.11 are published and closed. 0.6.12 passed every check on f95a6c0 that can run before publication; its publication waits for a crates.io token that may publish airust-pdf-backend 0.3.6 (the vault token gets 403 for it). 0.6.13: the candidate checks on work-0.6.13 are complete for 673ed49/9de8ed6 (see docs/SESSION-HANDOFF.md and docs/validation-0.6.13/README.md); these historical runs need not be repeated. The later fix UTF8TRUNC1 (4acf7d5) has its own quick runs; the release gates run fresh on the release commit. Next, after the token: publish backend 0.3.6 and 0.6.12, merge master into work-0.6.13, release commit with the version step, the final gates of docs/validation-0.6.13/RELEASE.md, publication and the registry checks. 0.6.14 (work-0.6.14) and 0.6.15 (work-0.6.15) are frozen, with their candidate checks recorded in their validation records. 0.6.16 (work-0.6.16) holds eight WEBSCAN2 changes and is frozen; its candidate quick passed and its candidate deep checks were skipped with the reason in its validation record. 0.6.17, 0.6.18, 0.6.19 and 0.6.20 are frozen on a8fb7c2, d982b52, ccc69dd and 986b4d6, each with a passing candidate quick and completed isolated Miri, bounded fuzzing, concurrency and stress runs on that revision (run IDs in the validation records). The analysis agent resumed on 2026-12-10. WEBSCAN2 ranks 6 and 8 were adopted for 0.6.18 as TATOEBA1 and WSCONSOLE1, the settings transaction as SETTX1 for 0.6.17. 0.6.20 holds STATEFILE1, STATEFILE2, WEBTOKEN1 and WEBASK1; acceptance of the terminal page in a real browser is open, and STOPTEST1 is recorded for the next version. Each version is published only after the previous one, with fresh gates on its own release commit after master is merged in; 0.6.18 to 0.6.20 have no RELEASE.md yet and need one with their gate list before publication. OPT06 step 3, CLIREAD1 and MEMCOUNT1 variant B wait for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/measurements/optimization-2026-12-01/README.md",
   "current_release_receipt": "docs/validation-0.6.11/RELEASE.md",
