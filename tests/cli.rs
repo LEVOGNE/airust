@@ -128,7 +128,23 @@ mod server_stop {
         let state = path.join("server.json");
         let record: serde_json::Value = serde_json::from_slice(&fs::read(&state).unwrap()).unwrap();
         assert_eq!(record["pid"], pid);
-        let stopped = command(path).arg("stop").output().unwrap();
+        let mut stop = command(path)
+            .arg("stop")
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while stop.try_wait().unwrap().is_none() {
+            if Instant::now() >= deadline {
+                let _ = stop.kill();
+                let _ = stop.wait();
+                panic!("stop did not return within ten seconds");
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        let stopped = stop.wait_with_output().unwrap();
         assert_eq!(stopped.status.code(), Some(0), "{:?}", stopped.stderr);
         assert_eq!(
             stopped.stdout,
