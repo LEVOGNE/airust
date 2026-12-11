@@ -4,6 +4,11 @@ cd "$(dirname "$0")"
 
 python3 -B scripts/check_support.py
 python3 -B tests/testctl_test.py
+if command -v node > /dev/null; then
+    node --test tests/web_token.test.cjs
+else
+    printf '%s\n' 'skipped: node not found'
+fi
 python3 -B scripts/testctl.py plan --check
 cargo fmt --package airust -- --check
 python3 -B tests/reference_dataset_test.py

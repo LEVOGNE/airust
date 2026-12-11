@@ -462,6 +462,65 @@ pub async fn start_server(port: u16, show_landing: bool) {
 #[cfg(test)]
 mod router_tests {
     use super::*;
+    use axum::body::{to_bytes, Body};
+    use axum::http::{header, Request, StatusCode};
+    use axum::response::Response;
+    use std::{convert::Infallible, future::poll_fn};
+
+    async fn terminal_status(
+        mut app: impl axum::ServiceExt<Request<Body>, Response = Response, Error = Infallible>,
+        bearer: Option<&str>,
+    ) -> Response {
+        let mut request = Request::get("/api/status").header(header::HOST, "localhost:7070");
+        if let Some(bearer) = bearer {
+            request = request.header(header::AUTHORIZATION, format!("Bearer {bearer}"));
+        }
+        poll_fn(|cx| app.poll_ready(cx)).await.unwrap();
+        app.call(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn terminal_status_checks_bearer_without_creating_a_chat() {
+        let token = "test_token_0123456789_abcdefghijk";
+        let (_directory, state) = state::AppState::for_tests(&["example"]);
+        let make_app = |token: Option<&str>| {
+            let security = security::SecurityConfig::new(
+                "127.0.0.1".parse().unwrap(),
+                7070,
+                token.map(str::to_owned),
+                vec![],
+                false,
+            )
+            .unwrap();
+            build_main_router(state.clone()).layer(axum::middleware::from_fn_with_state(
+                (Arc::new(security), false),
+                security::protect,
+            ))
+        };
+        let protected = make_app(Some(token));
+        for bearer in [None, Some("wrong_token")] {
+            let response = terminal_status(protected.clone(), bearer).await;
+            assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+            assert_eq!(
+                response.headers()[header::CONTENT_TYPE],
+                "text/plain; charset=utf-8"
+            );
+            let body = to_bytes(response.into_body(), 1024).await.unwrap();
+            assert_eq!(body.as_ref(), b"Request rejected by server access policy");
+        }
+        let open = terminal_status(make_app(None), None).await;
+        let authorized = terminal_status(protected, Some(token)).await;
+        assert_eq!(open.status(), StatusCode::OK);
+        assert_eq!(authorized.status(), StatusCode::OK);
+        let open = to_bytes(open.into_body(), 4096).await.unwrap();
+        let authorized = to_bytes(authorized.into_body(), 4096).await.unwrap();
+        assert_eq!(authorized, open);
+        let body: serde_json::Value = serde_json::from_slice(&open).unwrap();
+        assert_eq!(body["examples"], 1);
+        assert!(state.read().await.db.list_chats(true).unwrap().is_empty());
+    }
 
     struct Probe {
         base: String,

@@ -611,6 +611,8 @@ class ApiError extends Error {
 }
 
 class Api {
+  #bearer = '';
+
   static timeout = 15000;
   static retryDelay = 800;
   static maxBody = 2 * 1024 * 1024;
@@ -625,7 +627,7 @@ class Api {
     this.onUnauthorized = null;
   }
 
-  get token() {
+  get csrfToken() {
     const match = document.cookie.match(Api.csrfPattern);
     return match ? decodeURIComponent(match[1]) : '';
   }
@@ -636,6 +638,18 @@ class Api {
 
   post(path, body, options) {
     return this.request('POST', path, body, options);
+  }
+
+  checkAccess(bearer) {
+    return this.send('GET', '/status', undefined, null, Api.timeout, bearer);
+  }
+
+  async verifyToken(value) {
+    if (value.length < 32 || value.length > 256 || /[^A-Za-z0-9_-]/.test(value)) {
+      throw new ApiError(0, 'token_format', 'Use 32 to 256 ASCII letters, digits, hyphens or underscores.');
+    }
+    await this.checkAccess(value);
+    this.#bearer = value;
   }
 
   static messages = {
@@ -684,8 +698,10 @@ class Api {
     return text;
   }
 
-  async send(method, path, body, key, timeout) {
+  async send(method, path, body, key, timeout, bearer = this.#bearer) {
     if (!navigator.onLine) throw new ApiError(0, 'offline', Api.messages.offline);
+    const url = new URL(`${this.base}${path}`, location.href);
+    if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) throw new ApiError(0, 'http', Api.fallback);
     const payload = Api.payload(body);
     const controller = new AbortController();
     if (key) {
@@ -696,18 +712,24 @@ class Api {
     const timer = setTimeout(() => controller.abort('timeout'), timeout);
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    if (method !== 'GET') headers['X-CSRF-Token'] = this.token;
+    if (method !== 'GET') headers['X-CSRF-Token'] = this.csrfToken;
+    if (bearer) headers.Authorization = `Bearer ${bearer}`;
     try {
-      const response = await fetch(`${this.base}${path}`, {
+      const response = await fetch(url.href, {
         method,
         headers,
         body: payload,
         credentials: 'same-origin',
         cache: 'no-store',
+        redirect: bearer ? 'error' : 'follow',
         signal: controller.signal
       });
       const data = await this.parse(response);
       if (controller.signal.aborted) throw Api.interrupted(controller.signal.reason);
+      if (response.status === 401 && this.#bearer === bearer) {
+        this.#bearer = '';
+        this.onUnauthorized?.();
+      }
       if (!response.ok) throw this.failure(response.status, data);
       return data;
     } catch (error) {
@@ -732,8 +754,8 @@ class Api {
 
   failure(status, data) {
     const error = data && typeof data.error === 'object' && data.error ? data.error : {};
-    if (status === 401 && error.code === 'unauthorized' && this.onUnauthorized) this.onUnauthorized();
-    return new ApiError(status, error.code || 'http', error.message || Api.fallback, error.fields || {});
+    const fallback = status === 403 ? 'Access denied.' : Api.fallback;
+    return new ApiError(status, error.code || 'http', error.message || fallback, error.fields || {});
   }
 }
 
@@ -1173,9 +1195,72 @@ class TerminalView extends View {
     this.shell = new Shell(this.app, this.screen);
     this.shell.boot();
     const { form, input } = Terminal.prompt(Shell.prompt, (field) => this.submit(field));
+    this.commandForm = form;
+    this.commandInput = input;
     this.input = input;
+    this.buildTokenPrompt();
     requestAnimationFrame(() => input.focus());
-    return Dom.el('div', {}, [this.screen.log, form]);
+    return Dom.el('div', {}, [this.screen.log, form, this.tokenForm]);
+  }
+
+  buildTokenPrompt() {
+    this.tokenInput = Dom.el('input', { type: 'password', maxlength: '257', spellcheck: 'false' });
+    this.tokenMessage = Dom.el('div', { class: 'dos-line--error', role: 'status' });
+    const label = Dom.el('label', {}, ['API token (Esc to cancel)> ', this.tokenInput]);
+    this.tokenForm = Dom.el('form', { class: 'dos-token', hidden: true }, [label, this.tokenMessage]);
+    this.tokenForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      return this.submitToken();
+    });
+    this.tokenInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !this.tokenPending && !event.isComposing) {
+        event.preventDefault();
+        this.closeTokenPrompt();
+      }
+    });
+  }
+
+  async checkAccess() {
+    try {
+      await this.app.api.checkAccess();
+    } catch (error) {
+      if (error.status !== 401) this.screen.write(`ERROR: ${Api.message(error)}`, 'error');
+    }
+  }
+
+  showTokenPrompt() {
+    if (!this.tokenForm.hidden) return;
+    this.commandForm.hidden = true;
+    this.tokenForm.hidden = false;
+    this.input = this.tokenInput;
+    this.input.focus();
+  }
+
+  closeTokenPrompt() {
+    this.tokenInput.value = '';
+    this.tokenMessage.textContent = '';
+    this.tokenForm.hidden = true;
+    this.commandForm.hidden = false;
+    this.input = this.commandInput;
+    this.input.focus();
+  }
+
+  async submitToken() {
+    if (this.tokenPending || this.tokenForm.hidden) return;
+    const value = this.tokenInput.value;
+    this.tokenInput.value = '';
+    this.tokenMessage.textContent = '';
+    this.tokenPending = true;
+    this.tokenInput.readOnly = true;
+    try {
+      await this.app.api.verifyToken(value);
+      this.closeTokenPrompt();
+    } catch (error) {
+      this.tokenMessage.textContent = error.status === 401 ? 'Invalid API token.' : Api.message(error);
+    } finally {
+      this.tokenPending = false;
+      this.tokenInput.readOnly = false;
+    }
   }
 
   async submit(field) {
@@ -1191,8 +1276,8 @@ class TerminalView extends View {
       await this.shell.execute(line);
     } finally {
       this.busy = false;
-      field.focus();
-      field.scrollIntoView({ block: 'end' });
+      this.input.focus();
+      this.input.scrollIntoView({ block: 'end' });
     }
   }
 }
@@ -1229,6 +1314,7 @@ class App {
     this.ui = new UI(this);
     this.focus = new Focus(this);
     this.router = new Router(this, document.querySelector('[data-role="page"]'));
+    this.api.onUnauthorized = () => this.router.view?.showTokenPrompt();
     this.routes();
   }
 
@@ -1263,7 +1349,9 @@ class App {
     this.focus.bind();
     Animate.flicker(document.querySelector('[data-role="crt"]'));
     await this.router.start();
+    await this.router.view?.checkAccess();
   }
 }
 
-new App().start();
+if (typeof module === 'undefined') new App().start();
+else module.exports = { Api, TerminalView };

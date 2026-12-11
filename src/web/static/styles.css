@@ -1568,6 +1568,21 @@ body {
   outline: none;
 }
 
+.dos-token input {
+  appearance: none;
+  width: min(16ch, 100%);
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.dos-token input:focus-visible {
+  outline: 1px solid currentColor;
+}
+
 .dos-cursor {
   color: var(--color-primary);
 }

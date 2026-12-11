@@ -152,7 +152,7 @@ export AIRUST_API_TOKEN="$(openssl rand -hex 32)"
 cargo run --locked --features web --bin airust
 ```
 
-HTTP clients send the token as a Bearer authorization header. **Known defect since 0.6.5:** the built-in terminal page does not ask for the token and does not send it, so with `AIRUST_API_TOKEN` set its own requests are answered with HTTP 401; use the terminal without a token on loopback only, or an HTTP client with the header. `AIRUST_ALLOWED_HOSTS` configures explicit expected hosts. Administration is disabled by default; `AIRUST_ENABLE_ADMIN=1` enables filesystem administration, knowledge load/save and destructive console reset within the documented working-directory restrictions; it requires `AIRUST_API_TOKEN`. [Security and operating limits](docs/SECURITY.md).
+HTTP clients send the token as a Bearer authorization header. When the built-in terminal prompts for the API token, enter it in the masked terminal field. The page keeps the token in memory and sends it as a Bearer header on its API requests. Enter it again after reloading the page. `AIRUST_ALLOWED_HOSTS` configures explicit expected hosts. Administration is disabled by default; `AIRUST_ENABLE_ADMIN=1` enables filesystem administration, knowledge load/save and destructive console reset within the documented working-directory restrictions; it requires `AIRUST_API_TOKEN`. [Security and operating limits](docs/SECURITY.md).
 
 Background startup uses `-d`; `airust stop` verifies recorded process identity before signaling. `AIRUST_RUNTIME_DIR` selects an absolute private state directory, defaulting to `$HOME/.local/state/airust`. Its Unix mode is `0700`, and insecure or symlink directories are rejected. Use the console's `reset` only when intending to delete its dashboard database.
 
