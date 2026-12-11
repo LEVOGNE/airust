@@ -48,7 +48,10 @@ mod server_stop {
     }
 
     fn reserve_ports() -> (TcpListener, TcpListener) {
-        match (env::var("AZ5_PORT_FIRST"), env::var("AZ5_PORT_LAST")) {
+        match (
+            env::var("AIRUST_TEST_PORT_FIRST"),
+            env::var("AIRUST_TEST_PORT_LAST"),
+        ) {
             (Ok(first), Ok(last)) => {
                 let first: u16 = first.parse().expect("invalid first test port");
                 let last: u16 = last.parse().expect("invalid last test port");
