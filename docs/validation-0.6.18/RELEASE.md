@@ -17,7 +17,7 @@
   - a RustSec audit of all three lock files
   - a public-API comparison against 0.6.17 from crates.io; the expected result is no item added, removed or changed, and any difference blocks until it is explained in the changelog
   - extracted-package consumers with Rust 1.89 and 1.92, as for 0.6.17
-  - byte comparisons against 0.6.17 from crates.io for the changed paths: context bundles, errors, progress and cancellation of `ContextAssembler::query` in every mode with base and request filters; the excerpts chosen for shortened items; fuzzy `MatchAgent` distances, limits and rankings; in the web terminal the Tatoeba import (imported pairs, skipped counts, errors, row limit) and the console history frames
+  - byte comparisons against 0.6.17 from crates.io for the changed paths: context bundles, errors, progress and cancellation of `ContextAssembler::query` in every mode with base and request filters; the excerpts chosen for shortened items; fuzzy `MatchAgent` distances, limits and rankings; in the web terminal the Tatoeba import (imported pairs, skipped counts, errors, row limit) and the console history frames, the frames in two builds, the default one and one with `serde_json/preserve_order` enabled, as in the candidate comparison
   - snapshot and cache compatibility in both directions with 0.6.17
   - the start guides (README, STARTUP, quickstart) executed verbatim against the extracted package with Rust 1.89 and 1.92
   - exact-source branch, master and tag CI
