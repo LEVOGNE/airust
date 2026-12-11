@@ -1,0 +1,29 @@
+diff --git a<repo>/local-lab/opt-STOPTEST1/new/tests/cli.rs b<repo>/local-lab/opt-STOPTEST1/new-cli.clean.rs
+index 361e0f4..614b6a2 100644
+--- a<repo>/local-lab/opt-STOPTEST1/new/tests/cli.rs
++++ b<repo>/local-lab/opt-STOPTEST1/new-cli.clean.rs
+@@ -93,15 +93,6 @@ mod server_stop {
+         Ok(status.split_whitespace().nth(1) == Some("200"))
+     }
+ 
+-    fn status_with_probe(child: &mut Child) -> std::io::Result<Option<std::process::ExitStatus>> {
+-        let observed = child.try_wait();
+-        if matches!(&observed, Ok(Some(status)) if status.code() == Some(0)) {
+-            eprintln!("STOPTEST1 probe: observed stop exit 0 before injecting status error");
+-            return Err(std::io::Error::other("STOPTEST1 injected try_wait error"));
+-        }
+-        observed
+-    }
+-
+     #[test]
+     fn stop_signals_the_running_web_server_and_removes_its_record() {
+         let directory = tempfile::tempdir().unwrap();
+@@ -154,7 +145,7 @@ mod server_stop {
+         );
+         let deadline = Instant::now() + Duration::from_secs(10);
+         let stopped = loop {
+-            match status_with_probe(&mut stop.0) {
++            match stop.0.try_wait() {
+                 Ok(Some(status)) => break status,
+                 Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(20)),
+                 Ok(None) => {

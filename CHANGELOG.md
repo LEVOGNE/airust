@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.21 — unreleased
+
+In preparation; details in the [validation record](docs/validation-0.6.21/README.md). Tests only so far: the server stop test handles a failed status query of its `stop` child.
+
 ## 0.6.20 — unreleased
 
 In preparation; details in the [validation record](docs/validation-0.6.20/README.md).

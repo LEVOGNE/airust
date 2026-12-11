@@ -1,0 +1,11 @@
++ nice -n 10 ionice -c2 -n7 cargo test --features web --locked --test cli server_stop::stop_signals_the_running_web_server_and_removes_its_record -- --exact --nocapture
+   Compiling airust v0.6.12 (<repo>/local-lab/opt-STOPTEST1/new)
+    Finished `test` profile [unoptimized] target(s) in 0.68s
+     Running tests/cli.rs (<repo>/local-lab/opt-STOPTEST1/target-new/debug/build/airust/4ca22c1fb629d3ec/out/cli-4ca22c1fb629d3ec)
+
+running 1 test
+HTTP 200 on 127.0.0.1:23880, stop exit 0, PID 1863718 reaped after SIGTERM, state removed
+test server_stop::stop_signals_the_running_web_server_and_removes_its_record ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 10 filtered out; finished in 0.24s
+
