@@ -30,7 +30,8 @@ The release gates run fresh on the release commit. On the branch so far:
 
 - Quick candidate run `20261210T221554Z-3b0ac87c` on `66b6c95` (with `CTXOPTS1` and `FUZZYROWS1`): format, Clippy, 279 default and 1,097 all-feature tests, contracts, test control and PDF backend, every check executed in this fresh checkout; without an earlier run record no risk-triggered short run was selected.
 - Quick candidate run `20261210T222947Z-8547a60c` on `c94832c` (with `CTXEXCERPT1` and the prefix-term test; the later commit adds documentation only): format, Clippy, 279 default and 1,099 all-feature tests and contracts; test control and PDF backend reused.
-- Quick candidate run `20261210T230427Z-dfbaab94` on `d982b52` (the complete content with `TATOEBA1` and `WSCONSOLE1`): format, Clippy, 279 default and 1,101 all-feature tests; contracts, test control and PDF backend reused. The content is frozen here; the deep checks run isolated on this commit.
+- Quick candidate run `20261210T230427Z-dfbaab94` on `d982b52` (the complete content with `TATOEBA1` and `WSCONSOLE1`): format, Clippy, 279 default and 1,101 all-feature tests; contracts, test control and PDF backend reused. The content is frozen here.
+- Deep checks on `d982b52`, each in an isolated worktree, all passed: all 14 Miri groups with 153 tests (`20261210T230837Z-a904f9af`); deep fuzzing of all six targets without a crash or artifact within the budgets, which is not a correctness proof (`20261211T001046Z-a2aeb33d`: knowledge 1,202 s with 97,655 executions, lexical 1,201 s with 43,998, MCP 601 s with 47,933, memory 1,201 s with 470,132, model worker 901 s with 23,036,441; `20261211T013731Z-72680175`: PDF 1,501 s with 32,908); the repeated concurrency suite (`20261211T020533Z-60f30932`) and the stress example (`20261211T021422Z-1790a31b`).
 - Each adopted change passed its own quick run on its own commit (hand-overs).
 
 ## Known limits
