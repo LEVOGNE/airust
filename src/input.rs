@@ -193,6 +193,61 @@ pub(crate) fn json_error(error: serde_json::Error) -> serde_json::Error {
     ))
 }
 
+#[cfg(any(feature = "mcp", feature = "evidence-freshness", feature = "feedback"))]
+mod retained_sequence {
+    use serde::{
+        de::{DeserializeSeed, SeqAccess, Visitor},
+        Deserialize, Deserializer,
+    };
+    use std::{fmt, marker::PhantomData};
+
+    pub(crate) struct RetainSequence<T> {
+        limit: usize,
+        item: PhantomData<fn() -> T>,
+    }
+
+    impl<T> RetainSequence<T> {
+        pub(crate) fn new(limit: usize) -> Self {
+            Self {
+                limit,
+                item: PhantomData,
+            }
+        }
+    }
+
+    impl<'de, T: Deserialize<'de>> DeserializeSeed<'de> for RetainSequence<T> {
+        type Value = Vec<T>;
+
+        fn deserialize<D: Deserializer<'de>>(
+            self,
+            deserializer: D,
+        ) -> Result<Self::Value, D::Error> {
+            deserializer.deserialize_seq(self)
+        }
+    }
+
+    impl<'de, T: Deserialize<'de>> Visitor<'de> for RetainSequence<T> {
+        type Value = Vec<T>;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("a sequence")
+        }
+
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+            let mut retained = Vec::new();
+            while let Some(item) = seq.next_element::<T>()? {
+                if retained.len() <= self.limit {
+                    retained.push(item);
+                }
+            }
+            Ok(retained)
+        }
+    }
+}
+
+#[cfg(any(feature = "mcp", feature = "evidence-freshness", feature = "feedback"))]
+pub(crate) use retained_sequence::RetainSequence;
+
 pub(crate) struct BoundedWriter<W> {
     inner: W,
     remaining: usize,

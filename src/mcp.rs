@@ -7,6 +7,7 @@ use crate::{
     documents::{DocumentLimits, DocumentSnapshot, Passage},
     execution::{CancellationToken, ExecutionError, ProgressEvent, WorkControl, WorkPhase},
     index::ControlledIndexError,
+    input::RetainSequence,
     matching::{MatchOptions, MatchStrategy},
     retrieval::{
         bounded_json, json_fits, metadata_safe, EvidencePolicy, ExcerptOptions, LexicalSource,
@@ -25,8 +26,8 @@ use rmcp::{
     ErrorData, RoleServer, ServerHandler, ServiceExt,
 };
 use serde::{
-    de::{DeserializeOwned, SeqAccess, Visitor},
-    Deserialize, Deserializer, Serialize,
+    de::{DeserializeOwned, DeserializeSeed},
+    Deserialize, Serialize,
 };
 use serde_json::{json, Value};
 use std::{
@@ -258,28 +259,6 @@ fn bounded_file(path: &Path, maximum: usize) -> Result<String, McpError> {
     })
 }
 
-struct KnowledgeEntries {
-    max_entries: usize,
-}
-
-impl<'de> Visitor<'de> for KnowledgeEntries {
-    type Value = Vec<KnowledgeEntry>;
-
-    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("a sequence")
-    }
-
-    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-        let mut entries = Vec::new();
-        while let Some(entry) = seq.next_element::<KnowledgeEntry>()? {
-            if entries.len() <= self.max_entries {
-                entries.push(entry);
-            }
-        }
-        Ok(entries)
-    }
-}
-
 fn add_size(total: &mut usize, count: usize, maximum: usize) -> Result<(), McpError> {
     *total = total
         .checked_add(count)
@@ -424,10 +403,8 @@ impl McpServer {
         limits.validate()?;
         let input = bounded_file(path.as_ref(), limits.max_file_bytes)?;
         let mut decoder = serde_json::Deserializer::from_str(&input);
-        let entries = decoder
-            .deserialize_seq(KnowledgeEntries {
-                max_entries: limits.max_entries,
-            })
+        let entries = RetainSequence::new(limits.max_entries)
+            .deserialize(&mut decoder)
             .and_then(|entries| decoder.end().map(|()| entries))
             .map_err(crate::input::json_error)?;
         drop(input);

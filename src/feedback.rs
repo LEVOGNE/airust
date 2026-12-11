@@ -1,6 +1,10 @@
 #![doc = include_str!("../docs/FEEDBACK.md")]
+use crate::input::RetainSequence;
 use crate::reranking::{RerankError, Reranker};
-use serde::{Deserialize, Serialize};
+use serde::{
+    de::{Error as _, MapAccess, SeqAccess, Visitor},
+    Deserialize, Deserializer, Serialize,
+};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use thiserror::Error;
@@ -127,12 +131,78 @@ pub struct FeedbackLedger {
     revision: u64,
     limits: FeedbackLimits,
 }
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Serialize)]
 struct LedgerData<T = Vec<FeedbackEvent>> {
     schema_version: u32,
     revision: u64,
     events: T,
+}
+
+#[derive(Deserialize)]
+#[serde(field_identifier, rename_all = "snake_case")]
+enum LedgerField {
+    SchemaVersion,
+    Revision,
+    Events,
+}
+
+struct LedgerVisitor {
+    max_events: usize,
+}
+
+impl<'de> Visitor<'de> for LedgerVisitor {
+    type Value = LedgerData;
+
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("struct LedgerData")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let expected = &"struct LedgerData with 3 elements";
+        Ok(LedgerData {
+            schema_version: seq
+                .next_element()?
+                .ok_or_else(|| A::Error::invalid_length(0, expected))?,
+            revision: seq
+                .next_element()?
+                .ok_or_else(|| A::Error::invalid_length(1, expected))?,
+            events: seq
+                .next_element_seed(RetainSequence::new(self.max_events))?
+                .ok_or_else(|| A::Error::invalid_length(2, expected))?,
+        })
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let (mut schema_version, mut revision, mut events) = (None, None, None);
+        while let Some(field) = map.next_key()? {
+            match field {
+                LedgerField::SchemaVersion => {
+                    if schema_version.is_some() {
+                        return Err(A::Error::duplicate_field("schema_version"));
+                    }
+                    schema_version = Some(map.next_value()?);
+                }
+                LedgerField::Revision => {
+                    if revision.is_some() {
+                        return Err(A::Error::duplicate_field("revision"));
+                    }
+                    revision = Some(map.next_value()?);
+                }
+                LedgerField::Events => {
+                    if events.is_some() {
+                        return Err(A::Error::duplicate_field("events"));
+                    }
+                    events = Some(map.next_value_seed(RetainSequence::new(self.max_events))?);
+                }
+            }
+        }
+        Ok(LedgerData {
+            schema_version: schema_version
+                .ok_or_else(|| A::Error::missing_field("schema_version"))?,
+            revision: revision.ok_or_else(|| A::Error::missing_field("revision"))?,
+            events: events.ok_or_else(|| A::Error::missing_field("events"))?,
+        })
+    }
 }
 struct EventSequence<'a>(&'a BTreeMap<String, FeedbackEvent>);
 impl Serialize for EventSequence<'_> {
@@ -246,7 +316,17 @@ impl FeedbackLedger {
         if json.len() > limits.json_bytes {
             return Err(FeedbackError::Limit("JSON bytes"));
         }
-        let data: LedgerData = serde_json::from_str(json).map_err(crate::input::json_error)?;
+        let mut decoder = serde_json::Deserializer::from_str(json);
+        let data = decoder
+            .deserialize_struct(
+                "LedgerData",
+                &["schema_version", "revision", "events"],
+                LedgerVisitor {
+                    max_events: limits.events,
+                },
+            )
+            .and_then(|data| decoder.end().map(|()| data))
+            .map_err(crate::input::json_error)?;
         if data.schema_version != 1
             || data.events.len() > limits.events
             || data.revision < (data.events.len() as u64)

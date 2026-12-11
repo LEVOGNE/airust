@@ -1,6 +1,7 @@
 #![doc = include_str!("../docs/EVIDENCE-FRESHNESS.md")]
+use crate::input::RetainSequence;
 use crate::reasoning::{Fact, Pattern, PremiseRef, ReasoningResult, Rule, Statement, Term};
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeSeed, Deserialize, Deserializer, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use thiserror::Error;
@@ -136,7 +137,16 @@ struct ReceiptData {
     schema_version: u32,
     revision: String,
     closure_complete: bool,
+    #[serde(deserialize_with = "deserialize_proofs")]
     proofs: Vec<ProofRecord>,
+}
+
+const MAX_PROOFS: usize = 10_000;
+
+fn deserialize_proofs<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Vec<ProofRecord>, D::Error> {
+    RetainSequence::new(MAX_PROOFS).deserialize(deserializer)
 }
 #[derive(Debug, Clone)]
 pub struct EvidenceReceipt {
@@ -510,7 +520,7 @@ fn hash(bytes: &[u8]) -> String {
 fn validate_data(data: &ReceiptData) -> Result<(), FreshnessError> {
     if data.schema_version != 1
         || !crate::text::Identifier::label(&data.revision, 256)
-        || data.proofs.len() > 10000
+        || data.proofs.len() > MAX_PROOFS
     {
         return Err(FreshnessError::Invalid("receipt schema/count"));
     }
