@@ -12,7 +12,7 @@
 
 - **Fresh checks on the release commit:**
   - `quick --candidate` and the `full` profile of the [test control](../TESTPLAN.md), run isolated
-  - every deep check that the test control reports as due after the source and version change: all Miri groups, the repeated concurrency suite, the stress examples and the deep fuzz runs of all six targets, in several commands of less than two hours each
+  - every deep check that the test control reports as due after the source and version change: all Miri groups (the two file-import tests of `mcp::response_tests` are compiled out under Miri and run natively only; their decoding is covered by `miri-input`, see the [validation record](README.md)), the repeated concurrency suite, the stress examples and the deep fuzz runs of all six targets, in several commands of less than two hours each
   - a clean `cargo package` and dry run, with a content inspection: no file below `docs/measurements/` or `docs/validation-<version>/` other than Markdown and the listed data file
   - a RustSec audit of all three lock files
   - a public-API comparison against 0.6.18 from crates.io; the expected result is no item added, removed or changed, and any difference blocks until it is explained in the changelog
