@@ -2,6 +2,154 @@
 
 use std::{fs, process::Command};
 
+#[cfg(all(unix, feature = "web"))]
+mod server_stop {
+    use std::{
+        env, fs,
+        io::{BufRead, BufReader, Write},
+        net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream},
+        os::unix::{fs::PermissionsExt, process::ExitStatusExt},
+        path::Path,
+        process::{Child, Command, Stdio},
+        thread,
+        time::{Duration, Instant},
+    };
+
+    struct Server(Child);
+
+    impl Drop for Server {
+        fn drop(&mut self) {
+            if matches!(self.0.try_wait(), Ok(None) | Err(_)) {
+                let _ = self.0.kill();
+                let _ = self.0.wait();
+            }
+        }
+    }
+
+    fn command(directory: &Path) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_airust"));
+        command
+            .current_dir(directory)
+            .env("AIRUST_RUNTIME_DIR", directory)
+            .env("AIRUST_BIND_ADDR", "127.0.0.1")
+            .env("TOKIO_WORKER_THREADS", "2")
+            .env_remove("AIRUST_API_TOKEN")
+            .env_remove("AIRUST_ENABLE_ADMIN")
+            .env_remove("AIRUST_ALLOWED_HOSTS");
+        command
+    }
+
+    fn reserve_console(main: TcpListener, last: u16) -> Option<(TcpListener, TcpListener)> {
+        let port = main.local_addr().unwrap().port();
+        let console = port.checked_add(1).filter(|port| *port <= last)?;
+        TcpListener::bind((Ipv4Addr::LOCALHOST, console))
+            .ok()
+            .map(|listener| (main, listener))
+    }
+
+    fn reserve_ports() -> (TcpListener, TcpListener) {
+        match (env::var("AZ5_PORT_FIRST"), env::var("AZ5_PORT_LAST")) {
+            (Ok(first), Ok(last)) => {
+                let first: u16 = first.parse().expect("invalid first test port");
+                let last: u16 = last.parse().expect("invalid last test port");
+                assert!(first > 0 && first < last, "invalid test port range");
+                (first..last).find_map(|port| {
+                    let main = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).ok()?;
+                    reserve_console(main, last)
+                })
+            }
+            (Err(env::VarError::NotPresent), Err(env::VarError::NotPresent)) => {
+                (0..32).find_map(|_| {
+                    let main = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).ok()?;
+                    reserve_console(main, u16::MAX)
+                })
+            }
+            _ => panic!("set both test port limits or neither"),
+        }
+        .expect("no available pair of loopback ports for the web server and console")
+    }
+
+    fn serves_status(port: u16) -> std::io::Result<bool> {
+        let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
+        let timeout = Duration::from_millis(200);
+        let mut stream = TcpStream::connect_timeout(&address, timeout)?;
+        stream.set_read_timeout(Some(timeout))?;
+        stream.set_write_timeout(Some(timeout))?;
+        write!(
+            stream,
+            "GET /api/status HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n"
+        )?;
+        let mut status = String::new();
+        BufReader::new(stream).read_line(&mut status)?;
+        Ok(status.split_whitespace().nth(1) == Some("200"))
+    }
+
+    #[test]
+    fn stop_signals_the_running_web_server_and_removes_its_record() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path();
+        fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+        let stdout = path.join("server.stdout");
+        let stderr = path.join("server.stderr");
+        let mut start = command(path);
+        let (main, console) = reserve_ports();
+        let port = main.local_addr().unwrap().port();
+        start
+            .args(["--port", &port.to_string()])
+            .stdin(Stdio::null())
+            .stdout(fs::File::create(&stdout).unwrap())
+            .stderr(fs::File::create(&stderr).unwrap());
+        drop((main, console));
+        let mut server = Server(start.spawn().unwrap());
+        let pid = server.0.id();
+        let expected = format!("AIRust web server running at http://localhost:{port}");
+        let deadline = Instant::now() + Duration::from_secs(10);
+        loop {
+            let exited = server.0.try_wait().unwrap();
+            assert!(
+                exited.is_none() && Instant::now() < deadline,
+                "server failed to start on port {port}: {exited:?}, {}",
+                fs::read_to_string(&stderr).unwrap()
+            );
+            if fs::read_to_string(&stdout)
+                .unwrap()
+                .lines()
+                .any(|line| line == expected)
+                && serves_status(port).unwrap_or_default()
+            {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+
+        let state = path.join("server.json");
+        let record: serde_json::Value = serde_json::from_slice(&fs::read(&state).unwrap()).unwrap();
+        assert_eq!(record["pid"], pid);
+        let stopped = command(path).arg("stop").output().unwrap();
+        assert_eq!(stopped.status.code(), Some(0), "{:?}", stopped.stderr);
+        assert_eq!(
+            stopped.stdout,
+            format!("AIRust stopped (PID: {pid})\n").as_bytes()
+        );
+        assert!(stopped.stderr.is_empty());
+
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let status = loop {
+            if let Some(status) = server.0.try_wait().unwrap() {
+                break status;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "server PID {pid} did not exit after stop"
+            );
+            thread::sleep(Duration::from_millis(20));
+        };
+        assert_eq!(status.signal(), Some(15));
+        assert!(!state.try_exists().unwrap(), "stop left server.json behind");
+        println!("HTTP 200 on 127.0.0.1:{port}, stop exit 0, PID {pid} reaped after SIGTERM, state removed");
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn args_os_airust_rejects_non_utf8_text() {
