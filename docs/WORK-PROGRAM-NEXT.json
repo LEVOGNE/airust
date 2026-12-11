@@ -1302,6 +1302,16 @@
       "fixed": "WEBASK1 (322fe8d): chat title cut at code points, byte-length check before any request, plain-text errors shown, stored theme applied; README and STARTUP name the SQLite table list and the server console as HTTP/WebSocket functions outside the terminal.",
       "not_reachable_from_the_terminal": "Bots, PDF upload, agent switch and stored chat histories have routes but no terminal command; the documents describe none.",
       "open": "Acceptance in a real browser, together with WEBTOKEN1."
+    },
+    {
+      "id": "REVIEW20",
+      "priority": "P1",
+      "category": 2,
+      "name": "Read-only review of the combined 0.6.20 state",
+      "status": "applied",
+      "source": "Analysis agent on 3c50586 against fc6eea3 (2026-12-11), no builds or deep tests.",
+      "applied": "9ec0c2f: two statements narrowed (two start requests without a token; STATEFILE1 messages compared in 28 instrumented cases only), a test of status 200 followed by settings 401, and a placeholder for an API token that an error message repeats.",
+      "open": "Real signals and the cleanup after the server ends are not compared for STATEFILE1; browser focus and CSP enforcement are unchecked; text typed into the command line is echoed as typed."
     }
   ],
   "next_action": "0.6.5 to 0.6.11 are published and closed. 0.6.12 passed every check on f95a6c0 that can run before publication; its publication waits for a crates.io token that may publish airust-pdf-backend 0.3.6 (the vault token gets 403 for it). 0.6.13: the candidate checks on work-0.6.13 are complete for 673ed49/9de8ed6 (see docs/SESSION-HANDOFF.md and docs/validation-0.6.13/README.md); these historical runs need not be repeated. The later fix UTF8TRUNC1 (4acf7d5) has its own quick runs; the release gates run fresh on the release commit. Next, after the token: publish backend 0.3.6 and 0.6.12, merge master into work-0.6.13, release commit with the version step, the final gates of docs/validation-0.6.13/RELEASE.md, publication and the registry checks. 0.6.14 (work-0.6.14) and 0.6.15 (work-0.6.15) are frozen, with their candidate checks recorded in their validation records. 0.6.16 (work-0.6.16) holds eight WEBSCAN2 changes and is frozen; its deep checks follow. Each version is published only after the previous one, with fresh gates on its own release commit after master is merged in. 0.6.17 (work-0.6.17) collects TESTSCOPE1, MATCHFIRST1, COVERSCOPE1, CURATEJSON1 and SETTX1; IDEALDCG1, MCPBIND1, FEEDBACKIDS1, BOTVECORDER1 and FUZZDATASET1 are adopted, CTXFORMAT1 and TOOLNAME1 closed; the analysis agent is out of credits. WEBSCAN2 ranks 6 and 8 stay open. OPT06 step 3 waits for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
