@@ -136,7 +136,7 @@ mod server_stop {
             .spawn()
             .unwrap();
         let deadline = Instant::now() + Duration::from_secs(10);
-        while stop.try_wait().unwrap().is_none() {
+        while matches!(stop.try_wait(), Ok(None)) {
             if Instant::now() >= deadline {
                 let _ = stop.kill();
                 let _ = stop.wait();
