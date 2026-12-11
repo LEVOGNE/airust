@@ -1317,7 +1317,8 @@
       "priority": "P3",
       "category": 2,
       "name": "Server stop test: handle a failed status query of the stop child",
-      "status": "open_for_the_next_version",
+      "status": "done_on_work-0.6.21",
+      "done": "778e001 (analysis agent): server and stop child share one guard; an error of the status query kills and reaps the child and fails with that error. Quick 20261211T220408Z-0ce41110 on 778e001 passed, every area executed. The old loop passed with an injected status error, the new one fails with it. Not checked separately: killing a child that is still running on a status error, timeout or panic.",
       "source": "Peer review of 986b4d6 (2026-12-11); left out of 0.6.20 because its content is frozen.",
       "content": "In tests/cli.rs the wait loop for the stop child leaves on an error of try_wait and falls into an unbounded wait_with_output. Handle the error branch on its own: kill, wait, then fail with the original error. Tests only."
     }
