@@ -1158,6 +1158,7 @@ fn definitions(limits: &McpLimits) -> Vec<Tool> {
 mod response_tests {
     use super::*;
 
+    #[cfg(not(miri))]
     #[test]
     fn knowledge_file_import_preserves_error_precedence() {
         use serde_json::error::Category::{Data, Syntax};
