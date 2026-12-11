@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.20 — unreleased
+
+In preparation; details in the [validation record](docs/validation-0.6.20/README.md).
+
+- **`airust` reads its server state file once (`cli`, `web`).** The 4 KiB limit of `server.json` was checked before a second, unbounded read; it now applies to the opened file. Messages and exit codes are unchanged.
+
 ## 0.6.19 — unreleased
 
 In preparation; details in the [validation record](docs/validation-0.6.19/README.md).
