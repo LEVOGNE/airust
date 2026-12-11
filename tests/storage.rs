@@ -403,7 +403,7 @@ mod sqlite_tests {
             ));
         }
         store
-            .set_busy_timeout(Duration::from_millis(largest) + Duration::from_micros(999))
+            .set_busy_timeout(Duration::from_millis(largest) + Duration::from_nanos(999_999))
             .unwrap();
         assert!(store.revision().is_ok());
     }

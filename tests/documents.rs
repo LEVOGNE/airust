@@ -883,6 +883,21 @@ fn a_reader_that_reports_more_bytes_than_its_buffer_is_an_error_not_a_panic() {
     ));
     assert!(matches!(
         SourceFingerprint::from_reader(Overstating(1), &small),
-        Err(DocumentError::Io(_))
+        Err(DocumentError::Io(error)) if error.kind() == io::ErrorKind::InvalidData
+    ));
+    struct ExactThenOverstating(bool);
+    impl io::Read for ExactThenOverstating {
+        fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+            if std::mem::replace(&mut self.0, true) {
+                assert_eq!(buffer.len(), 1);
+                return Ok(2);
+            }
+            buffer[..3].copy_from_slice(b"abc");
+            Ok(3)
+        }
+    }
+    assert!(matches!(
+        SourceFingerprint::from_reader(ExactThenOverstating(false), &small),
+        Err(DocumentError::Io(error)) if error.kind() == io::ErrorKind::InvalidData
     ));
 }

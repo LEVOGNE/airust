@@ -5,10 +5,10 @@
 In preparation; details in the [validation record](docs/validation-0.6.19/README.md).
 
 - **`SourceFingerprint::from_reader` rejects a reader that reports more bytes than its buffer holds (`documents`).** Such a reader made the call panic; it now returns an I/O error. Readers that keep the `Read` contract, such as files, are unaffected.
-- **The MCP server keeps at most the allowed entries while reading a knowledge file (`mcp`).** A file with more entries than `max_entries` was decoded completely before it was rejected. For 100,000 entries and a limit of 10,000 the peak heap falls from 14.1 MB to 4.2 MB. Every error and its precedence are unchanged.
-- **`SqliteStore::set_busy_timeout` rejects a timeout SQLite cannot represent (`sqlite-storage`).** A duration above `i32::MAX` milliseconds made the call panic inside the SQLite binding; it is now a configuration error.
+- **The MCP server keeps at most one entry above the limit while reading a knowledge file (`mcp`).** A file with more entries than `max_entries` was kept in memory as a whole array before it was rejected; the further entries are still decoded and checked for their type, but dropped at once. For 100,000 entries and a limit of 10,000 the peak heap falls from 14.1 MB to 4.2 MB. Every error and its precedence are unchanged.
+- **`SqliteStore::set_busy_timeout` rejects a timeout SQLite cannot represent (`sqlite-storage`).** A duration of more than `i32::MAX` whole milliseconds made the call panic inside the SQLite binding; it is now a configuration error.
 - **`airust`, `airust-mcp` and `merge_kb` accept file names that are not valid UTF-8 (`cli`, `mcp`).** On Unix such an argument made the programs panic at start. Paths with these names now work, and other invalid arguments are reported as usage errors. Output for valid arguments is unchanged.
-- **Evidence receipts and feedback ledgers keep at most the allowed items while they are read (`evidence-freshness`, `feedback`).** An input with more items than the limit was decoded completely before it was rejected. For 100,000 items the peak heap falls from 90.8 MB to 9.4 MB (evidence) and from 27.7 MB to 3.1 MB (feedback). Every error and its precedence are unchanged.
+- **Evidence receipts and feedback ledgers keep at most one item above their limit while they are read (`evidence-freshness`, `feedback`).** An input with more items than the limit was kept in memory as a whole array before it was rejected; the further items are still decoded and checked for their type, but dropped at once. For 100,000 items the peak heap falls from 90.8 MB to 9.4 MB (evidence) and from 27.7 MB to 3.1 MB (feedback). Every error and its precedence are unchanged.
 
 ## 0.6.18 — unreleased
 
