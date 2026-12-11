@@ -3,11 +3,13 @@ use airust::{ContextAgent, KnowledgeBase, MatchAgent, TfidfAgent};
 use serde::{Deserialize, Serialize};
 use std::env;
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::process;
 
 const DEFAULT_PORT: u16 = 7070;
+const SERVER_STATE_MAX_BYTES: u64 = 4096;
+const INVALID_SERVER_STATE_FILE: &str = "Invalid server state file";
 type CliResult = Result<(), Box<dyn std::error::Error>>;
 
 fn main() {
@@ -138,15 +140,34 @@ fn record_path() -> io::Result<PathBuf> {
 
 fn read_record() -> Result<Option<ServerRecord>, Box<dyn std::error::Error>> {
     let path = record_path()?;
-    match fs::symlink_metadata(&path) {
+    let path_metadata = match fs::symlink_metadata(&path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error.into()),
-        Ok(metadata) if !metadata.is_file() || metadata.len() > 4096 => {
-            return Err("Invalid server state file".into())
-        }
-        Ok(_) => {}
+        result => result?,
+    };
+    if !path_metadata.is_file() {
+        return Err(INVALID_SERVER_STATE_FILE.into());
     }
-    Ok(Some(serde_json::from_slice(&fs::read(path)?)?))
+    let file = match fs::File::open(path) {
+        Err(_) if path_metadata.len() > SERVER_STATE_MAX_BYTES => {
+            return Err(INVALID_SERVER_STATE_FILE.into());
+        }
+        result => result?,
+    };
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || metadata.len() > SERVER_STATE_MAX_BYTES {
+        return Err(INVALID_SERVER_STATE_FILE.into());
+    }
+    read_record_contents(file).map(Some)
+}
+
+fn read_record_contents(file: fs::File) -> Result<ServerRecord, Box<dyn std::error::Error>> {
+    let mut bytes = Vec::new();
+    file.take(SERVER_STATE_MAX_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > SERVER_STATE_MAX_BYTES {
+        return Err(INVALID_SERVER_STATE_FILE.into());
+    }
+    Ok(serde_json::from_slice(&bytes)?)
 }
 
 fn process_identity(pid: u32) -> io::Result<String> {
@@ -782,5 +803,36 @@ fn add_examples_to_kb(mut kb: KnowledgeBase) {
             Ok(_) => println!("Knowledge base saved!"),
             Err(e) => println!("Error saving: {}", e),
         }
+    }
+}
+
+#[cfg(test)]
+mod server_record_tests {
+    use super::*;
+
+    #[test]
+    fn opened_server_state_cannot_grow_past_its_read_budget() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("server.json");
+        let mut bytes = br#"{"pid":0,"executable":"test-state","identity":"test-state"}"#.to_vec();
+        bytes.resize(SERVER_STATE_MAX_BYTES as usize, b' ');
+        fs::write(&path, bytes).unwrap();
+
+        let bounded = fs::File::open(&path).unwrap();
+        assert_eq!(read_record_contents(bounded).unwrap().pid, 0);
+
+        let growing = fs::File::open(&path).unwrap();
+        assert_eq!(growing.metadata().unwrap().len(), SERVER_STATE_MAX_BYTES);
+        fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap()
+            .write_all(b" ")
+            .unwrap();
+
+        let Err(error) = read_record_contents(growing) else {
+            panic!("accepted server state larger than its read budget");
+        };
+        assert_eq!(error.to_string(), "Invalid server state file");
     }
 }
