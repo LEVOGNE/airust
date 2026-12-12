@@ -1,6 +1,6 @@
 # AIRust 0.6.21 release verification (gate list, not yet released)
 
-0.6.21 is to be released under the standing authorization of 2026-11-29: a version that has passed the complete release gates may be merged, pushed, tagged and published without a further request. A failed, incomplete or unavailable gate blocks publication. Its current scope is one test-only change, `STOPTEST1` (`778e001`); this list applies to that work item regardless of its eventual release number. It is published only after 0.6.20 has been published and verified, so the [browser acceptance gate of 0.6.20](../validation-0.6.20/RELEASE.md) must have passed first; record the predecessor's acceptance and publication receipts. It depends on `airust-pdf-backend` 0.3.6 from the registry. Nothing below has run on a release commit yet; the candidate checks are in the [validation record](README.md).
+0.6.21 is to be released under the standing authorization of 2026-11-29: a version that has passed the complete release gates may be merged, pushed, tagged and published without a further request. A failed, incomplete or unavailable gate blocks publication. Its current scope is one test-only change, `STOPTEST1` (`778e001`), and one change of the test control, `CTLABORT1` (`7f8e45c`); this list applies to these work items regardless of their eventual release number. It is published only after 0.6.20 has been published and verified, so the [browser acceptance gate of 0.6.20](../validation-0.6.20/RELEASE.md) must have passed first; record the predecessor's acceptance and publication receipts. It depends on `airust-pdf-backend` 0.3.6 from the registry. Nothing below has run on a release commit yet; the candidate checks are in the [validation record](README.md).
 
 **Planning assumption (proposed to the owner, no decision recorded).** If the owner approves bundling several versions into one release, record the approved publication order, the actual published comparison baseline and the inherited gates before the release commit. Carry the blocking browser acceptance forward and run it on the combined release commit if the bundle includes the terminal changes of 0.6.20. Apply this list to `STOPTEST1` and add the gates of every other included change.
 
@@ -34,5 +34,7 @@
 - **Measurements.** No change of this version claims a speed or memory gain.
 
 ## Scope before freezing
+
+Added 2026-12-12: `CTLABORT1` (`scripts/testctl.py`, `tests/testctl_test.py`). Its gates: the controller area passes on the release commit with all 33 tests, and every run that serves as a release receipt exited 0, has no `termination` entry and covers the expected areas of its block in `executed` plus `deferred_due`. The package comparison expects no difference in product sources; `scripts/` and `tests/` differ as recorded.
 
 The version is still open to further changes. Before the candidate is frozen, record any added content here, the gates it needs and the baseline of each comparison. The expectations above of unchanged product, API and package describe the current test-only scope.
