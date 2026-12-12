@@ -1,0 +1,38 @@
+# AIRust 0.6.21 release verification (gate list, not yet released)
+
+0.6.21 is to be released under the standing authorization of 2026-11-29: a version that has passed the complete release gates may be merged, pushed, tagged and published without a further request. A failed, incomplete or unavailable gate blocks publication. Its current scope is one test-only change, `STOPTEST1` (`778e001`); this list applies to that work item regardless of its eventual release number. It is published only after 0.6.20 has been published and verified, so the [browser acceptance gate of 0.6.20](../validation-0.6.20/RELEASE.md) must have passed first; record the predecessor's acceptance and publication receipts. It depends on `airust-pdf-backend` 0.3.6 from the registry. Nothing below has run on a release commit yet; the candidate checks are in the [validation record](README.md).
+
+**Planning assumption (proposed to the owner, no decision recorded).** If the owner approves bundling several versions into one release, record the approved publication order, the actual published comparison baseline and the inherited gates before the release commit. Carry the blocking browser acceptance forward and run it on the combined release commit if the bundle includes the terminal changes of 0.6.20. Apply this list to `STOPTEST1` and add the gates of every other included change.
+
+## Receipts
+
+- The [GitHub release](https://github.com/LEVOGNE/airust/releases/tag/v0.6.21) carries the exact crate, checksums and the release manifest with the run identities and counts of every gate.
+- The [registry version](https://crates.io/crates/airust/0.6.21) must match the tag commit and the crate checksum.
+- The local record is `local-lab/release-0.6.21-<date>/`. `final-closeout.json` exists only after all checks are complete.
+
+## Release gates
+
+- **Fresh checks on the release commit:**
+  - the clean release commit identified after the published predecessor is merged in and the version step is made
+  - `quick --candidate` and the `full` profile of the [test control](../TESTPLAN.md), run isolated
+  - every deep check that the test control reports as due on that source: the 14 Miri groups, the six bounded fuzz targets, the repeated concurrency suite and the stress examples, in several isolated commands where the budget requires it; revision, run IDs and outcomes recorded, including exclusions, deferred work and the bounds of the fuzz search
+  - `STOPTEST1`: the native Unix all-feature integration test `server_stop::stop_signals_the_running_web_server_and_removes_its_record` passes in the all-feature log. It checks exit code 0 of `stop`, the exact line on standard output, empty standard error, the end of the server by SIGTERM and the removal of `server.json`. The [candidate evidence](evidence-2026-12-11/stoptest1/handover.de.md) shows that the test reports an injected status error after the child has exited; ending a child that is still running on a status error, a timeout or a panic was not tested separately, and the port reservation gap stays set aside as `STOPPORT1`
+  - a clean `cargo package --locked` and `cargo publish --locked --dry-run`, with a content inspection: package boundary and size, no file below `docs/measurements/` or `docs/validation-<version>/` other than Markdown and the listed data file, no local artifacts or credentials
+  - a RustSec audit of all three lock files
+  - the extracted crate compared with the published 0.6.20 archive (or the approved published baseline of a bundle): for the test-only scope the file set and contents outside `tests/` agree after accounting for the release documentation, the version step and Cargo-generated metadata, and **product sources and packaged runtime assets are byte-identical**; manifest and reviewed diff retained. This replaces a repetition of the terminal and state-file gates of 0.6.20
+  - a public-API comparison against the published baseline under matching configurations; the expected result is no item added, removed or changed
+  - extracted-package consumers with Rust 1.89 and 1.92 in their supported configurations
+  - snapshot and cache compatibility in both directions with the baseline
+  - the start guides (README, STARTUP, quickstart) executed against the extracted package with Rust 1.89 and 1.92; offline substitutions recorded for a verbatim replay against the registry
+  - exact-source branch, master and tag CI
+  - the MCP Registry entry: `server.json` and its version guard are in the release tree and name this version
+- **After publication:**
+  - `mcp-publisher publish` after `cargo publish`, and the resulting registry entry verified
+  - an anonymous registry download, compared byte for byte with the exact release archive
+  - a registry consumer, and a replay of every start-guide command that needed a local substitution
+  - docs.rs and the GitHub release assets (archive, checksums, manifest); tag, packaged commit, registry checksum, release asset identity and receipts recorded together
+- **Measurements.** No change of this version claims a speed or memory gain.
+
+## Scope before freezing
+
+The version is still open to further changes. Before the candidate is frozen, record any added content here, the gates it needs and the baseline of each comparison. The expectations above of unchanged product, API and package describe the current test-only scope.
