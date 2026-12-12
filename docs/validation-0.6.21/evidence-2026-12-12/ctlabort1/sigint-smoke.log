@@ -1,0 +1,10 @@
+/usr/bin/python3 -B <repo>/local-lab/wt-CTLABORT1/scripts/testctl.py --root <repo>/local-lab/opt-CTLABORT1/tmpwtj2v76m/repo --state <repo>/local-lab/opt-CTLABORT1/tmpwtj2v76m/state --plan <repo>/local-lab/opt-CTLABORT1/tmpwtj2v76m/plan.json quick
+Sending SIGINT to the test's own controller PID 2246415
+-> a/default (quick suite)
+testctl quick run 20261212T221037Z-9a73a78f
+  note: no previous run status; nothing can be reused
+  EXECUTED  a/default                        incomplete       0.3s (quick suite)
+  GAP       run interrupted; executed results up to this point are recorded, the rest did not run
+  ABORTED   KeyboardInterrupt
+  RESULT    FAILED
+SIGINT: exit 1, area a incomplete, area b not started, lock released

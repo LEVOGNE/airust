@@ -1,0 +1,76 @@
++ nice -n 10 ionice -c2 -n7 uv run --no-project python -B tests/testctl_test.py -v TestControllerAborts
+test_controller_exception_before_first_area_is_reported_and_propagates (__main__.TestControllerAborts.test_controller_exception_before_first_area_is_reported_and_propagates) ... FAIL
+test_interrupt_between_areas_fails_the_run (__main__.TestControllerAborts.test_interrupt_between_areas_fails_the_run) ... FAIL
+test_interrupted_area_is_saved_incomplete_and_stops_the_profile (__main__.TestControllerAborts.test_interrupted_area_is_saved_incomplete_and_stops_the_profile) ... FAIL
+test_report_sync_error_after_publication_leaves_no_green_report (__main__.TestControllerAborts.test_report_sync_error_after_publication_leaves_no_green_report) ... FAIL
+test_report_write_error_releases_own_lock (__main__.TestControllerAborts.test_report_write_error_releases_own_lock) ... FAIL
+test_worktree_removal_error_is_reported_and_releases_own_lock (__main__.TestControllerAborts.test_worktree_removal_error_is_reported_and_releases_own_lock) ... FAIL
+
+======================================================================
+FAIL: test_controller_exception_before_first_area_is_reported_and_propagates (__main__.TestControllerAborts.test_controller_exception_before_first_area_is_reported_and_propagates)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLABORT1/base/tests/testctl_test.py", line 437, in test_controller_exception_before_first_area_is_reported_and_propagates
+    report = self.assert_aborted_report("controller_error", "RuntimeError", str(error))
+  File "<repo>/local-lab/opt-CTLABORT1/base/tests/testctl_test.py", line 410, in assert_aborted_report
+    self.assertEqual(report["overall"], "failed")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'passed' != 'failed'
+- passed
++ failed
+
+
+======================================================================
+FAIL: test_interrupt_between_areas_fails_the_run (__main__.TestControllerAborts.test_interrupt_between_areas_fails_the_run)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLABORT1/base/tests/testctl_test.py", line 425, in test_interrupt_between_areas_fails_the_run
+    report = self.assert_aborted_report("interrupted", "KeyboardInterrupt", "")
+  File "<repo>/local-lab/opt-CTLABORT1/base/tests/testctl_test.py", line 410, in assert_aborted_report
+    self.assertEqual(report["overall"], "failed")
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'passed' != 'failed'
+- passed
++ failed
+
+
+======================================================================
+FAIL: test_interrupted_area_is_saved_incomplete_and_stops_the_profile (__main__.TestControllerAborts.test_interrupted_area_is_saved_incomplete_and_stops_the_profile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLABORT1/base/tests/testctl_test.py", line 494, in test_interrupted_area_is_saved_incomplete_and_stops_the_profile
+    self.assertEqual(run.call_count, 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+AssertionError: 2 != 1
+
+======================================================================
+FAIL: test_report_sync_error_after_publication_leaves_no_green_report (__main__.TestControllerAborts.test_report_sync_error_after_publication_leaves_no_green_report)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLABORT1/base/tests/testctl_test.py", line 469, in test_report_sync_error_after_publication_leaves_no_green_report
+    self.assertFalse(self.report_path.exists())
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_report_write_error_releases_own_lock (__main__.TestControllerAborts.test_report_write_error_releases_own_lock)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLABORT1/base/tests/testctl_test.py", line 453, in test_report_write_error_releases_own_lock
+    self.assertFalse(self.lock_path.exists())
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: True is not false
+
+======================================================================
+FAIL: test_worktree_removal_error_is_reported_and_releases_own_lock (__main__.TestControllerAborts.test_worktree_removal_error_is_reported_and_releases_own_lock)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLABORT1/base/tests/testctl_test.py", line 485, in test_worktree_removal_error_is_reported_and_releases_own_lock
+    with self.assertRaises(subprocess.CalledProcessError) as raised:
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: CalledProcessError not raised
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.177s
+
+FAILED (failures=6)
