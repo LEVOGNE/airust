@@ -11,6 +11,7 @@ import tomllib
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("testctl", ROOT / "scripts" / "testctl.py")
@@ -386,6 +387,120 @@ class TestControllerSelection(unittest.TestCase):
         self.box.area("a", ["@missing"], {"default": Sandbox.config([["true"]])})
         with self.assertRaises(testctl.ControllerError):
             self.box.controller()
+
+
+class TestControllerAborts(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.box = Sandbox(directory.name)
+        for area in ("a", "b"):
+            self.box.area(area, [f"{area}/**"], {"default": Sandbox.config([self.box.counter(area)])})
+        self.box.commit()
+        self.controller = self.box.controller()
+        self.report_path = self.box.state / "runs" / f"{self.controller.run_id}.json"
+        self.lock_path = self.box.state / "lock"
+
+    def run_profile(self, profile="quick"):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return self.controller.run_profile(profile)
+
+    def assert_aborted_report(self, kind, exception_type, message):
+        report = json.loads(self.report_path.read_text())
+        self.assertEqual(report["overall"], "failed")
+        self.assertEqual(report["termination"], {"kind": kind, "type": exception_type, "message": message})
+        self.assertFalse(self.lock_path.exists())
+        return report
+
+    def test_interrupt_between_areas_fails_the_run(self):
+        prepare = self.controller.prepare
+
+        def interrupt_second(store, workspace, config, reason):
+            if config.key == "b/default":
+                raise KeyboardInterrupt
+            return prepare(store, workspace, config, reason)
+
+        with mock.patch.object(self.controller, "prepare", side_effect=interrupt_second):
+            self.assertEqual(self.run_profile(), 1)
+        report = self.assert_aborted_report("interrupted", "KeyboardInterrupt", "")
+        self.assertEqual([(item["key"], item["result"]) for item in report["executed"]], [("a/default", "passed")])
+        self.assertEqual(self.box.count("a"), 1)
+        self.assertEqual(self.box.count("b"), 0)
+        self.assertNotIn("quick", self.box.status()["baselines"])
+
+    def test_controller_exception_before_first_area_is_reported_and_propagates(self):
+        error = RuntimeError("controller failed before first area")
+        with mock.patch.object(self.controller, "prepare", side_effect=error):
+            with self.assertRaises(RuntimeError) as raised:
+                self.run_profile()
+        self.assertIs(raised.exception, error)
+        report = self.assert_aborted_report("controller_error", "RuntimeError", str(error))
+        self.assertEqual(report["executed"], [])
+
+    def test_report_write_error_releases_own_lock(self):
+        write_json = testctl.AtomicFile.write_json
+        error = OSError("report could not be written")
+
+        def fail_report(path, data):
+            if path == self.report_path:
+                raise error
+            return write_json(path, data)
+
+        with mock.patch.object(testctl.AtomicFile, "write_json", side_effect=fail_report):
+            with self.assertRaises(OSError) as raised:
+                self.run_profile()
+        self.assertIs(raised.exception, error)
+        self.assertFalse(self.lock_path.exists())
+        self.assertFalse(self.report_path.exists())
+
+    def test_report_sync_error_after_publication_leaves_no_green_report(self):
+        write_json = testctl.AtomicFile.write_json
+        error = OSError("report directory could not be synced")
+
+        def fail_after_report_replace(path, data):
+            write_json(path, data)
+            if path == self.report_path:
+                raise error
+
+        with mock.patch.object(testctl.AtomicFile, "write_json", side_effect=fail_after_report_replace):
+            with self.assertRaises(OSError) as raised:
+                self.run_profile()
+        self.assertIs(raised.exception, error)
+        self.assertFalse(self.report_path.exists())
+        self.assertFalse(self.lock_path.exists())
+
+    def test_worktree_removal_error_is_reported_and_releases_own_lock(self):
+        run = subprocess.run
+        command = ["git", "worktree", "remove", "--force", str(self.box.state / "worktrees" / "isolated")]
+        error = subprocess.CalledProcessError(1, command, stderr=b"worktree removal failed")
+
+        def fail_removal(args, *positional, **options):
+            if args == command:
+                if options.get("check"):
+                    raise error
+                return subprocess.CompletedProcess(args, error.returncode, stderr=error.stderr)
+            return run(args, *positional, **options)
+
+        with mock.patch.object(testctl.subprocess, "run", side_effect=fail_removal):
+            with self.assertRaises(subprocess.CalledProcessError) as raised:
+                self.run_profile("nightly")
+        self.assertIs(raised.exception, error)
+        report = self.assert_aborted_report("controller_error", "CalledProcessError", str(error))
+        self.assertTrue(any(note.startswith("isolated detached worktree at ") for note in report["notes"]))
+
+    def test_interrupted_area_is_saved_incomplete_and_stops_the_profile(self):
+        with mock.patch.object(testctl.CommandRunner, "run", side_effect=KeyboardInterrupt) as run:
+            self.assertEqual(self.run_profile(), 1)
+        self.assertEqual(run.call_count, 1)
+        report = self.assert_aborted_report("interrupted", "KeyboardInterrupt", "")
+        self.assertEqual([(item["key"], item["result"]) for item in report["executed"]], [("a/default", "incomplete")])
+        status = self.box.status()
+        entry = status["entries"]["a/default"]
+        self.assertEqual(entry["last_attempt"]["result"], "incomplete")
+        self.assertTrue(entry["last_attempt"]["interrupted"])
+        self.assertNotIn("last_success", entry)
+        self.assertNotIn("b/default", status["entries"])
+        self.assertNotIn("quick", status["baselines"])
 
 
 class TestRepositoryPlan(unittest.TestCase):

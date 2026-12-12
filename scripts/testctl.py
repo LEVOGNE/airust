@@ -591,15 +591,24 @@ class Report:
         self.deferred = []
         self.gaps = []
         self.notes = []
+        self.termination = None
+
+    def record_termination(self, error):
+        interrupt = isinstance(error, KeyboardInterrupt)
+        if self.termination is None:
+            self.termination = {"kind": "interrupted" if interrupt else "controller_error",
+                                "type": type(error).__name__, "message": str(error)}
 
     def failed(self):
-        return any(item["result"] != PASSED for item in self.executed) or bool(self.known_failures)
+        return (self.termination is not None or any(item["result"] != PASSED for item in self.executed)
+                or bool(self.known_failures))
 
     def document(self):
         return {"run_id": self.run_id, "profile": self.profile, "started_at": self.started, "finished_at": self.clock.stamp(),
                 "executed": self.executed, "reused": self.reused, "skipped": self.skipped,
                 "known_failures": self.known_failures, "deferred_due": self.deferred, "gaps": self.gaps, "notes": self.notes,
-                "overall": "failed" if self.failed() else "passed"}
+                "overall": FAILED if self.failed() else PASSED,
+                **({"termination": self.termination} if self.termination is not None else {})}
 
     def render(self):
         lines = [f"testctl {self.profile} run {self.run_id}"]
@@ -619,6 +628,9 @@ class Report:
             lines.append(f"  DUE       {item['key']:<32} {item['reason']}")
         for gap in self.gaps:
             lines.append(f"  GAP       {gap}")
+        if self.termination is not None:
+            detail = self.termination["message"]
+            lines.append(f"  ABORTED   {self.termination['type']}" + (f": {detail}" if detail else ""))
         lines.append("  RESULT    " + ("FAILED" if self.failed() else "passed"))
         return "\n".join(lines)
 
@@ -684,6 +696,7 @@ class Controller:
         started_wall = self.clock.stamp()
         started = time.monotonic()
         print(f"-> {config.key} ({execution.reason})", flush=True)
+        interruption = None
         if execution.missing:
             log_path.write_text("unavailable: " + ", ".join(execution.missing) + "\n")
             outcome = {"result": UNAVAILABLE, "exit_code": None, "commands": config.commands}
@@ -692,7 +705,8 @@ class Controller:
             runner = FuzzRunner(self) if config.area.kind == "fuzz" else CommandRunner(self)
             try:
                 outcome = runner.run(execution, log_path, area_dir)
-            except KeyboardInterrupt:
+            except KeyboardInterrupt as error:
+                interruption = error
                 outcome = {"result": INCOMPLETE, "exit_code": None, "commands": config.commands, "interrupted": True}
         tests = self.test_counts(log_path)
         if outcome["result"] == PASSED and config.area.kind in ("test", "concurrency") and tests["passed"] == 0:
@@ -730,6 +744,8 @@ class Controller:
         report.executed.append({"key": config.key, "result": outcome["result"], "duration_seconds": record["duration_seconds"],
                                 "reason": execution.reason, "log": str(log_path), "tests": tests if tests["passed"] or tests["failed"] else None,
                                 **({"fuzz": record["fuzz"]} if "fuzz" in record else {}), **({"guard": record["guard"]} if "guard" in record else {})})
+        if interruption is not None:
+            raise interruption
         return outcome["result"]
 
     @staticmethod
@@ -921,11 +937,33 @@ class Controller:
 
     def release_worktree(self, workspace):
         if workspace.isolated:
-            subprocess.run(["git", "worktree", "remove", "--force", str(workspace.root)], cwd=self.root, capture_output=True)
+            subprocess.run(["git", "worktree", "remove", "--force", str(workspace.root)], cwd=self.root, capture_output=True, check=True)
+
+    def finish_run(self, workspace, report):
+        path = self.state / "runs" / f"{self.run_id}.json"
+        try:
+            self.release_worktree(workspace)
+        except BaseException as error:
+            report.record_termination(error)
+            raise
+        finally:
+            try:
+                AtomicFile.write_json(path, report.document())
+            except BaseException:
+                path.unlink(missing_ok=True)
+                raise
 
     def run_profile(self, profile, candidate=False, revision="HEAD", in_place=False, budget_minutes=None, focus=None):
         lock = Lock(self.state / "lock")
         lock.acquire()
+        try:
+            report = self.run_locked_profile(profile, candidate, revision, in_place, budget_minutes, focus)
+        finally:
+            lock.release()
+        print(report.render(), flush=True)
+        return 1 if report.failed() else 0
+
+    def run_locked_profile(self, profile, candidate, revision, in_place, budget_minutes, focus):
         report = Report(profile, self.run_id, self.clock)
         workspace = Workspace(self.root, False)
         try:
@@ -947,15 +985,15 @@ class Controller:
                 minutes = budget_minutes if budget_minutes is not None else self.plan.budgets["full_deep_minutes"]
                 report.notes.append(f"deep budget {minutes} min after the fresh suite")
                 self.full(store, report, workspace, minutes * 60)
-        except KeyboardInterrupt:
+        except KeyboardInterrupt as error:
+            report.record_termination(error)
             report.gaps.append("run interrupted; executed results up to this point are recorded, the rest did not run")
+        except BaseException as error:
+            report.record_termination(error)
+            raise
         finally:
-            self.release_worktree(workspace)
-            document = report.document()
-            AtomicFile.write_json(self.state / "runs" / f"{self.run_id}.json", document)
-            lock.release()
-        print(report.render(), flush=True)
-        return 1 if report.failed() or any("interrupted" in gap for gap in report.gaps) else 0
+            self.finish_run(workspace, report)
+        return report
 
     def status(self, as_json):
         store = StatusStore(self.state)
