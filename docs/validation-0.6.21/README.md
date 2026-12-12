@@ -8,7 +8,9 @@
 
 ## Checks
 
-The release gates run fresh on the release commit. On the branch so far: quick candidate run `20261211T220408Z-0ce41110` on `778e001`, run by the analysis agent in the worktree of its branch: format, Clippy, 279 default and 1,122 all-feature tests, contracts, test control and PDF backend, every area executed, none reused or skipped. The lead developer read the diff and ran nothing of his own; the same commit was adopted unchanged. No deep check has run for 0.6.21.
+The release gates run fresh on the release commit. On the branch so far: quick candidate run `20261211T220408Z-0ce41110` on `778e001`, run by the analysis agent in the worktree of its branch: format, Clippy, 279 default and 1,122 all-feature tests, contracts, test control and PDF backend, every area executed, none reused or skipped. The lead developer read the diff and ran nothing of his own; the same commit was adopted unchanged.
+
+**Deep checks on the candidate: skipped, with reason.** Since the frozen 0.6.20 code `986b4d6` only `tests/cli.rs` changed outside documentation. No Miri group, fuzz target, concurrency selection or stress example runs that file, so a candidate run would repeat the 0.6.20 results on unchanged product code at a cost of about three host hours. The test control still reports these checks as due, because the crate input set includes the file; nothing is reused, this is a stated omission. The candidate evidence is the quick run above, the native stop test, the fault-injection probe in both directions and the passing test after its removal. All due deep checks run on the release commit ([gate list](RELEASE.md)). This holds for the current test-only scope and is reassessed if content is added.
 
 ## Known limits
 
