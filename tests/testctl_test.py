@@ -243,18 +243,19 @@ class TestControllerSelection(unittest.TestCase):
         self.assertEqual(rows["parser/short"], "on matching risk trigger in quick")
         self.assertNotEqual(rows["parser/deep"], "now")
 
-    def test_without_baseline_triggers_compare_against_head(self):
-        self.box.area("parser", ["**"], {"short": Sandbox.config([self.box.counter("short")], deterministic=False)},
-                      kind="stress", profiles=("nightly",), triggers=["src/parser.rs"])
+    def test_without_baseline_checks_already_committed_risk(self):
+        command = self.box.counter("short", ";print('test result: ok. 1 passed; 0 failed; 0 ignored')")
+        self.box.area("concurrency", ["**"], {"short": Sandbox.config([command], deterministic=False)},
+                      kind="concurrency", profiles=("nightly",), triggers=["src/parser.rs"])
         self.box.write("src/parser.rs", "fn parse() {}\n")
         self.box.commit()
         self.box.run("quick")
-        self.assertEqual(self.box.count("short"), 0)
+        self.assertEqual(self.box.count("short"), 1)
         (self.box.state / "status.json").unlink()
         self.box.write("src/parser.rs", "fn parse() { 1; }\n")
         _, report, _ = self.box.run("quick")
-        self.assertEqual(self.box.count("short"), 1)
-        self.assertTrue(any("git HEAD" in note for note in report["notes"]))
+        self.assertEqual(self.box.count("short"), 2)
+        self.assertTrue(any("concurrency/short: no usable quick baseline" in note for note in report["notes"]))
 
     def test_unsafe_outside_every_miri_group_is_reported_as_gap(self):
         self.box.area("a", ["a/**"], {"default": Sandbox.config([self.box.counter("a")])})
@@ -387,6 +388,115 @@ class TestControllerSelection(unittest.TestCase):
         self.box.area("a", ["@missing"], {"default": Sandbox.config([["true"]])})
         with self.assertRaises(testctl.ControllerError):
             self.box.controller()
+
+
+class TestQuickFallback(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.box = Sandbox(directory.name)
+        self.box.area("suite", ["a/**"], {"default": Sandbox.config([self.box.counter("suite")])})
+        passed = ";print('test result: ok. 1 passed; 0 failed; 0 ignored')"
+        concurrency = self.box.counter("concurrency", passed + ";raise SystemExit(int(pathlib.Path('flag').read_text()))")
+        self.box.area("concurrency", ["flag"], {"short": Sandbox.config([concurrency], deterministic=False)},
+                      kind="concurrency", profiles=("nightly",), triggers=["src/sync.rs"])
+        for area, name in (("fuzz-parser", "parser"), ("fuzz-other", "other")):
+            short = Sandbox.config([self.box.counter(name)], deterministic=False, fuzz_seconds=1)
+            self.box.area(area, [f"src/{name}.rs"], {"short": short}, kind="fuzz", profiles=("nightly",),
+                          triggers=[f"src/{name}.rs"])
+        self.box.area("stress", ["src/legacy.rs"], {"short": Sandbox.config([self.box.counter("stress")])},
+                      kind="stress", profiles=("nightly",), triggers=["src/legacy.rs"])
+        for name, path in (("miri-risk", "src/risk.rs"), ("miri-safe", "src/lib.rs")):
+            deep = Sandbox.config([self.box.counter(name)], deterministic=False, max_age_days=7)
+            self.box.area(name, [path], {"deep": deep}, kind="miri", profiles=("nightly",), triggers=[path])
+        self.box.write("src/risk.rs", "unsafe fn fixture() {}\n")
+        self.box.write("src/parser.rs", "fn parser() {}\n")
+        self.box.write("src/legacy.rs", "fn legacy() {}\n")
+        self.box.commit()
+        versions = mock.patch.object(testctl.Tools, "versions", return_value=({}, []))
+        fuzz = mock.patch.object(testctl.FuzzRunner, "run", testctl.CommandRunner.run)
+        for patch in (versions, fuzz):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def assert_fallback(self, report):
+        selected = {"concurrency/short", "fuzz-parser/short", "fuzz-other/short", "miri-risk/deep"}
+        self.assertEqual({item["key"] for item in report["executed"]} - {"suite/default"}, selected)
+        self.assertEqual(report["deferred_due"], [])
+        self.assertIn("no usable quick baseline; conservative risk checks on the current tree", report["notes"])
+        for key in selected:
+            self.assertTrue(any(note.startswith(f"{key}: no usable quick baseline; ") for note in report["notes"]), key)
+        self.assertTrue(any("unsafe code in current tree: src/risk.rs" in note for note in report["notes"]))
+
+    def test_clean_candidate_with_fresh_status_runs_all_fallback_checks(self):
+        code, report, _ = self.box.run("quick", candidate=True)
+        self.assertEqual(code, 0)
+        self.assert_fallback(report)
+        self.assertIn("quick", self.box.status()["baselines"])
+
+    def test_clean_candidate_with_hash_invalid_baseline_runs_all_fallback_checks(self):
+        self.assertEqual(self.box.run("quick", candidate=True)[0], 0)
+        baseline = self.box.status()["baselines"]["quick"]["manifest"]
+        (self.box.state / "manifests" / f"{baseline}.json").write_text("{}")
+        code, report, _ = self.box.run("quick", candidate=True)
+        self.assertEqual(code, 0)
+        self.assertIn("quick baseline: manifest is missing or does not match its ID", report["notes"])
+        self.assert_fallback(report)
+
+    def test_clean_candidate_with_discarded_status_runs_all_fallback_checks(self):
+        self.assertEqual(self.box.run("quick", candidate=True)[0], 0)
+        (self.box.state / "status.json").write_text("[]")
+        code, report, _ = self.box.run("quick", candidate=True)
+        self.assertEqual(code, 0)
+        self.assertTrue(any("status was unreadable" in note for note in report["notes"]))
+        self.assert_fallback(report)
+
+    def test_healthy_baseline_and_new_risk_commit_select_only_the_matching_check(self):
+        self.assertEqual(self.box.run("quick", candidate=True)[0], 0)
+        self.box.write("src/parser.rs", "fn parser() { let _changed = true; }\n")
+        self.box.commit()
+        code, report, _ = self.box.run("quick", candidate=True)
+        self.assertEqual(code, 0)
+        self.assertEqual([item["key"] for item in report["executed"]], ["fuzz-parser/short"])
+        self.assertEqual(report["executed"][0]["reason"], "risk trigger: src/parser.rs")
+        self.assertEqual([item["key"] for item in report["reused"]], ["suite/default"])
+        self.assertFalse(any("no usable quick baseline" in note for note in report["notes"]))
+
+    def test_healthy_baseline_without_risk_change_runs_no_additional_checks(self):
+        self.assertEqual(self.box.run("quick", candidate=True)[0], 0)
+        self.box.write("a/input.txt", "a2")
+        self.box.commit()
+        code, report, _ = self.box.run("quick", candidate=True)
+        self.assertEqual(code, 0)
+        self.assertEqual([item["key"] for item in report["executed"]], ["suite/default"])
+        self.assertEqual(report["reused"], [])
+        self.assertFalse(any("no usable quick baseline" in note for note in report["notes"]))
+
+    def test_failed_fallback_check_prevents_a_new_baseline(self):
+        self.box.write("flag", "1")
+        self.box.commit()
+        code, report, _ = self.box.run("quick", candidate=True)
+        self.assertEqual(code, 1)
+        self.assert_fallback(report)
+        results = {item["key"]: item["result"] for item in report["executed"]}
+        self.assertEqual(results["concurrency/short"], "failed")
+        self.assertNotIn("quick", self.box.status()["baselines"])
+
+    def test_interrupted_fallback_check_prevents_a_new_baseline(self):
+        with mock.patch.object(testctl.FuzzRunner, "run", side_effect=KeyboardInterrupt):
+            code, report, _ = self.box.run("quick", candidate=True)
+        self.assertEqual(code, 1)
+        self.assertEqual(report["termination"]["kind"], "interrupted")
+        self.assertEqual([(item["key"], item["result"]) for item in report["executed"]],
+                         [("suite/default", "passed"), ("concurrency/short", "passed"), ("fuzz-parser/short", "incomplete")])
+        self.assertNotIn("quick", self.box.status()["baselines"])
+
+    def test_no_head_and_no_baseline_still_report_a_gap(self):
+        self.box.git("update-ref", "-d", "HEAD")
+        code, report, _ = self.box.run("quick")
+        self.assertEqual(code, 0)
+        self.assertEqual([item["key"] for item in report["executed"]], ["suite/default"])
+        self.assertIn("no quick baseline and no git HEAD; risk triggers could not be evaluated", report["gaps"])
 
 
 class TestDamagedCoverage(unittest.TestCase):

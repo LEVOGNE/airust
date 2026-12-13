@@ -329,14 +329,6 @@ class Workspace:
         status = self.git("status", "--porcelain=v1", "-z", "--untracked-files=all").split(b"\0")
         return sorted({entry[3:].decode() for entry in status if len(entry) > 3})
 
-    def changed_since_head(self):
-        try:
-            changed = self.git("diff", "--name-only", "-z", "HEAD").split(b"\0")
-        except subprocess.CalledProcessError:
-            return None
-        untracked = self.git("ls-files", "-z", "--others", "--exclude-standard").split(b"\0")
-        return sorted({name.decode() for name in changed + untracked if name})
-
 
 class Lock:
     def __init__(self, path):
@@ -838,14 +830,13 @@ class Controller:
             previous = None
         current = workspace.manifest(self.plan.all_inputs)
         if previous is None:
-            changed = workspace.changed_since_head()
-            if changed is None:
+            if workspace.head() is None:
                 report.gaps.append("no quick baseline and no git HEAD; risk triggers could not be evaluated")
-                return None, current
-            report.notes.append("risk triggers evaluated against git HEAD (no successful quick baseline yet)")
-            return changed, current
+                return None, current, False
+            report.notes.append("no usable quick baseline; conservative risk checks on the current tree")
+            return workspace.files(), current, True
         changed = sorted({p for p in set(previous) | set(current) if previous.get(p) != current.get(p)})
-        return changed, current
+        return changed, current, False
 
     @staticmethod
     def unsafe_paths(workspace, paths):
@@ -870,23 +861,36 @@ class Controller:
             if "quick" in area.profiles and "default" in area.configs:
                 result = self.run_or_reuse(store, report, workspace, area.configs["default"], "quick suite")
                 suite_ok = suite_ok and result == PASSED
-        changed, current = self.changed_paths(store, workspace, report)
-        if changed is not None:
-            unsafe = self.unsafe_paths(workspace, changed)
+        paths, current, fallback = self.changed_paths(store, workspace, report)
+        if paths is not None:
+            unsafe = self.unsafe_paths(workspace, paths)
             covered = set()
             for area in self.plan.areas:
-                hits = area.triggers.select(changed) if area.has_triggers else []
-                if not hits:
+                hits = area.triggers.select(paths) if area.has_triggers else []
+                fallback_short = fallback and "short" in area.configs and (area.kind == "fuzz" or area.id == "concurrency")
+                if not hits and not fallback_short:
                     continue
                 if area.kind == "miri":
                     risky = [p for p in unsafe if area.triggers.matches(p)]
-                    if risky:
-                        covered.update(risky)
-                        self.run_or_reuse(store, report, workspace, area.configs["deep"], "unsafe change in " + ", ".join(risky[:3]))
-                    else:
-                        report.deferred.append({"key": area.configs["deep"].key, "reason": "relevant change (" + ", ".join(hits[:3]) + "); due in nightly with new-risk priority"})
-                elif "short" in area.configs:
-                    self.run_or_reuse(store, report, workspace, area.configs["short"], "risk trigger: " + ", ".join(hits[:3]))
+                    if not risky:
+                        if not fallback:
+                            report.deferred.append({"key": area.configs["deep"].key, "reason": "relevant change (" + ", ".join(hits[:3]) + "); due in nightly with new-risk priority"})
+                        continue
+                    covered.update(risky)
+                    reason = ("unsafe code in current tree: " if fallback else "unsafe change in ") + ", ".join(risky[:3])
+                    config = area.configs["deep"]
+                elif fallback_short:
+                    reason = f"conservative short {area.kind} check"
+                    config = area.configs["short"]
+                elif not fallback and "short" in area.configs:
+                    reason = "risk trigger: " + ", ".join(hits[:3])
+                    config = area.configs["short"]
+                else:
+                    continue
+                if fallback:
+                    reason = "no usable quick baseline; " + reason
+                    report.notes.append(f"{config.key}: {reason}")
+                self.run_or_reuse(store, report, workspace, config, reason)
             for path in sorted(set(unsafe) - covered):
                 report.gaps.append(f"unsafe code in {path} is not covered by any Miri group; add a group to scripts/run_miri.py and docs/testplan.json")
         if suite_ok and not report.failed():
