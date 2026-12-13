@@ -390,6 +390,7 @@ class StatusStore:
         self.manifests = directory / "manifests"
         self.notes = []
         self.planned = set()
+        self.invalid_manifests = set()
         self.data = self.load()
 
     def empty(self):
@@ -401,9 +402,12 @@ class StatusStore:
             return self.empty()
         try:
             data = json.loads(self.path.read_text())
-            if data.get("format_version") != FORMAT_VERSION or not isinstance(data.get("entries"), dict):
+            if (not isinstance(data, dict) or data.get("format_version") != FORMAT_VERSION
+                    or not isinstance(data.get("entries"), dict)):
                 raise ValueError("unexpected status format")
             data.setdefault("baselines", {})
+            if not isinstance(data["baselines"], dict):
+                raise ValueError("baselines is not an object")
             for entry in data["entries"].values():
                 if not isinstance(entry, dict):
                     raise ValueError("entry is not an object")
@@ -423,24 +427,31 @@ class StatusStore:
     def store_manifest(self, manifest):
         identifier = Digest.data(manifest)
         path = self.manifests / f"{identifier}.json"
-        if not path.exists():
+        if self.read_manifest(identifier) is None:
+            self.invalid_manifests.add(identifier)
             AtomicFile.write_json(path, manifest)
         self.planned.add(identifier)
         return identifier
 
     def read_manifest(self, identifier):
+        if not isinstance(identifier, str) or not re.fullmatch(r"[a-f0-9]{64}", identifier):
+            return None
         try:
-            return json.loads((self.manifests / f"{identifier}.json").read_text())
+            manifest = json.loads((self.manifests / f"{identifier}.json").read_text())
+            return manifest if isinstance(manifest, dict) and Digest.data(manifest) == identifier else None
         except (OSError, ValueError, TypeError):
             return None
 
     def save(self):
         AtomicFile.write_json(self.path, self.data)
-        referenced = {(self.data["baselines"].get("quick") or {}).get("manifest")} | self.planned
+        referenced = set(self.planned)
+        baseline = self.data["baselines"].get("quick")
+        if isinstance(baseline, dict) and isinstance(baseline.get("manifest"), str):
+            referenced.add(baseline["manifest"])
         for entry in self.data["entries"].values():
             for record in (entry.get("last_attempt"), entry.get("last_success")):
-                if record:
-                    referenced.add(record.get("manifest"))
+                if isinstance(record, dict) and isinstance(record.get("manifest"), str):
+                    referenced.add(record["manifest"])
         if self.manifests.exists():
             for path in self.manifests.glob("*.json"):
                 if path.stem not in referenced:
@@ -658,26 +669,63 @@ class Controller:
         manifest = workspace.manifest(config.area.inputs)
         versions, missing = self.tools.versions(config.area, config)
         fingerprint = self.fingerprint(config, manifest, versions)
-        return Execution(config, fingerprint, store.store_manifest(manifest), versions, missing, workspace, reason)
+        return Execution(config, fingerprint, Digest.data(manifest), versions, missing, workspace, reason)
 
-    def reusable(self, store, execution):
+    def success_time(self, store, report, execution, now):
         entry = store.peek(execution.config.key)
         attempt, success = entry.get("last_attempt"), entry.get("last_success")
-        if not execution.config.deterministic or not attempt or not success:
+        if success is None and (not isinstance(attempt, dict) or attempt.get("result") != PASSED):
+            return None, "never run"
+        reason = None
+        if (not isinstance(attempt, dict) or not isinstance(success, dict)
+                or attempt.get("result") != PASSED or success.get("result") != PASSED):
+            reason = "last attempt and last success must both be passed"
+        elif not isinstance(success.get("run_id"), str) or not success["run_id"].strip() or attempt.get("run_id") != success["run_id"]:
+            reason = "last attempt and last success need the same nonempty run ID"
+        elif attempt.get("fingerprint") != success.get("fingerprint"):
+            reason = "last attempt and last success have different fingerprints"
+        elif success.get("fingerprint") != execution.fingerprint:
+            return None, "relevant inputs, configuration or toolchain changed since last success"
+        else:
+            for record in (attempt, success):
+                try:
+                    finished = self.clock.parse(record.get("finished_at"))
+                    if finished is None or finished.utcoffset() is None:
+                        reason = "finish timestamp is missing or has no time zone"
+                    elif finished > now:
+                        reason = "finish timestamp is in the future"
+                except (TypeError, ValueError, OverflowError):
+                    reason = "finish timestamp is unreadable"
+                if reason:
+                    break
+            if reason is None:
+                identifier = success.get("manifest")
+                manifest = store.read_manifest(identifier)
+                if (identifier != attempt.get("manifest") or manifest is None or identifier in store.invalid_manifests):
+                    reason = "coverage manifest is missing or does not match its ID"
+                elif identifier != execution.manifest_id:
+                    reason = "coverage manifest does not describe the current inputs"
+                else:
+                    return finished, None
+        report.notes.append(f"{execution.config.key}: coverage not credited: {reason}")
+        return None, reason
+
+    def reusable(self, store, report, execution):
+        if not execution.config.deterministic:
             return None
-        if attempt.get("run_id") != success.get("run_id") or success.get("fingerprint") != execution.fingerprint:
-            return None
+        now = self.clock.now()
+        finished, _ = self.success_time(store, report, execution, now)
         max_age = execution.config.max_age()
-        finished = self.clock.parse(success.get("finished_at"))
-        if finished is None or (max_age and self.clock.now() - finished >= max_age):
+        if finished is None or (max_age and now - finished >= max_age):
             return None
-        return success
+        return store.peek(execution.config.key)["last_success"]
 
     def known_failure(self, store, execution):
         attempt = store.peek(execution.config.key).get("last_attempt")
-        if not attempt or attempt.get("result") != FAILED or attempt.get("fingerprint") != execution.fingerprint:
+        if not isinstance(attempt, dict) or attempt.get("result") != FAILED or attempt.get("fingerprint") != execution.fingerprint:
             return None
-        return attempt
+        run_id = attempt.get("run_id")
+        return attempt if isinstance(run_id, str) and run_id.strip() else None
 
     def next_due(self, config, success):
         if not success:
@@ -688,6 +736,8 @@ class Controller:
 
     def execute(self, store, report, execution):
         config = execution.config
+        manifest = execution.workspace.manifest(config.area.inputs)
+        manifest_id = store.store_manifest(manifest)
         log_dir = self.state / "logs" / self.run_id
         log_dir.mkdir(parents=True, exist_ok=True)
         area_dir = log_dir / config.key.replace("/", "-")
@@ -716,13 +766,13 @@ class Controller:
             area_dir.rmdir()
         record = {"run_id": self.run_id, "profile": report.profile, "started_at": started_wall, "finished_at": self.clock.stamp(),
                   "duration_seconds": round(time.monotonic() - started, 1), "result": outcome["result"],
-                  "exit_code": outcome.get("exit_code"), "fingerprint": execution.fingerprint, "manifest": execution.manifest_id,
+                  "exit_code": outcome.get("exit_code"), "fingerprint": execution.fingerprint, "manifest": manifest_id,
                   "commands": outcome.get("commands"), "tools": execution.versions,
                   "configuration": {"kind": config.area.kind, "config": config.name, "repeat": config.repeat,
                                     "deterministic": config.deterministic, "env": CARGO_ENV,
                                     "passthrough_env": {n: os.environ.get(n) for n in PASSTHROUGH_ENV if os.environ.get(n)}},
                   "git": {"head": execution.workspace.head(), "isolated_worktree": execution.workspace.isolated,
-                          "uncommitted_inputs": sorted(set(execution.workspace.dirty()) & set(store.read_manifest(execution.manifest_id) or {}))},
+                          "uncommitted_inputs": sorted(set(execution.workspace.dirty()) & set(manifest))},
                   "log": str(log_path), "tests": tests, "reason": execution.reason}
         for key in ("fuzz", "guard", "interrupted", "completed_iterations"):
             if key in outcome:
@@ -765,23 +815,27 @@ class Controller:
         return counts
 
     def reuse(self, report, config, success):
-        report.reused.append({"key": config.key, "from_run": success["run_id"], "at": success["finished_at"], "log": success["log"]})
+        report.reused.append({"key": config.key, "from_run": success["run_id"], "at": success["finished_at"], "log": success.get("log")})
 
     def run_or_reuse(self, store, report, workspace, config, reason, allow_reuse=True, retry_known_failure=True):
         execution = self.prepare(store, workspace, config, reason)
-        success = self.reusable(store, execution) if allow_reuse else None
+        success = self.reusable(store, report, execution) if allow_reuse else None
         if success:
             self.reuse(report, config, success)
             return PASSED
         failure = None if retry_known_failure else self.known_failure(store, execution)
         if failure:
-            report.known_failures.append({"key": config.key, "result": failure["result"], "from_run": failure["run_id"], "log": failure["log"]})
+            report.known_failures.append({"key": config.key, "result": failure["result"], "from_run": failure["run_id"], "log": failure.get("log")})
             return FAILED
         return self.execute(store, report, execution)
 
     def changed_paths(self, store, workspace, report):
         baseline = store.data["baselines"].get("quick")
-        previous = store.read_manifest(baseline["manifest"]) if baseline else None
+        identifier = baseline.get("manifest") if isinstance(baseline, dict) else None
+        previous = store.read_manifest(identifier)
+        if baseline is not None and (previous is None or identifier in store.invalid_manifests):
+            report.notes.append("quick baseline: manifest is missing or does not match its ID")
+            previous = None
         current = workspace.manifest(self.plan.all_inputs)
         if previous is None:
             changed = workspace.changed_since_head()
@@ -839,22 +893,18 @@ class Controller:
             store.data["baselines"]["quick"] = {"manifest": store.store_manifest(current), "run_id": self.run_id, "at": self.clock.stamp()}
             store.save()
 
-    def priority(self, store, execution, now):
+    def priority(self, store, report, execution, now):
         config = execution.config
         entry = store.peek(config.key)
-        attempt, success = entry.get("last_attempt"), entry.get("last_success")
+        attempt = entry.get("last_attempt")
         factor = self.plan.budgets["starvation_factor"]
-        if attempt and attempt.get("result") != PASSED:
-            if attempt.get("result") == FAILED and attempt.get("fingerprint") == execution.fingerprint:
+        finished, reason = self.success_time(store, report, execution, now)
+        if isinstance(attempt, dict) and attempt and attempt.get("result") != PASSED:
+            if self.known_failure(store, execution):
                 return None, "known failure"
             return 0.0, f"last attempt {attempt.get('result')}"
-        if not success:
-            return 1.0, "never run"
-        if success.get("fingerprint") != execution.fingerprint:
-            return 1.0, "relevant inputs, configuration or toolchain changed since last success"
-        finished = self.clock.parse(success.get("finished_at"))
         if finished is None:
-            return 0.0, "last success lacks a timestamp"
+            return (1.0 if reason in ("never run", "relevant inputs, configuration or toolchain changed since last success") else 0.0), reason
         age = now - finished
         if age >= config.max_age() * factor:
             return 0.5, f"coverage {age.days} d old, more than {factor}x the {config.max_age_days} d maximum (starvation guard)"
@@ -872,10 +922,10 @@ class Controller:
                 if not config.deep:
                     continue
                 execution = self.prepare(store, workspace, config, "")
-                rank, reason = self.priority(store, execution, now)
+                rank, reason = self.priority(store, report, execution, now)
                 if reason == "known failure":
                     failure = store.peek(config.key)["last_attempt"]
-                    report.known_failures.append({"key": config.key, "result": failure["result"], "from_run": failure["run_id"], "log": failure["log"]})
+                    report.known_failures.append({"key": config.key, "result": failure["result"], "from_run": failure["run_id"], "log": failure.get("log")})
                     continue
                 if rank is None:
                     success = store.peek(config.key).get("last_success")
@@ -883,10 +933,13 @@ class Controller:
                         self.reuse(report, config, success)
                     continue
                 last = store.peek(config.key).get("last_attempt") or {}
+                if not isinstance(last, dict):
+                    last = {}
                 measured = last.get("duration_seconds") if last.get("result") == PASSED else None
                 estimate = max(1.0, float(measured if measured is not None else config.estimate))
                 execution.reason = reason
-                queue.append((rank, last.get("finished_at") or "", config.key, execution, estimate))
+                finished_at = last.get("finished_at")
+                queue.append((rank, finished_at if isinstance(finished_at, str) else "", config.key, execution, estimate))
         queue.sort(key=lambda item: (item[0], item[1], item[2]))
         return queue
 

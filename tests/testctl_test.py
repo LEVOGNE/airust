@@ -389,6 +389,149 @@ class TestControllerSelection(unittest.TestCase):
             self.box.controller()
 
 
+class TestDamagedCoverage(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.box = Sandbox(directory.name)
+        self.box.area("a", ["a/**"], {"default": Sandbox.config([self.box.counter("a")])})
+        self.box.commit()
+        code, self.first, _ = self.box.run("quick")
+        self.assertEqual(code, 0)
+        self.status = self.box.status()
+        self.status_path = self.box.state / "status.json"
+        self.entry = self.status["entries"]["a/default"]
+
+    def write_status(self):
+        self.status_path.write_text(json.dumps(self.status))
+
+    def assert_rechecked(self, note):
+        code, report, _ = self.box.run("quick")
+        self.assertEqual(code, 0)
+        self.assertEqual(report["reused"], [])
+        self.assertEqual([item["key"] for item in report["executed"]], ["a/default"])
+        self.assertEqual(self.box.count("a"), 2)
+        self.assertTrue(any(note in item for item in report["notes"]), report["notes"])
+
+    def test_healthy_generated_status_is_reused_without_log_or_run_report(self):
+        Path(self.entry["last_success"]["log"]).unlink()
+        (self.box.state / "runs" / f"{self.first['run_id']}.json").unlink()
+        code, report, _ = self.box.run("quick")
+        self.assertEqual(code, 0)
+        self.assertEqual(report["executed"], [])
+        self.assertEqual([item["from_run"] for item in report["reused"]], [self.first["run_id"]])
+        self.assertEqual(self.box.count("a"), 1)
+
+    def test_attempt_with_same_run_id_but_failed_result_is_not_reused(self):
+        self.entry["last_attempt"]["result"] = "failed"
+        self.write_status()
+        self.assert_rechecked("last attempt and last success must both be passed")
+
+    def test_missing_run_ids_do_not_match_as_success_evidence(self):
+        for name in ("last_attempt", "last_success"):
+            del self.entry[name]["run_id"]
+        self.write_status()
+        self.assert_rechecked("same nonempty run ID")
+
+    def test_future_timestamp_does_not_count_as_fresh(self):
+        self.entry["last_success"]["finished_at"] = "2026-11-27T12:00:00+00:00"
+        self.write_status()
+        self.assert_rechecked("finish timestamp is in the future")
+
+    def test_timestamp_without_time_zone_is_not_credited(self):
+        self.entry["last_success"]["finished_at"] = "2026-11-26T12:00:00"
+        self.write_status()
+        self.assert_rechecked("finish timestamp is missing or has no time zone")
+
+    def test_unreadable_timestamp_is_not_credited(self):
+        self.entry["last_success"]["finished_at"] = "not a timestamp"
+        self.write_status()
+        self.assert_rechecked("finish timestamp is unreadable")
+
+    def test_array_status_is_preserved_and_loaded_as_empty(self):
+        self.status_path.write_text("[]")
+        self.assert_rechecked("status was unreadable")
+        backups = list(self.box.state.glob("status.corrupt-*.json"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_text(), "[]")
+
+    def test_non_object_baselines_are_preserved_and_loaded_as_empty(self):
+        self.status["baselines"] = []
+        self.write_status()
+        original = self.status_path.read_text()
+        self.assert_rechecked("baselines is not an object")
+        backups = list(self.box.state.glob("status.corrupt-*.json"))
+        self.assertEqual(len(backups), 1)
+        self.assertEqual(backups[0].read_text(), original)
+
+    def test_missing_coverage_manifest_forces_a_new_run(self):
+        identifier = self.entry["last_success"]["manifest"]
+        (self.box.state / "manifests" / f"{identifier}.json").unlink()
+        self.assert_rechecked("a/default: coverage not credited: coverage manifest")
+
+    def test_manifest_with_wrong_content_is_not_credited(self):
+        identifier = self.entry["last_success"]["manifest"]
+        path = self.box.state / "manifests" / f"{identifier}.json"
+        path.write_text("{}")
+        self.assert_rechecked("a/default: coverage not credited: coverage manifest")
+        self.assertEqual(testctl.Digest.data(json.loads(path.read_text())), identifier)
+
+    def test_recreating_a_shared_manifest_cannot_credit_another_area_in_the_same_run(self):
+        self.box.area("b", ["a/**"], {"default": Sandbox.config([self.box.counter("b")])})
+        self.assertEqual(self.box.run("quick")[0], 0)
+        identifier = self.entry["last_success"]["manifest"]
+        (self.box.state / "manifests" / f"{identifier}.json").unlink()
+        code, report, _ = self.box.run("quick")
+        self.assertEqual(code, 0)
+        self.assertEqual(report["reused"], [])
+        self.assertEqual([item["key"] for item in report["executed"]], ["a/default", "b/default"])
+        self.assertTrue(any("b/default: coverage not credited: coverage manifest" in note for note in report["notes"]))
+
+    def test_quick_baseline_with_wrong_manifest_is_not_compared(self):
+        identifier = self.status["baselines"]["quick"]["manifest"]
+        path = self.box.state / "manifests" / f"{identifier}.json"
+        path.write_text("{}")
+        code, report, _ = self.box.run("quick")
+        self.assertEqual(code, 0)
+        self.assertEqual([item["key"] for item in report["reused"]], ["a/default"])
+        self.assertTrue(any("quick baseline: manifest is missing or does not match its ID" in note for note in report["notes"]))
+        self.assertEqual(testctl.Digest.data(json.loads(path.read_text())), identifier)
+
+    def test_missing_manifest_makes_a_varying_deep_area_due(self):
+        self.box.area("varying", ["b/**"], {"deep": Sandbox.config(
+            [self.box.counter("varying")], deterministic=False, max_age_days=7)},
+            kind="stress", profiles=("nightly",))
+        code, report, _ = self.box.run("nightly", in_place=True)
+        self.assertEqual(code, 0)
+        self.assertEqual([item["key"] for item in report["executed"]], ["varying/deep"])
+        entry = self.box.status()["entries"]["varying/deep"]
+        identifier = entry["last_success"]["manifest"]
+        (self.box.state / "manifests" / f"{identifier}.json").unlink()
+        code, report, _ = self.box.run("nightly", in_place=True)
+        self.assertEqual(code, 0)
+        self.assertEqual(report["reused"], [])
+        self.assertEqual([item["key"] for item in report["executed"]], ["varying/deep"])
+        self.assertEqual(self.box.count("varying"), 2)
+        self.assertTrue(any("varying/deep: coverage not credited: coverage manifest" in note for note in report["notes"]))
+
+    def test_known_deep_failure_is_retained_despite_contradictory_success(self):
+        self.box.area("failing", ["b/**"], {"deep": Sandbox.config(
+            [self.box.counter("failing", ";raise SystemExit(1)")], deterministic=False, max_age_days=7)},
+            kind="stress", profiles=("nightly",))
+        self.assertEqual(self.box.run("nightly", in_place=True)[0], 1)
+        self.status = self.box.status()
+        entry = self.status["entries"]["failing/deep"]
+        entry["last_success"] = dict(entry["last_attempt"], result="passed")
+        self.write_status()
+        code, report, _ = self.box.run("nightly", in_place=True)
+        self.assertEqual(code, 1)
+        self.assertEqual(report["executed"], [])
+        self.assertEqual(report["reused"], [])
+        self.assertEqual([item["key"] for item in report["known_failures"]], ["failing/deep"])
+        self.assertEqual(self.box.count("failing"), 1)
+        self.assertTrue(any("last attempt and last success must both be passed" in note for note in report["notes"]))
+
+
 class TestControllerAborts(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
