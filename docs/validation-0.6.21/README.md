@@ -1,6 +1,6 @@
 # AIRust 0.6.21 validation record (in preparation)
 
-0.6.21 follows 0.6.20. So far it changes one test and the test control (three changes); no public item is added, removed or changed and no product code differs from 0.6.20.
+0.6.21 follows 0.6.20. Its content is frozen since 2026-12-13 on `8505bf5` (later commits change documentation only): one test and three changes of the test control; no public item is added, removed or changed and no product code differs from 0.6.20.
 
 ## Tests
 

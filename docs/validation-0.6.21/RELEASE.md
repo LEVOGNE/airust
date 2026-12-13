@@ -33,7 +33,9 @@
   - docs.rs and the GitHub release assets (archive, checksums, manifest); tag, packaged commit, registry checksum, release asset identity and receipts recorded together
 - **Measurements.** No change of this version claims a speed or memory gain.
 
-## Scope before freezing
+## Scope (frozen 2026-12-13 on `8505bf5`)
+
+The content is frozen: `STOPTEST1`, `CTLABORT1`, `CTLSTATUS1` and `CTLBASE1`, no product code; commits after `8505bf5` change documentation only. `CTLFOCUS1` goes into the following version.
 
 Added 2026-12-13: `CTLBASE1` (`scripts/testctl.py`, `tests/testctl_test.py`, `docs/TESTPLAN.md`). Its gate is the controller area on the release commit; the `quick --candidate` on the release commit runs with a fresh status folder (`--state`), so that it notes the missing baseline and lists the short concurrency suite and all six short fuzz runs in `executed`, none reused; when the fallback selects Miri groups, these are checked against the receipt in the same way.
 
@@ -41,4 +43,4 @@ Added 2026-12-13: `CTLSTATUS1` (`scripts/testctl.py`, `tests/testctl_test.py`). 
 
 Added 2026-12-12: `CTLABORT1` (`scripts/testctl.py`, `tests/testctl_test.py`). Its gates: the controller area passes on the release commit with all 55 tests, and every run that serves as a release receipt exited 0, has no `termination` entry and covers the expected areas of its block in `executed` plus `deferred_due`. The package comparison expects no difference in product sources; `scripts/` and `tests/` differ as recorded.
 
-The version is still open to further changes. Before the candidate is frozen, record any added content here, the gates it needs and the baseline of each comparison. The expectations above of unchanged product, API and package describe the current scope: one test, the test control and its tests, no product code.
+The expectations above of unchanged product, API and package describe the current scope: one test, the test control and its tests, no product code.
