@@ -4,4 +4,6 @@
 
 `ionice -c2 -n7 nice -n 19 uv run --no-project timeout --signal=INT 112m python3 -B scripts/testctl.py nightly --rev 707ce88 --focus <stress|concurrency> --budget-minutes 60`, with `CARGO_BUILD_JOBS=4`.
 
+`candidate2-stress.log` and `candidate2-concurrency.log` are the same two commands repeated on `aae5f02` after `CTLSTATUS1` changed the test control again.
+
 The area logs and JSON reports of the test control stay in the local `.testctl` folder and are not versioned.
