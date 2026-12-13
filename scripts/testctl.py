@@ -606,6 +606,10 @@ class Report:
         return (self.termination is not None or any(item["result"] != PASSED for item in self.executed)
                 or bool(self.known_failures))
 
+    def retain_failure(self, key, attempt):
+        self.known_failures.append({"key": key, "result": attempt["result"],
+                                    "from_run": attempt["run_id"], "log": attempt.get("log")})
+
     def document(self):
         return {"run_id": self.run_id, "profile": self.profile, "started_at": self.started, "finished_at": self.clock.stamp(),
                 "executed": self.executed, "reused": self.reused, "skipped": self.skipped,
@@ -770,6 +774,12 @@ class Controller:
             if key in outcome:
                 record[key] = outcome[key]
         entry = store.entry(config.key)
+        previous = entry.get("last_attempt")
+        if (config.deep and outcome["result"] in (INCOMPLETE, UNAVAILABLE) and isinstance(previous, dict)
+                and previous.get("result") in (INCOMPLETE, UNAVAILABLE)
+                and previous.get("fingerprint") == execution.fingerprint
+                and isinstance(previous.get("run_id"), str) and previous["run_id"].strip()):
+            record["repeated_incomplete_or_unavailable"] = True
         entry["last_attempt"] = record
         entry["attempts"] = entry.get("attempts", 0) + 1
         if outcome["result"] == PASSED:
@@ -928,8 +938,7 @@ class Controller:
                 execution = self.prepare(store, workspace, config, "")
                 rank, reason = self.priority(store, report, execution, now)
                 if reason == "known failure":
-                    failure = store.peek(config.key)["last_attempt"]
-                    report.known_failures.append({"key": config.key, "result": failure["result"], "from_run": failure["run_id"], "log": failure.get("log")})
+                    report.retain_failure(config.key, store.peek(config.key)["last_attempt"])
                     continue
                 if rank is None:
                     success = store.peek(config.key).get("last_success")
@@ -947,28 +956,55 @@ class Controller:
         queue.sort(key=lambda item: (item[0], item[1], item[2]))
         return queue
 
+    @staticmethod
+    def auto_focus(store, queue, remaining):
+        fitting = [item for item in queue if item[4] <= remaining]
+        starved_kinds = {execution.config.area.kind for rank, _, _, execution, _ in fitting if rank == 0.5}
+        yielding = {}
+        for rank, _, key, execution, _ in fitting:
+            kind = execution.config.area.kind
+            attempt = store.peek(key).get("last_attempt")
+            if (rank == 0.0 and starved_kinds - {kind} and isinstance(attempt, dict)
+                    and attempt.get("repeated_incomplete_or_unavailable") is True
+                    and attempt.get("result") in (INCOMPLETE, UNAVAILABLE)
+                    and attempt.get("fingerprint") == execution.fingerprint
+                    and isinstance(attempt.get("run_id"), str) and attempt["run_id"].strip()):
+                yielding[key] = attempt
+        focus = next((execution.config.area.kind for _, _, key, execution, _ in fitting if key not in yielding), None)
+        return focus, yielding
+
     def deep(self, store, report, workspace, profile, budget_seconds, single_focus, requested_focus=None):
         queue = self.deep_queue(store, report, workspace, profile)
         if not queue:
-            report.notes.append("nothing due; no expensive run started")
+            if not report.known_failures:
+                report.notes.append("nothing due; no expensive run started")
             return
         started = time.monotonic()
-        focus = None
+        focus = requested_focus
+        yielding = {}
+        automatic = single_focus and not requested_focus
+        remaining = budget_seconds - (time.monotonic() - started)
         if requested_focus:
-            focus = requested_focus
             report.notes.append(f"focus {focus} requested explicitly")
-        elif single_focus:
-            fitting = [item for item in queue if item[4] <= budget_seconds]
-            focus = (fitting or queue)[0][3].config.area.kind
-            report.notes.append(f"focus tonight: {focus} (one compute-intensive focus at a time)")
+        elif automatic:
+            focus, yielding = self.auto_focus(store, queue, remaining)
+            if focus:
+                report.notes.append(f"focus tonight: {focus} (one compute-intensive focus at a time)")
         for rank, _, key, execution, estimate in queue:
-            remaining = budget_seconds - (time.monotonic() - started)
+            if not automatic:
+                remaining = budget_seconds - (time.monotonic() - started)
             if focus and execution.config.area.kind != focus:
+                if key in yielding:
+                    report.retain_failure(key, yielding[key])
+                    report.deferred.append({"key": key, "reason": f"{execution.reason}; repeated on unchanged inputs, deferred while overdue work fits"})
+                    continue
                 report.deferred.append({"key": key, "reason": f"{execution.reason}; waits for its own focus night (priority {rank})"})
             elif estimate > remaining:
                 report.deferred.append({"key": key, "reason": f"{execution.reason}; estimate {estimate:.0f}s exceeds remaining budget {max(0, remaining):.0f}s"})
             else:
                 self.execute(store, report, execution)
+                if automatic:
+                    remaining = budget_seconds - (time.monotonic() - started)
         if report.deferred:
             report.gaps.append(f"{len(report.deferred)} due deep check(s) did not fit this run; they stay due and gain priority with age")
 

@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import io
+import itertools
 import json
 import os
 import re
@@ -388,6 +389,100 @@ class TestControllerSelection(unittest.TestCase):
         self.box.area("a", ["@missing"], {"default": Sandbox.config([["true"]])})
         with self.assertRaises(testctl.ControllerError):
             self.box.controller()
+
+
+class TestNightlyFocus(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.box = Sandbox(self.directory.name)
+
+    def area(self, name, kind, estimate=1, exit_code=0):
+        self.box.area(name, [f"{name}/**"], {"deep": Sandbox.config(
+            [self.box.counter(name, f";raise SystemExit({exit_code})")],
+            estimate_seconds=estimate, max_age_days=7)}, kind=kind, profiles=("nightly",))
+
+    def nightly(self, **options):
+        return self.box.run("nightly", in_place=True, **options)
+
+    def age_coverage(self):
+        self.area("b", "stress")
+        self.assertEqual(self.nightly()[0], 0)
+        self.box.clock.advance(15)
+
+    def unavailable(self):
+        versions = testctl.Tools.versions
+
+        def with_missing_tool(tools, area, config):
+            if area.id == "a":
+                return {}, ["fixture-tool"]
+            return versions(tools, area, config)
+
+        return mock.patch.object(testctl.Tools, "versions", with_missing_tool)
+
+    def test_repeated_unavailable_yields_to_starved_other_kind_and_run_stays_red(self):
+        self.age_coverage()
+        self.area("a", "miri-like")
+        with self.unavailable():
+            initial = self.nightly(focus="miri-like")[1]
+            self.box.clock.advance(1)
+            retry = self.nightly()[1]
+            self.box.clock.advance(1)
+            code, report, rendered = self.nightly()
+        self.assertEqual(initial["executed"][0]["result"], "unavailable")
+        self.assertEqual([(item["key"], item["result"]) for item in retry["executed"]],
+                         [("a/deep", "unavailable")])
+        self.assertEqual([item["key"] for item in report["executed"]], ["b/deep"])
+        self.assertEqual(code, 1)
+        self.assertEqual(report["overall"], "failed")
+        self.assertEqual(report["known_failures"], [{
+            "key": "a/deep", "result": "unavailable", "from_run": retry["run_id"],
+            "log": retry["executed"][0]["log"],
+        }])
+        self.assertIn("fixture-tool", Path(report["known_failures"][0]["log"]).read_text())
+        self.assertIn("FAIL", rendered)
+        self.assertEqual([item["key"] for item in report["deferred_due"]], ["a/deep"])
+        self.assertEqual(self.box.status()["entries"]["a/deep"]["last_attempt"]["run_id"], retry["run_id"])
+
+    def test_exact_budget_estimate_does_not_choose_the_focus(self):
+        self.area("a", "miri-like", estimate=60)
+        self.area("b", "stress", estimate=1)
+        ticks = itertools.count()
+        with mock.patch.object(testctl.time, "monotonic", side_effect=lambda: next(ticks) / 1000):
+            code, report, _ = self.nightly(budget_minutes=1)
+        self.assertEqual(code, 0)
+        self.assertEqual([item["key"] for item in report["executed"]], ["b/deep"])
+        self.assertEqual([item["key"] for item in report["deferred_due"]], ["a/deep"])
+        self.assertTrue(any("focus tonight: stress" in note for note in report["notes"]))
+
+    def test_single_incomplete_is_retried_before_starved_other_kind(self):
+        self.age_coverage()
+        self.area("a", "miri-like")
+
+        def timeout(runner, execution, log_path, area_dir):
+            log_path.write_text("fixture timeout\n")
+            return {"result": "incomplete", "exit_code": None}
+
+        with mock.patch.object(testctl.CommandRunner, "run", timeout):
+            code, first, _ = self.nightly(focus="miri-like")
+        self.assertEqual(code, 1)
+        self.assertEqual(first["executed"][0]["result"], "incomplete")
+        self.box.clock.advance(1)
+        code, report, _ = self.nightly()
+        self.assertEqual(code, 0)
+        self.assertEqual([item["key"] for item in report["executed"]], ["a/deep"])
+        self.assertEqual(report["known_failures"], [])
+
+    def test_known_failed_attempt_does_not_choose_the_focus(self):
+        self.age_coverage()
+        self.area("a", "miri-like", exit_code=1)
+        code, failed, _ = self.nightly(focus="miri-like")
+        self.assertEqual(code, 1)
+        self.assertEqual(failed["executed"][0]["result"], "failed")
+        code, report, _ = self.nightly()
+        self.assertEqual(code, 1)
+        self.assertEqual([item["key"] for item in report["executed"]], ["b/deep"])
+        self.assertEqual([item["key"] for item in report["known_failures"]], ["a/deep"])
 
 
 class TestQuickFallback(unittest.TestCase):
