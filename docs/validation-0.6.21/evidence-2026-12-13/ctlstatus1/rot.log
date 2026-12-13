@@ -1,0 +1,293 @@
+nice -n 10 ionice -c2 -n7 uv run --no-project python -B tests/testctl_test.py -v TestDamagedCoverage 
+test_array_status_is_preserved_and_loaded_as_empty (__main__.TestDamagedCoverage.test_array_status_is_preserved_and_loaded_as_empty) ... ERROR
+test_attempt_with_same_run_id_but_failed_result_is_not_reused (__main__.TestDamagedCoverage.test_attempt_with_same_run_id_but_failed_result_is_not_reused) ... FAIL
+test_future_timestamp_does_not_count_as_fresh (__main__.TestDamagedCoverage.test_future_timestamp_does_not_count_as_fresh) ... FAIL
+test_healthy_generated_status_is_reused_without_log_or_run_report (__main__.TestDamagedCoverage.test_healthy_generated_status_is_reused_without_log_or_run_report) ... ok
+test_known_deep_failure_is_retained_despite_contradictory_success (__main__.TestDamagedCoverage.test_known_deep_failure_is_retained_despite_contradictory_success) ... FAIL
+test_manifest_with_wrong_content_is_not_credited (__main__.TestDamagedCoverage.test_manifest_with_wrong_content_is_not_credited) ... FAIL
+test_missing_coverage_manifest_forces_a_new_run (__main__.TestDamagedCoverage.test_missing_coverage_manifest_forces_a_new_run) ... FAIL
+test_missing_manifest_makes_a_varying_deep_area_due (__main__.TestDamagedCoverage.test_missing_manifest_makes_a_varying_deep_area_due) ... FAIL
+test_missing_run_ids_do_not_match_as_success_evidence (__main__.TestDamagedCoverage.test_missing_run_ids_do_not_match_as_success_evidence) ... ERROR
+test_non_object_baselines_are_preserved_and_loaded_as_empty (__main__.TestDamagedCoverage.test_non_object_baselines_are_preserved_and_loaded_as_empty) ... ERROR
+test_quick_baseline_with_wrong_manifest_is_not_compared (__main__.TestDamagedCoverage.test_quick_baseline_with_wrong_manifest_is_not_compared) ... FAIL
+test_recreating_a_shared_manifest_cannot_credit_another_area_in_the_same_run (__main__.TestDamagedCoverage.test_recreating_a_shared_manifest_cannot_credit_another_area_in_the_same_run) ... FAIL
+test_timestamp_without_time_zone_is_not_credited (__main__.TestDamagedCoverage.test_timestamp_without_time_zone_is_not_credited) ... FAIL
+test_unreadable_timestamp_is_not_credited (__main__.TestDamagedCoverage.test_unreadable_timestamp_is_not_credited) ... ERROR
+
+======================================================================
+ERROR: test_array_status_is_preserved_and_loaded_as_empty (__main__.TestDamagedCoverage.test_array_status_is_preserved_and_loaded_as_empty)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 453, in test_array_status_is_preserved_and_loaded_as_empty
+    self.assert_rechecked("status was unreadable")
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 409, in assert_rechecked
+    code, report, _ = self.box.run("quick")
+                      ~~~~~~~~~~~~^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 95, in run
+    code = self.controller().run_profile(profile, **options)
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 960, in run_profile
+    report = self.run_locked_profile(profile, candidate, revision, in_place, budget_minutes, focus)
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 970, in run_locked_profile
+    store = StatusStore(self.state)
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 393, in __init__
+    self.data = self.load()
+                ~~~~~~~~~^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 404, in load
+    if data.get("format_version") != FORMAT_VERSION or not isinstance(data.get("entries"), dict):
+       ^^^^^^^^
+AttributeError: 'list' object has no attribute 'get'
+
+======================================================================
+ERROR: test_missing_run_ids_do_not_match_as_success_evidence (__main__.TestDamagedCoverage.test_missing_run_ids_do_not_match_as_success_evidence)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 434, in test_missing_run_ids_do_not_match_as_success_evidence
+    self.assert_rechecked("same nonempty run ID")
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 409, in assert_rechecked
+    code, report, _ = self.box.run("quick")
+                      ~~~~~~~~~~~~^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 95, in run
+    code = self.controller().run_profile(profile, **options)
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 960, in run_profile
+    report = self.run_locked_profile(profile, candidate, revision, in_place, budget_minutes, focus)
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 979, in run_locked_profile
+    self.quick(store, report, workspace, candidate)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 817, in quick
+    result = self.run_or_reuse(store, report, workspace, area.configs["default"], "quick suite")
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 774, in run_or_reuse
+    self.reuse(report, config, success)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 768, in reuse
+    report.reused.append({"key": config.key, "from_run": success["run_id"], "at": success["finished_at"], "log": success["log"]})
+                                                         ~~~~~~~^^^^^^^^^^
+KeyError: 'run_id'
+
+======================================================================
+ERROR: test_non_object_baselines_are_preserved_and_loaded_as_empty (__main__.TestDamagedCoverage.test_non_object_baselines_are_preserved_and_loaded_as_empty)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 462, in test_non_object_baselines_are_preserved_and_loaded_as_empty
+    self.assert_rechecked("baselines is not an object")
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 409, in assert_rechecked
+    code, report, _ = self.box.run("quick")
+                      ~~~~~~~~~~~~^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 95, in run
+    code = self.controller().run_profile(profile, **options)
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 960, in run_profile
+    report = self.run_locked_profile(profile, candidate, revision, in_place, budget_minutes, focus)
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 979, in run_locked_profile
+    self.quick(store, report, workspace, candidate)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 819, in quick
+    changed, current = self.changed_paths(store, workspace, report)
+                       ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 783, in changed_paths
+    baseline = store.data["baselines"].get("quick")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'list' object has no attribute 'get'
+
+======================================================================
+ERROR: test_unreadable_timestamp_is_not_credited (__main__.TestDamagedCoverage.test_unreadable_timestamp_is_not_credited)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 449, in test_unreadable_timestamp_is_not_credited
+    self.assert_rechecked("finish timestamp is unreadable")
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 409, in assert_rechecked
+    code, report, _ = self.box.run("quick")
+                      ~~~~~~~~~~~~^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 95, in run
+    code = self.controller().run_profile(profile, **options)
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 960, in run_profile
+    report = self.run_locked_profile(profile, candidate, revision, in_place, budget_minutes, focus)
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 979, in run_locked_profile
+    self.quick(store, report, workspace, candidate)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 817, in quick
+    result = self.run_or_reuse(store, report, workspace, area.configs["default"], "quick suite")
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 772, in run_or_reuse
+    success = self.reusable(store, execution) if allow_reuse else None
+              ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 671, in reusable
+    finished = self.clock.parse(success.get("finished_at"))
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/scripts/testctl.py", line 46, in parse
+    return datetime.fromisoformat(value) if value else None
+           ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+ValueError: Invalid isoformat string: 'not a timestamp'
+
+======================================================================
+FAIL: test_attempt_with_same_run_id_but_failed_result_is_not_reused (__main__.TestDamagedCoverage.test_attempt_with_same_run_id_but_failed_result_is_not_reused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 428, in test_attempt_with_same_run_id_but_failed_result_is_not_reused
+    self.assert_rechecked("last attempt and last success must both be passed")
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 411, in assert_rechecked
+    self.assertEqual(report["reused"], [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [{'at': '2026-11-26T12:00:00+00:00', 'from[189 chars]og'}] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+{'at': '2026-11-26T12:00:00+00:00', 'from_run': '20261126T120000Z-2aea6cd4', 'key': 'a/default', 'log': '<tmp>/<thread>/tmpoie4e4jg/state/logs/20261126T120000Z-2aea6cd4/a-default.log'}
+
++ []
+- [{'at': '2026-11-26T12:00:00+00:00',
+-   'from_run': '20261126T120000Z-2aea6cd4',
+-   'key': 'a/default',
+-   'log': '<tmp>/<thread>/tmpoie4e4jg/state/logs/20261126T120000Z-2aea6cd4/a-default.log'}]
+
+======================================================================
+FAIL: test_future_timestamp_does_not_count_as_fresh (__main__.TestDamagedCoverage.test_future_timestamp_does_not_count_as_fresh)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 439, in test_future_timestamp_does_not_count_as_fresh
+    self.assert_rechecked("finish timestamp is in the future")
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 411, in assert_rechecked
+    self.assertEqual(report["reused"], [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [{'at': '2026-11-27T12:00:00+00:00', 'from[189 chars]og'}] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+{'at': '2026-11-27T12:00:00+00:00', 'from_run': '20261126T120000Z-e35df065', 'key': 'a/default', 'log': '<tmp>/<thread>/tmp_y0g5cx8/state/logs/20261126T120000Z-e35df065/a-default.log'}
+
++ []
+- [{'at': '2026-11-27T12:00:00+00:00',
+-   'from_run': '20261126T120000Z-e35df065',
+-   'key': 'a/default',
+-   'log': '<tmp>/<thread>/tmp_y0g5cx8/state/logs/20261126T120000Z-e35df065/a-default.log'}]
+
+======================================================================
+FAIL: test_known_deep_failure_is_retained_despite_contradictory_success (__main__.TestDamagedCoverage.test_known_deep_failure_is_retained_despite_contradictory_success)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 532, in test_known_deep_failure_is_retained_despite_contradictory_success
+    self.assertTrue(any("last attempt and last success must both be passed" in note for note in report["notes"]))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_manifest_with_wrong_content_is_not_credited (__main__.TestDamagedCoverage.test_manifest_with_wrong_content_is_not_credited)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 476, in test_manifest_with_wrong_content_is_not_credited
+    self.assert_rechecked("a/default: coverage not credited: coverage manifest")
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 411, in assert_rechecked
+    self.assertEqual(report["reused"], [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [{'at': '2026-11-26T12:00:00+00:00', 'from[189 chars]og'}] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+{'at': '2026-11-26T12:00:00+00:00', 'from_run': '20261126T120000Z-6ec781dd', 'key': 'a/default', 'log': '<tmp>/<thread>/tmpzb27b1pj/state/logs/20261126T120000Z-6ec781dd/a-default.log'}
+
++ []
+- [{'at': '2026-11-26T12:00:00+00:00',
+-   'from_run': '20261126T120000Z-6ec781dd',
+-   'key': 'a/default',
+-   'log': '<tmp>/<thread>/tmpzb27b1pj/state/logs/20261126T120000Z-6ec781dd/a-default.log'}]
+
+======================================================================
+FAIL: test_missing_coverage_manifest_forces_a_new_run (__main__.TestDamagedCoverage.test_missing_coverage_manifest_forces_a_new_run)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 470, in test_missing_coverage_manifest_forces_a_new_run
+    self.assert_rechecked("a/default: coverage not credited: coverage manifest")
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 411, in assert_rechecked
+    self.assertEqual(report["reused"], [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [{'at': '2026-11-26T12:00:00+00:00', 'from[189 chars]og'}] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+{'at': '2026-11-26T12:00:00+00:00', 'from_run': '20261126T120000Z-e6881097', 'key': 'a/default', 'log': '<tmp>/<thread>/tmp2mknww8h/state/logs/20261126T120000Z-e6881097/a-default.log'}
+
++ []
+- [{'at': '2026-11-26T12:00:00+00:00',
+-   'from_run': '20261126T120000Z-e6881097',
+-   'key': 'a/default',
+-   'log': '<tmp>/<thread>/tmp2mknww8h/state/logs/20261126T120000Z-e6881097/a-default.log'}]
+
+======================================================================
+FAIL: test_missing_manifest_makes_a_varying_deep_area_due (__main__.TestDamagedCoverage.test_missing_manifest_makes_a_varying_deep_area_due)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 513, in test_missing_manifest_makes_a_varying_deep_area_due
+    self.assertEqual([item["key"] for item in report["executed"]], ["varying/deep"])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != ['varying/deep']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'varying/deep'
+
+- []
++ ['varying/deep']
+
+======================================================================
+FAIL: test_quick_baseline_with_wrong_manifest_is_not_compared (__main__.TestDamagedCoverage.test_quick_baseline_with_wrong_manifest_is_not_compared)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 497, in test_quick_baseline_with_wrong_manifest_is_not_compared
+    self.assertTrue(any("quick baseline: manifest is missing or does not match its ID" in note for note in report["notes"]))
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_recreating_a_shared_manifest_cannot_credit_another_area_in_the_same_run (__main__.TestDamagedCoverage.test_recreating_a_shared_manifest_cannot_credit_another_area_in_the_same_run)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 486, in test_recreating_a_shared_manifest_cannot_credit_another_area_in_the_same_run
+    self.assertEqual(report["reused"], [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [{'at': '2026-11-26T12:00:00+00:00', 'from[425 chars]og'}] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+{'at': '2026-11-26T12:00:00+00:00', 'from_run': '20261126T120000Z-28be2e99', 'key': 'a/default', 'log': '<tmp>/<thread>/tmptlj624hg/state/logs/20261126T120000Z-28be2e99/a-default.log'}
+
++ []
+- [{'at': '2026-11-26T12:00:00+00:00',
+-   'from_run': '20261126T120000Z-28be2e99',
+-   'key': 'a/default',
+-   'log': '<tmp>/<thread>/tmptlj624hg/state/logs/20261126T120000Z-28be2e99/a-default.log'},
+-  {'at': '2026-11-26T12:00:00+00:00',
+-   'from_run': '20261126T120000Z-6929ffed',
+-   'key': 'b/default',
+-   'log': '<tmp>/<thread>/tmptlj624hg/state/logs/20261126T120000Z-6929ffed/b-default.log'}]
+
+======================================================================
+FAIL: test_timestamp_without_time_zone_is_not_credited (__main__.TestDamagedCoverage.test_timestamp_without_time_zone_is_not_credited)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 444, in test_timestamp_without_time_zone_is_not_credited
+    self.assert_rechecked("finish timestamp is missing or has no time zone")
+    ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLSTATUS1/base/tests/testctl_test.py", line 411, in assert_rechecked
+    self.assertEqual(report["reused"], [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [{'at': '2026-11-26T12:00:00', 'from_run':[183 chars]og'}] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+{'at': '2026-11-26T12:00:00', 'from_run': '20261126T120000Z-dd2ffac6', 'key': 'a/default', 'log': '<tmp>/<thread>/tmpw58d4nhe/state/logs/20261126T120000Z-dd2ffac6/a-default.log'}
+
++ []
+- [{'at': '2026-11-26T12:00:00',
+-   'from_run': '20261126T120000Z-dd2ffac6',
+-   'key': 'a/default',
+-   'log': '<tmp>/<thread>/tmpw58d4nhe/state/logs/20261126T120000Z-dd2ffac6/a-default.log'}]
+
+----------------------------------------------------------------------
+Ran 14 tests in 9.554s
+
+FAILED (failures=9, errors=4)
+exit_code=1

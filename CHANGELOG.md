@@ -2,7 +2,7 @@
 
 ## 0.6.21 — unreleased
 
-In preparation; details in the [validation record](docs/validation-0.6.21/README.md). No product change so far: the server stop test handles a failed status query of its `stop` child, and the test control stores an interrupted run as failed instead of passed.
+In preparation; details in the [validation record](docs/validation-0.6.21/README.md). No product change so far: the server stop test handles a failed status query of its `stop` child, and the test control stores an interrupted run as failed instead of passed and no longer credits an earlier success from a damaged or contradictory status.
 
 ## 0.6.20 — unreleased
 
