@@ -1,6 +1,6 @@
 # PDF backend maintenance
 
-AIRust pins `airust-pdf-backend = 0.3.5`, an independently named derivative of `pdf_oxide = 0.3.78`. The source base is upstream commit `ad49c4cb3638dc950a29350ef882161372fde473`. The backend retains the original licenses and notices, its complete source-hash manifest and the exact maintained patch. This work program changes no backend runtime source or backend version.
+AIRust pins `airust-pdf-backend = 0.3.6` since 0.6.12 (0.3.5 up to 0.6.11), an independently named derivative of `pdf_oxide = 0.3.78`. The source base is upstream commit `ad49c4cb3638dc950a29350ef882161372fde473`. The backend retains the original licenses and notices, its complete source-hash manifest and the exact maintained patch. The work program this document was written for changed no backend runtime source or backend version; 0.3.6 later bounded the recovery after unsuccessful delimiter scans (see the backend's README).
 
 ## Patch inventory
 
