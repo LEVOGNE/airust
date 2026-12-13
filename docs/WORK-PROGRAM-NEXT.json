@@ -1364,9 +1364,9 @@
       "assessment": "Such a status does not arise in normal operation, because the last success is set on success only; this is robustness against file damage and clock errors. No wrongly credited result is known, and the write path (temporary file, fsync, atomic replace, directory fsync) is sound. Earlier evidence is unaffected.",
       "adopted": "a2d1832 (from 659ba67): a success is credited only with consistent passed records, a valid finish time and a manifest that matches its ID and the current inputs; a status of the wrong shape is set aside. 13 of 47 controller tests fail on the previous script; quick 20261213T065506Z-f249e0a2 on a2d1832 passed with exit code 0.",
       "known_limits": [
-        "The list of rewritten manifests lasts for one controller call: with a shared manifest ID, a deferred area can have its earlier success accepted by the next call after another area rewrote the lost manifest. Contents are equal when the hash matches; only the proof of a fresh check after the loss is lost.",
-        "Checking is targeted, not a general repair: a damaged duration_seconds in an entry whose success was rejected can end deep planning with a controller error and a termination entry.",
-        "Both need a double file damage and give no wrong success; left as they are for 0.6.21 (review thread, 2026-12-13)."
+        "The list of rewritten manifests lasts for one controller call: with a shared manifest ID, a deferred area can have its earlier success accepted by the next call after another area rewrote a lost or damaged manifest. Contents are equal when the hash matches; only the proof of a fresh check after the loss is lost.",
+        "Checking is targeted, not a general repair: a due area whose last attempt is stored as passed with an unreadable duration_seconds ends deep planning with a controller error and a termination entry instead of a fresh run.",
+        "Both are limits of recovery from damaged evidence and neither produces a false pass; one damaged file is enough for each. Left as they are for 0.6.21 (review thread, 2026-12-13; both places re-read in scripts/testctl.py by the lead developer)."
       ]
     }
   ],
