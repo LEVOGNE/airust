@@ -1,0 +1,48 @@
+nice -n 10 ionice -c2 -n7 uv run --no-project scripts/testctl.py --state <repo>/local-lab/opt-CTLBASE1/quick-state quick --candidate 
+-> fmt/default (quick suite)
+-> clippy-default/default (quick suite)
+-> clippy-all/default (quick suite)
+-> test-default/default (quick suite)
+-> test-all/default (quick suite)
+-> contracts/default (quick suite)
+-> controller/default (quick suite)
+-> pdf-backend/default (quick suite)
+-> concurrency/short (no usable quick baseline; conservative short concurrency check)
+-> fuzz-lexical/short (no usable quick baseline; conservative short fuzz check)
+-> fuzz-knowledge/short (no usable quick baseline; conservative short fuzz check)
+-> fuzz-memory/short (no usable quick baseline; conservative short fuzz check)
+-> fuzz-mcp/short (no usable quick baseline; conservative short fuzz check)
+-> fuzz-model-worker/short (no usable quick baseline; conservative short fuzz check)
+-> fuzz-pdf/short (no usable quick baseline; conservative short fuzz check)
+testctl quick run 20261213T140459Z-fab7b0c5
+  note: no previous run status; nothing can be reused
+  note: merge candidate 9e3992eef594ff44c0284ee5b205e7be5727d6c6
+  note: no usable quick baseline; conservative risk checks on the current tree
+  note: concurrency/short: no usable quick baseline; conservative short concurrency check
+  note: fuzz-lexical/short: no usable quick baseline; conservative short fuzz check
+  note: fuzz-knowledge/short: no usable quick baseline; conservative short fuzz check
+  note: fuzz-memory/short: no usable quick baseline; conservative short fuzz check
+  note: fuzz-mcp/short: no usable quick baseline; conservative short fuzz check
+  note: fuzz-model-worker/short: no usable quick baseline; conservative short fuzz check
+  note: fuzz-pdf/short: no usable quick baseline; conservative short fuzz check
+  EXECUTED  fmt/default                      passed           0.8s (quick suite)
+  EXECUTED  clippy-default/default           passed           9.2s (quick suite)
+  EXECUTED  clippy-all/default               passed          44.1s (quick suite)
+  EXECUTED  test-default/default             passed          42.2s tests={'passed': 279, 'failed': 0, 'ignored': 0} (quick suite)
+  EXECUTED  test-all/default                 passed         295.0s tests={'passed': 1122, 'failed': 0, 'ignored': 3} (quick suite)
+  EXECUTED  contracts/default                passed           0.8s (quick suite)
+  EXECUTED  controller/default               passed          39.5s (quick suite)
+  EXECUTED  pdf-backend/default              passed          34.2s tests={'passed': 16, 'failed': 0, 'ignored': 0} (quick suite)
+  EXECUTED  concurrency/short                passed           5.6s tests={'passed': 106, 'failed': 0, 'ignored': 2} (no usable quick baseline; conservative short concurrency check)
+  EXECUTED  fuzz-lexical/short               passed          93.4s [no crash found within the search budget (not a correctness proof)] (no usable quick baseline; conservative short fuzz check)
+  EXECUTED  fuzz-knowledge/short             passed          73.2s [no crash found within the search budget (not a correctness proof)] (no usable quick baseline; conservative short fuzz check)
+  EXECUTED  fuzz-memory/short                passed          72.2s [no crash found within the search budget (not a correctness proof)] (no usable quick baseline; conservative short fuzz check)
+  EXECUTED  fuzz-mcp/short                   passed         106.9s [no crash found within the search budget (not a correctness proof)] (no usable quick baseline; conservative short fuzz check)
+  EXECUTED  fuzz-model-worker/short          passed          62.2s [no crash found within the search budget (not a correctness proof)] (no usable quick baseline; conservative short fuzz check)
+  EXECUTED  fuzz-pdf/short                   passed         274.0s [no crash found within the search budget (not a correctness proof)] (no usable quick baseline; conservative short fuzz check)
+  GAP       unsafe code in crates/airust-pdf-backend/src/document.rs is not covered by any Miri group; add a group to scripts/run_miri.py and docs/testplan.json
+  GAP       unsafe code in crates/airust-pdf-backend/src/ffi.rs is not covered by any Miri group; add a group to scripts/run_miri.py and docs/testplan.json
+  GAP       unsafe code in crates/airust-pdf-backend/src/rendering/text_rasterizer.rs is not covered by any Miri group; add a group to scripts/run_miri.py and docs/testplan.json
+  RESULT    passed
+exit_code=0
+wall_seconds=1158

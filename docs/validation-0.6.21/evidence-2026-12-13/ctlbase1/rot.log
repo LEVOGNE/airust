@@ -1,0 +1,92 @@
+nice -n 10 ionice -c2 -n7 uv run --no-project python -B tests/testctl_test.py -v TestControllerSelection.test_without_baseline_checks_already_committed_risk TestQuickFallback 
+test_without_baseline_checks_already_committed_risk (__main__.TestControllerSelection.test_without_baseline_checks_already_committed_risk) ... FAIL
+test_clean_candidate_with_discarded_status_runs_all_fallback_checks (__main__.TestQuickFallback.test_clean_candidate_with_discarded_status_runs_all_fallback_checks) ... FAIL
+test_clean_candidate_with_fresh_status_runs_all_fallback_checks (__main__.TestQuickFallback.test_clean_candidate_with_fresh_status_runs_all_fallback_checks) ... FAIL
+test_clean_candidate_with_hash_invalid_baseline_runs_all_fallback_checks (__main__.TestQuickFallback.test_clean_candidate_with_hash_invalid_baseline_runs_all_fallback_checks) ... FAIL
+test_failed_fallback_check_prevents_a_new_baseline (__main__.TestQuickFallback.test_failed_fallback_check_prevents_a_new_baseline) ... FAIL
+test_healthy_baseline_and_new_risk_commit_select_only_the_matching_check (__main__.TestQuickFallback.test_healthy_baseline_and_new_risk_commit_select_only_the_matching_check) ... ok
+test_healthy_baseline_without_risk_change_runs_no_additional_checks (__main__.TestQuickFallback.test_healthy_baseline_without_risk_change_runs_no_additional_checks) ... ok
+test_interrupted_fallback_check_prevents_a_new_baseline (__main__.TestQuickFallback.test_interrupted_fallback_check_prevents_a_new_baseline) ... FAIL
+test_no_head_and_no_baseline_still_report_a_gap (__main__.TestQuickFallback.test_no_head_and_no_baseline_still_report_a_gap) ... ok
+
+======================================================================
+FAIL: test_without_baseline_checks_already_committed_risk (__main__.TestControllerSelection.test_without_baseline_checks_already_committed_risk)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLBASE1/base/tests/testctl_test.py", line 253, in test_without_baseline_checks_already_committed_risk
+    self.assertEqual(self.box.count("short"), 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_clean_candidate_with_discarded_status_runs_all_fallback_checks (__main__.TestQuickFallback.test_clean_candidate_with_discarded_status_runs_all_fallback_checks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLBASE1/base/tests/testctl_test.py", line 452, in test_clean_candidate_with_discarded_status_runs_all_fallback_checks
+    self.assert_fallback(report)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "<repo>/local-lab/opt-CTLBASE1/base/tests/testctl_test.py", line 424, in assert_fallback
+    self.assertEqual({item["key"] for item in report["executed"]} - {"suite/default"}, selected)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Items in the second set but not the first:
+'fuzz-parser/short'
+'fuzz-other/short'
+'miri-risk/deep'
+'concurrency/short'
+
+======================================================================
+FAIL: test_clean_candidate_with_fresh_status_runs_all_fallback_checks (__main__.TestQuickFallback.test_clean_candidate_with_fresh_status_runs_all_fallback_checks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLBASE1/base/tests/testctl_test.py", line 434, in test_clean_candidate_with_fresh_status_runs_all_fallback_checks
+    self.assert_fallback(report)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "<repo>/local-lab/opt-CTLBASE1/base/tests/testctl_test.py", line 424, in assert_fallback
+    self.assertEqual({item["key"] for item in report["executed"]} - {"suite/default"}, selected)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Items in the second set but not the first:
+'fuzz-parser/short'
+'fuzz-other/short'
+'miri-risk/deep'
+'concurrency/short'
+
+======================================================================
+FAIL: test_clean_candidate_with_hash_invalid_baseline_runs_all_fallback_checks (__main__.TestQuickFallback.test_clean_candidate_with_hash_invalid_baseline_runs_all_fallback_checks)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLBASE1/base/tests/testctl_test.py", line 444, in test_clean_candidate_with_hash_invalid_baseline_runs_all_fallback_checks
+    self.assert_fallback(report)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "<repo>/local-lab/opt-CTLBASE1/base/tests/testctl_test.py", line 424, in assert_fallback
+    self.assertEqual({item["key"] for item in report["executed"]} - {"suite/default"}, selected)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Items in the second set but not the first:
+'fuzz-parser/short'
+'fuzz-other/short'
+'miri-risk/deep'
+'concurrency/short'
+
+======================================================================
+FAIL: test_failed_fallback_check_prevents_a_new_baseline (__main__.TestQuickFallback.test_failed_fallback_check_prevents_a_new_baseline)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLBASE1/base/tests/testctl_test.py", line 479, in test_failed_fallback_check_prevents_a_new_baseline
+    self.assertEqual(code, 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^
+AssertionError: 0 != 1
+
+======================================================================
+FAIL: test_interrupted_fallback_check_prevents_a_new_baseline (__main__.TestQuickFallback.test_interrupted_fallback_check_prevents_a_new_baseline)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLBASE1/base/tests/testctl_test.py", line 488, in test_interrupted_fallback_check_prevents_a_new_baseline
+    self.assertEqual(code, 1)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^
+AssertionError: 0 != 1
+
+----------------------------------------------------------------------
+Ran 9 tests in 5.150s
+
+FAILED (failures=6)
+exit_code=1
+wall_seconds=5
