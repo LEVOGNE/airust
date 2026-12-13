@@ -1,0 +1,31 @@
+-> fuzz-mcp/deep (never run)
+testctl nightly run 20261213T204549Z-c7f81069
+  note: isolated detached worktree at 2d3550e13e815ebf1388d867a9f614a65ae252c6
+  note: budget 20.0 min including compilation
+  note: focus tonight: fuzz (one compute-intensive focus at a time)
+  EXECUTED  fuzz-mcp/deep                    passed         657.1s [no crash found within the search budget (not a correctness proof)] (never run)
+  DUE       concurrency/deep                 never run; waits for its own focus night (priority 1.0)
+  DUE       fuzz-knowledge/deep              never run; estimate 1440s exceeds remaining budget 1200s
+  DUE       fuzz-lexical/deep                never run; estimate 1440s exceeds remaining budget 1200s
+  DUE       fuzz-memory/deep                 never run; estimate 1440s exceeds remaining budget 542s
+  DUE       fuzz-model-worker/deep           never run; estimate 1080s exceeds remaining budget 542s
+  DUE       fuzz-pdf/deep                    never run; estimate 1800s exceeds remaining budget 542s
+  DUE       miri-core-heavy/deep             never run; waits for its own focus night (priority 1.0)
+  DUE       miri-core/deep                   never run; waits for its own focus night (priority 1.0)
+  DUE       miri-index/deep                  never run; waits for its own focus night (priority 1.0)
+  DUE       miri-input/deep                  never run; waits for its own focus night (priority 1.0)
+  DUE       miri-mcp-backend/deep            never run; waits for its own focus night (priority 1.0)
+  DUE       miri-mcp-response/deep           never run; waits for its own focus night (priority 1.0)
+  DUE       miri-memory/deep                 never run; waits for its own focus night (priority 1.0)
+  DUE       miri-model-assets/deep           never run; waits for its own focus night (priority 1.0)
+  DUE       miri-model-worker/deep           never run; waits for its own focus night (priority 1.0)
+  DUE       miri-pilot/deep                  never run; waits for its own focus night (priority 1.0)
+  DUE       miri-profile-config/deep         never run; waits for its own focus night (priority 1.0)
+  DUE       miri-stability-state/deep        never run; waits for its own focus night (priority 1.0)
+  DUE       miri-training-knowledge/deep     never run; waits for its own focus night (priority 1.0)
+  DUE       miri-training-properties/deep    never run; waits for its own focus night (priority 1.0)
+  DUE       stress/deep                      never run; waits for its own focus night (priority 1.0)
+  GAP       21 due deep check(s) did not fit this run; they stay due and gain priority with age
+  RESULT    passed
+exit 0
+ls: cannot access '.testctl/lock': No such file or directory .testctl/worktrees: 

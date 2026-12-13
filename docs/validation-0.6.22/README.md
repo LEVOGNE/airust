@@ -8,7 +8,9 @@
 
 ## Checks
 
-The release gates run fresh on the release commit. On the branch so far: quick candidate run `20261213T202606Z-1408fd05` on `75319c9`, run by the lead developer in a fresh worktree without a status: exit code 0; format, Clippy, 279 default and 1,122 all-feature tests, contracts, test control (59 tests) and PDF backend, and through the fallback of `CTLBASE1` the short concurrency suite and all six short fuzz runs without a finding, which is not a correctness proof; 15 areas executed, none reused. The report lists the three known gaps of `PDFMIRI1` ([log](evidence-2026-12-13/ctlfocus1/README.md)). No deep check has run for 0.6.22.
+The release gates run fresh on the release commit. On the branch so far: quick candidate run `20261213T202606Z-1408fd05` on `75319c9`, run by the lead developer in a fresh worktree without a status: exit code 0; format, Clippy, 279 default and 1,122 all-feature tests, contracts, test control (59 tests) and PDF backend, and through the fallback of `CTLBASE1` the short concurrency suite and all six short fuzz runs without a finding, which is not a correctness proof; 15 areas executed, none reused. The report lists the three known gaps of `PDFMIRI1` ([log](evidence-2026-12-13/ctlfocus1/README.md)).
+
+One isolated nightly run with the automatic focus on `2d3550e` (`20261213T204549Z-c7f81069`, budget 20 minutes), to exercise the changed selection natively: it chose the focus fuzzing and ran `fuzz-mcp/deep` (657 s, no crash within the budget, which is not a correctness proof); exit code 0, `passed`, no `termination` entry, 21 other due deep checks deferred and therefore not checked; lock and isolated worktree gone afterwards. The run shows the ordinary path of the new selection; the yielding of a repeatedly unavailable area is covered by the controller tests only. No other deep check has run for 0.6.22.
 
 ## Known limits
 
