@@ -6,4 +6,6 @@
 
 `candidate2-stress.log` and `candidate2-concurrency.log` are the same two commands repeated on `aae5f02` after `CTLSTATUS1` changed the test control again.
 
+`candidate3-stress.log` and `candidate3-concurrency.log` are the same two commands repeated on `2a6a1d4` after `CTLBASE1`.
+
 The area logs and JSON reports of the test control stay in the local `.testctl` folder and are not versioned.
