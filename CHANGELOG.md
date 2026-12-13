@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.22 — unreleased
+
+In preparation; details in the [validation record](docs/validation-0.6.22/README.md). No product change so far: in the test control a repeatedly unavailable check no longer keeps the nightly focus from over-age checks of another kind.
+
 ## 0.6.21 — unreleased
 
 In preparation; details in the [validation record](docs/validation-0.6.21/README.md). No product change: the server stop test handles a failed status query of its `stop` child, and the test control stores an interrupted run as failed instead of passed, no longer credits an earlier success from a damaged or contradictory status, and selects its short risk checks also when a quick run has no baseline.

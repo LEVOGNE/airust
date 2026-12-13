@@ -1,0 +1,48 @@
+nice -n 10 ionice -c2 -n7 uv run --no-project python -B tests/testctl_test.py -v TestNightlyFocus 
+test_exact_budget_estimate_does_not_choose_the_focus (__main__.TestNightlyFocus.test_exact_budget_estimate_does_not_choose_the_focus) ... FAIL
+test_known_failed_attempt_does_not_choose_the_focus (__main__.TestNightlyFocus.test_known_failed_attempt_does_not_choose_the_focus) ... ok
+test_repeated_unavailable_yields_to_starved_other_kind_and_run_stays_red (__main__.TestNightlyFocus.test_repeated_unavailable_yields_to_starved_other_kind_and_run_stays_red) ... FAIL
+test_single_incomplete_is_retried_before_starved_other_kind (__main__.TestNightlyFocus.test_single_incomplete_is_retried_before_starved_other_kind) ... ok
+
+======================================================================
+FAIL: test_exact_budget_estimate_does_not_choose_the_focus (__main__.TestNightlyFocus.test_exact_budget_estimate_does_not_choose_the_focus)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFOCUS1/base/tests/testctl_test.py", line 454, in test_exact_budget_estimate_does_not_choose_the_focus
+    self.assertEqual([item["key"] for item in report["executed"]], ["b/deep"])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != ['b/deep']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'b/deep'
+
+- []
++ ['b/deep']
+
+======================================================================
+FAIL: test_repeated_unavailable_yields_to_starved_other_kind_and_run_stays_red (__main__.TestNightlyFocus.test_repeated_unavailable_yields_to_starved_other_kind_and_run_stays_red)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFOCUS1/base/tests/testctl_test.py", line 435, in test_repeated_unavailable_yields_to_starved_other_kind_and_run_stays_red
+    self.assertEqual([item["key"] for item in report["executed"]], ["b/deep"])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['a/deep'] != ['b/deep']
+
+First differing element 0:
+'a/deep'
+'b/deep'
+
+- ['a/deep']
+?   ^
+
++ ['b/deep']
+?   ^
+
+
+----------------------------------------------------------------------
+Ran 4 tests in 4.728s
+
+FAILED (failures=2)
+exit_code=1
+wall_seconds=5
