@@ -35,7 +35,7 @@
 
 ## Scope before freezing
 
-Added 2026-12-13: `CTLBASE1` (`scripts/testctl.py`, `tests/testctl_test.py`, `docs/TESTPLAN.md`). Its gate is the controller area on the release commit; the isolated `quick --candidate` on the release commit starts without a baseline and must therefore list the short concurrency suite and all six short fuzz runs in `executed`.
+Added 2026-12-13: `CTLBASE1` (`scripts/testctl.py`, `tests/testctl_test.py`, `docs/TESTPLAN.md`). Its gate is the controller area on the release commit; when the `quick --candidate` on the release commit notes that it has no usable baseline, the short concurrency suite and all six short fuzz runs must be in `executed`.
 
 Added 2026-12-13: `CTLSTATUS1` (`scripts/testctl.py`, `tests/testctl_test.py`). Its gate is the controller area on the release commit; in addition, a note `coverage not credited` in any release run report is read and explained before the run serves as a receipt.
 
