@@ -1,0 +1,7 @@
+#[path = "support/fuzz_knowledge.rs"]
+mod fuzz_knowledge;
+
+#[test]
+fn seed_03_22_only() {
+    fuzz_knowledge::KnowledgeCampaign::exercise(&[0x03, 0x22]);
+}
