@@ -1,0 +1,54 @@
+invoking HEAD 31d2dba40d899942a040d4d3844b7a5d33a12443 clean:0 testctl ef80759962dbf1070d75638faced95143b120f29f324a472aacf2a9c8e610674 plan 315cba8193dfb2545dd472bf6746b07e9af26f81d8401a6fde50d88ede92c7b8
+-> fmt/default (quick suite)
+-> clippy-default/default (quick suite)
+-> clippy-all/default (quick suite)
+-> test-default/default (quick suite)
+-> test-all/default (quick suite)
+-> contracts/default (quick suite)
+-> controller/default (quick suite)
+-> pdf-backend/default (quick suite)
+testctl quick run 20261214T070734Z-b1d0baf2
+  identity: invoking HEAD 31d2dba40d899942a040d4d3844b7a5d33a12443 (checkout clean: yes), controller SHA-256 ef80759962dbf1070d75638faced95143b120f29f324a472aacf2a9c8e610674 (clean: yes), plan "<repo>/local-lab/wt-0.6.22/docs/testplan.json" (SHA-256 315cba8193dfb2545dd472bf6746b07e9af26f81d8401a6fde50d88ede92c7b8, clean: yes), target 31d2dba40d899942a040d4d3844b7a5d33a12443
+  note: merge candidate 31d2dba40d899942a040d4d3844b7a5d33a12443
+  EXECUTED  fmt/default                      passed           0.8s (quick suite)
+  EXECUTED  clippy-default/default           passed           9.6s (quick suite)
+  EXECUTED  clippy-all/default               passed          44.8s (quick suite)
+  EXECUTED  test-default/default             passed          41.2s tests={'passed': 279, 'failed': 0, 'ignored': 0} (quick suite)
+  EXECUTED  test-all/default                 passed         246.4s tests={'passed': 1122, 'failed': 0, 'ignored': 3} (quick suite)
+  EXECUTED  contracts/default                passed           0.6s (quick suite)
+  EXECUTED  controller/default               passed          37.6s (quick suite)
+  EXECUTED  pdf-backend/default              passed          33.8s tests={'passed': 16, 'failed': 0, 'ignored': 0} (quick suite)
+  RESULT    passed
+exit 0
+-> stress/deep (never run)
+testctl nightly run 20261214T071432Z-aaeb27d2
+  identity: invoking HEAD 31d2dba40d899942a040d4d3844b7a5d33a12443 (checkout clean: yes), controller SHA-256 ef80759962dbf1070d75638faced95143b120f29f324a472aacf2a9c8e610674 (clean: yes), plan "<repo>/local-lab/wt-0.6.22/docs/testplan.json" (SHA-256 315cba8193dfb2545dd472bf6746b07e9af26f81d8401a6fde50d88ede92c7b8, clean: yes), target 31d2dba40d899942a040d4d3844b7a5d33a12443
+  note: isolated detached worktree at 31d2dba40d899942a040d4d3844b7a5d33a12443
+  note: budget 60.0 min including compilation
+  note: focus stress requested explicitly
+  EXECUTED  stress/deep                      passed          87.2s tests={'passed': 1, 'failed': 0, 'ignored': 0} (never run)
+  DUE       concurrency/deep                 never run; waits for its own focus night (priority 1.0)
+  DUE       fuzz-knowledge/deep              never run; waits for its own focus night (priority 1.0)
+  DUE       fuzz-lexical/deep                never run; waits for its own focus night (priority 1.0)
+  DUE       fuzz-memory/deep                 never run; waits for its own focus night (priority 1.0)
+  DUE       fuzz-model-worker/deep           never run; waits for its own focus night (priority 1.0)
+  DUE       fuzz-pdf/deep                    never run; waits for its own focus night (priority 1.0)
+  DUE       miri-core-heavy/deep             never run; waits for its own focus night (priority 1.0)
+  DUE       miri-core/deep                   never run; waits for its own focus night (priority 1.0)
+  DUE       miri-index/deep                  never run; waits for its own focus night (priority 1.0)
+  DUE       miri-input/deep                  never run; waits for its own focus night (priority 1.0)
+  DUE       miri-mcp-backend/deep            never run; waits for its own focus night (priority 1.0)
+  DUE       miri-mcp-response/deep           never run; waits for its own focus night (priority 1.0)
+  DUE       miri-memory/deep                 never run; waits for its own focus night (priority 1.0)
+  DUE       miri-model-assets/deep           never run; waits for its own focus night (priority 1.0)
+  DUE       miri-model-worker/deep           never run; waits for its own focus night (priority 1.0)
+  DUE       miri-pilot/deep                  never run; waits for its own focus night (priority 1.0)
+  DUE       miri-profile-config/deep         never run; waits for its own focus night (priority 1.0)
+  DUE       miri-stability-state/deep        never run; waits for its own focus night (priority 1.0)
+  DUE       miri-training-knowledge/deep     never run; waits for its own focus night (priority 1.0)
+  DUE       miri-training-properties/deep    never run; waits for its own focus night (priority 1.0)
+  DUE       fuzz-mcp/deep                    relevant inputs, configuration or toolchain changed since last success; waits for its own focus night (priority 1.0)
+  GAP       21 due deep check(s) did not fit this run; they stay due and gain priority with age
+  RESULT    passed
+exit 0
+ls: cannot access '.testctl/lock': No such file or directory .testctl/worktrees: 

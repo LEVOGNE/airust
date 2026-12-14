@@ -1,0 +1,86 @@
+nice -n 10 ionice -c2 -n7 uv run --no-project python -B tests/testctl_test.py -v TestRunIdentity 
+test_dirty_invoking_checkout_records_executed_controller_bytes (__main__.TestRunIdentity.test_dirty_invoking_checkout_records_executed_controller_bytes) ... FAIL
+test_external_plan_with_separate_root_records_loaded_bytes_and_both_commits (__main__.TestRunIdentity.test_external_plan_with_separate_root_records_loaded_bytes_and_both_commits) ... FAIL
+test_isolated_older_revision_records_mixed_identity_without_failing (__main__.TestRunIdentity.test_isolated_older_revision_records_mixed_identity_without_failing) ... FAIL
+test_loose_controller_records_digest_without_invoking_head (__main__.TestRunIdentity.test_loose_controller_records_digest_without_invoking_head) ... FAIL
+test_quick_records_current_head_and_distinguishes_unrelated_dirty_file (__main__.TestRunIdentity.test_quick_records_current_head_and_distinguishes_unrelated_dirty_file) ... FAIL
+test_same_revision_records_identity_without_mismatch (__main__.TestRunIdentity.test_same_revision_records_identity_without_mismatch) ... FAIL
+
+======================================================================
+FAIL: test_dirty_invoking_checkout_records_executed_controller_bytes (__main__.TestRunIdentity.test_dirty_invoking_checkout_records_executed_controller_bytes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 474, in test_dirty_invoking_checkout_records_executed_controller_bytes
+    self.assert_identity(report, output, head, head, self.plan, clean=False, controller_clean=False, plan_clean=False)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 428, in assert_identity
+    self.assertIn("invoking_checkout", report)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'invoking_checkout' not found in {'deferred_due': [], 'executed': [{'duration_seconds': 0.0, 'key': 'probe/deep', 'log': '<tmp>/<thread>/tmpwwtsnrkn/state/logs/20261214T064511Z-2af0e62f/probe-deep.log', 'reason': 'never run', 'result': 'passed', 'tests': None}], 'finished_at': '2026-12-14T06:45:11+00:00', 'gaps': [], 'known_failures': [], 'notes': ['no previous run status; nothing can be reused', 'isolated detached worktree at fde580806da10c88d5f60d1714252b116acd5e34', '2 uncommitted local change(s) are not part of this run and remain untouched', 'budget 90 min including compilation', 'focus tonight: stress (one compute-intensive focus at a time)'], 'overall': 'passed', 'profile': 'nightly', 'reused': [], 'run_id': '20261214T064511Z-2af0e62f', 'skipped': [], 'started_at': '2026-12-14T06:45:11+00:00'}
+
+======================================================================
+FAIL: test_external_plan_with_separate_root_records_loaded_bytes_and_both_commits (__main__.TestRunIdentity.test_external_plan_with_separate_root_records_loaded_bytes_and_both_commits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 466, in test_external_plan_with_separate_root_records_loaded_bytes_and_both_commits
+    self.assert_identity(report, output, self.head(self.box.root), self.head(target_box.root), external, plan_clean=None)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 428, in assert_identity
+    self.assertIn("invoking_checkout", report)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'invoking_checkout' not found in {'deferred_due': [], 'executed': [{'duration_seconds': 0.0, 'key': 'probe/deep', 'log': '<tmp>/<thread>/tmpy05r9rs_/state/logs/20261214T064511Z-82a08444/probe-deep.log', 'reason': 'never run', 'result': 'passed', 'tests': None}], 'finished_at': '2026-12-14T06:45:11+00:00', 'gaps': [], 'known_failures': [], 'notes': ['no previous run status; nothing can be reused', 'isolated detached worktree at a9f84b338af10c3416ca6ca1856de13f936969db', 'budget 90 min including compilation', 'focus tonight: stress (one compute-intensive focus at a time)'], 'overall': 'passed', 'profile': 'nightly', 'reused': [], 'run_id': '20261214T064511Z-82a08444', 'skipped': [], 'started_at': '2026-12-14T06:45:11+00:00'}
+
+======================================================================
+FAIL: test_isolated_older_revision_records_mixed_identity_without_failing (__main__.TestRunIdentity.test_isolated_older_revision_records_mixed_identity_without_failing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 448, in test_isolated_older_revision_records_mixed_identity_without_failing
+    self.assert_identity(report, output, invoking, old, self.plan)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 428, in assert_identity
+    self.assertIn("invoking_checkout", report)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'invoking_checkout' not found in {'deferred_due': [], 'executed': [{'duration_seconds': 0.0, 'key': 'probe/deep', 'log': '<tmp>/<thread>/tmpt_d661du/state/logs/20261214T064512Z-219c770a/probe-deep.log', 'reason': 'never run', 'result': 'passed', 'tests': None}], 'finished_at': '2026-12-14T06:45:12+00:00', 'gaps': [], 'known_failures': [], 'notes': ['no previous run status; nothing can be reused', 'isolated detached worktree at 240471fddf1c92fc24cc9df62cdf57f9be374240', 'budget 90 min including compilation', 'focus tonight: stress (one compute-intensive focus at a time)'], 'overall': 'passed', 'profile': 'nightly', 'reused': [], 'run_id': '20261214T064512Z-219c770a', 'skipped': [], 'started_at': '2026-12-14T06:45:12+00:00'}
+
+======================================================================
+FAIL: test_loose_controller_records_digest_without_invoking_head (__main__.TestRunIdentity.test_loose_controller_records_digest_without_invoking_head)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 490, in test_loose_controller_records_digest_without_invoking_head
+    self.assert_identity(report, output, None, self.head(self.box.root), self.plan, clean=None, controller_clean=None)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 428, in assert_identity
+    self.assertIn("invoking_checkout", report)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'invoking_checkout' not found in {'deferred_due': [], 'executed': [{'duration_seconds': 0.0, 'key': 'probe/deep', 'log': '<tmp>/<thread>/tmpmpoyjop0/state/logs/20261214T064512Z-a41f2547/probe-deep.log', 'reason': 'never run', 'result': 'passed', 'tests': None}], 'finished_at': '2026-12-14T06:45:12+00:00', 'gaps': [], 'known_failures': [], 'notes': ['no previous run status; nothing can be reused', 'isolated detached worktree at e46ee905d8f706f5a0958717496766faf1ede31c', 'budget 90 min including compilation', 'focus tonight: stress (one compute-intensive focus at a time)'], 'overall': 'passed', 'profile': 'nightly', 'reused': [], 'run_id': '20261214T064512Z-a41f2547', 'skipped': [], 'started_at': '2026-12-14T06:45:12+00:00'}
+
+======================================================================
+FAIL: test_quick_records_current_head_and_distinguishes_unrelated_dirty_file (__main__.TestRunIdentity.test_quick_records_current_head_and_distinguishes_unrelated_dirty_file)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 482, in test_quick_records_current_head_and_distinguishes_unrelated_dirty_file
+    self.assert_identity(report, output, head, head, self.plan, clean=False)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 428, in assert_identity
+    self.assertIn("invoking_checkout", report)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'invoking_checkout' not found in {'deferred_due': [], 'executed': [{'duration_seconds': 0.0, 'key': 'probe/default', 'log': '<tmp>/<thread>/tmp3j9mx5c4/state/logs/20261214T064512Z-e38e100b/probe-default.log', 'reason': 'quick suite', 'result': 'passed', 'tests': None}], 'finished_at': '2026-12-14T06:45:13+00:00', 'gaps': [], 'known_failures': [], 'notes': ['no previous run status; nothing can be reused', 'no usable quick baseline; conservative risk checks on the current tree'], 'overall': 'passed', 'profile': 'quick', 'reused': [], 'run_id': '20261214T064512Z-e38e100b', 'skipped': [], 'started_at': '2026-12-14T06:45:12+00:00'}
+
+======================================================================
+FAIL: test_same_revision_records_identity_without_mismatch (__main__.TestRunIdentity.test_same_revision_records_identity_without_mismatch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 454, in test_same_revision_records_identity_without_mismatch
+    self.assert_identity(report, output, head, head, self.plan)
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLREV1/base/tests/testctl_test.py", line 428, in assert_identity
+    self.assertIn("invoking_checkout", report)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'invoking_checkout' not found in {'deferred_due': [], 'executed': [{'duration_seconds': 0.0, 'key': 'probe/deep', 'log': '<tmp>/<thread>/tmpr6s9w13e/state/logs/20261214T064513Z-010c8057/probe-deep.log', 'reason': 'never run', 'result': 'passed', 'tests': None}], 'finished_at': '2026-12-14T06:45:13+00:00', 'gaps': [], 'known_failures': [], 'notes': ['no previous run status; nothing can be reused', 'isolated detached worktree at e711c494d9227af85c0d9dacfd097e8df89f30cc', 'budget 90 min including compilation', 'focus tonight: stress (one compute-intensive focus at a time)'], 'overall': 'passed', 'profile': 'nightly', 'reused': [], 'run_id': '20261214T064513Z-010c8057', 'skipped': [], 'started_at': '2026-12-14T06:45:13+00:00'}
+
+----------------------------------------------------------------------
+Ran 6 tests in 2.332s
+
+FAILED (failures=6)
+exit_code=1
+wall_seconds=2

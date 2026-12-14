@@ -2,7 +2,7 @@
 
 ## 0.6.22 — unreleased
 
-In preparation; details in the [validation record](docs/validation-0.6.22/README.md). No product change so far: in the test control a repeatedly unavailable check no longer keeps the nightly focus from over-age checks of another kind.
+In preparation; details in the [validation record](docs/validation-0.6.22/README.md). No product change so far: in the test control a repeatedly unavailable check no longer keeps the nightly focus from over-age checks of another kind, and run reports name the controller, the plan and the target revision.
 
 ## 0.6.21 — unreleased
 
