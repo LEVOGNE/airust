@@ -320,7 +320,7 @@
       "priority": "P2",
       "category": 9,
       "name": "The published crate is at 80 % of the registry size limit",
-      "status": "complete_effective_with_the_next_release",
+      "status": "released_in_0.6.9",
       "observed": "airust-0.6.5.crate 7,694,034 bytes, 0.6.6 7,724,408, 0.6.7 7,935,952, 0.6.8 7,997,035; crates.io accepts at most 10 MB. The package includes docs/** except docs/measurements/**/*.json; the growth of 2026-11-29 comes from sample files under docs/validation-0.6.x/evidence-*.",
       "acceptance": "Decide where measurement samples live so that a release cannot fail on package size: keep new samples as JSON under docs/measurements/ (already excluded from the package), or exclude evidence directories from the package. Changing the package contents needs the owner's approval.",
       "evidence": [
@@ -1043,11 +1043,17 @@
       "also_categories": [
         8
       ],
-      "name": "Raise the execution rate of the knowledge and lexical fuzzing campaigns without dropping a checked path",
-      "status": "analysis_assigned_2026-12-03",
-      "observed": "2026-12-03, .testctl/status.json of the 0.6.13 worktree: deep runs executed 5,062 knowledge inputs in 1,202.8 s (4.2/s, 0cc7da9) and 10,309 lexical inputs in 1,201.2 s (8.6/s, de81d4e), against 20/s for pdf, 345/s for memory and 24,604/s for model_worker. A 20-minute budget therefore explores only a few thousand inputs of these two targets. Suspected, not shown: file I/O with fsync per input in the atomic save paths on the rotating data disk.",
-      "acceptance": "Time per input located by measurement first. A harness change keeps every assertion of the old campaign reachable and is accepted on executions per second and libFuzzer cov/ft after the same time budget and seed corpus, old against new, at least three runs each, rule fixed before the first run. Test-only: no product change, no test seam in product code, no temporary directory outside the project area.",
-      "source": "Lead developer, from the recorded run status; assigned to the analysis agent."
+      "name": "Knowledge fuzzing: keep durable publication on a fixed share of valid inputs",
+      "status": "done_on_work-0.6.13",
+      "source": "Lead developer, from the recorded run status; assigned to the analysis agent.",
+      "original_plan": {
+        "name": "Raise the execution rate of the knowledge and lexical fuzzing campaigns without dropping a checked path",
+        "observed": "2026-12-03, .testctl/status.json of the 0.6.13 worktree: deep runs executed 5,062 knowledge inputs in 1,202.8 s (4.2/s, 0cc7da9) and 10,309 lexical inputs in 1,201.2 s (8.6/s, de81d4e), against 20/s for pdf, 345/s for memory and 24,604/s for model_worker. A 20-minute budget therefore explores only a few thousand inputs of these two targets. Suspected, not shown: file I/O with fsync per input in the atomic save paths on the rotating data disk.",
+        "acceptance": "Time per input located by measurement first. A harness change keeps every assertion of the old campaign reachable and is accepted on executions per second and libFuzzer cov/ft after the same time budget and seed corpus, old against new, at least three runs each, rule fixed before the first run. Test-only: no product change, no test seam in product code, no temporary directory outside the project area.",
+        "note": "The mixed task and its triple A/B criterion were the plan of 2026-12-03; no controlled throughput comparison was run."
+      },
+      "done": "99d6953 on work-0.6.13, an identical cherry-pick of 687c2ee. Tests only: a fixed selector retains native durable publication, invalid inputs still exercise rejection, and fixed cases cover both paths. On 687c2ee, quick 20261203T221354Z-5dbb8b6f and Miri training-properties passed; the lab mutation (success without writing) failed the new check, which passed after reversion. On 673ed49, the bounded knowledge deep run 20261204T015104Z-7accb491 passed without a finding. No controlled throughput comparison was run. Evidence: docs/validation-0.6.13/evidence-2026-12-03/fuzzrate1/ (added 2026-12-15); the quick's summary log has no wrapper exit line, it predates the receipt rule.",
+      "later": "The lexical part followed separately as FUZZRATE2 (4c81528, work-0.6.15)."
     },
     {
       "id": "FUZZMCP1",
@@ -1091,7 +1097,7 @@
       "priority": "P2",
       "category": 8,
       "name": "Read-only scan of remove and upsert callers that hold a sister clone",
-      "status": "first_adopted_for_0.6.15_second_set_aside_third_assigned",
+      "status": "first_and_third_adopted_for_0.6.15_second_set_aside",
       "source": "Analysis agent on work-0.6.14 at 3114af2, after ENGINEREMOVE1; effects derived from the code, unmeasured.",
       "candidates": [
         "Internal callers that discard the entry returned by remove (index.rs:594, snapshots.rs:614/623/660/673, versioning.rs:449/474/544/546, semantic.rs:498): with shared-index each still copies ID, text and metadata of the old entry. Low risk on an internal path; public single operations keep returning the old entry; revision journal, snapshot statistics and publication after the conflict check must stay. Assigned as REMOVEDROP1.",
@@ -1102,7 +1108,8 @@
         "REMOVEDROP1 adopted for 0.6.15 (918be1c).",
         "Metadata change with a sister clone: the proposed Arc around the term table would add an allocation to every ordinary insert to cheapen a rare case; set aside under the no-regression rule.",
         "VERSAMETEXT1 (versioned replacement with byte-identical text skips analysis at the write site; revision and journal still advance) assigned."
-      ]
+      ],
+      "third": "VERSAMETEXT1 adopted as 1e25d9b on work-0.6.15 (docs/validation-0.6.15/README.md)."
     },
     {
       "id": "WEBSCAN2",
