@@ -1,0 +1,107 @@
+{
+  "deferred_due": [
+    {
+      "key": "miri-training-properties/deep",
+      "reason": "relevant change (tests/knowledge_snapshots.rs); due in nightly with new-risk priority"
+    }
+  ],
+  "executed": [
+    {
+      "duration_seconds": 0.8,
+      "key": "fmt/default",
+      "log": "<tmp>/<thread>/wt-fuzzrate1/.testctl/logs/20261203T221354Z-5dbb8b6f/fmt-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 1.7,
+      "key": "clippy-default/default",
+      "log": "<tmp>/<thread>/wt-fuzzrate1/.testctl/logs/20261203T221354Z-5dbb8b6f/clippy-default-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 14.6,
+      "key": "clippy-all/default",
+      "log": "<tmp>/<thread>/wt-fuzzrate1/.testctl/logs/20261203T221354Z-5dbb8b6f/clippy-all-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 36.3,
+      "key": "test-default/default",
+      "log": "<tmp>/<thread>/wt-fuzzrate1/.testctl/logs/20261203T221354Z-5dbb8b6f/test-default-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": {
+        "failed": 0,
+        "ignored": 0,
+        "passed": 275
+      }
+    },
+    {
+      "duration_seconds": 287.3,
+      "key": "test-all/default",
+      "log": "<tmp>/<thread>/wt-fuzzrate1/.testctl/logs/20261203T221354Z-5dbb8b6f/test-all-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": {
+        "failed": 0,
+        "ignored": 3,
+        "passed": 1052
+      }
+    },
+    {
+      "duration_seconds": 94.4,
+      "fuzz": {
+        "artifacts": [],
+        "corpus_files_after": 216,
+        "corpus_files_before": 0,
+        "executed_units": 7940,
+        "peak_rss_mb": 318,
+        "seconds": 61.2,
+        "seed": 1651871169,
+        "verdict": "no crash found within the search budget (not a correctness proof)"
+      },
+      "key": "fuzz-knowledge/short",
+      "log": "<tmp>/<thread>/wt-fuzzrate1/.testctl/logs/20261203T221354Z-5dbb8b6f/fuzz-knowledge-short.log",
+      "reason": "risk trigger: tests/support/fuzz_knowledge.rs",
+      "result": "passed",
+      "tests": null
+    }
+  ],
+  "finished_at": "2026-12-03T22:21:15+00:00",
+  "gaps": [],
+  "known_failures": [],
+  "notes": [
+    "merge candidate 687c2ee74c8dc5393597746cc4051dd6970d4032"
+  ],
+  "overall": "passed",
+  "profile": "quick",
+  "reused": [
+    {
+      "at": "2026-12-03T22:12:54+00:00",
+      "from_run": "20261203T220056Z-9d9c0b59",
+      "key": "contracts/default",
+      "log": "<tmp>/<thread>/wt-fuzzrate1/.testctl/logs/20261203T220056Z-9d9c0b59/contracts-default.log"
+    },
+    {
+      "at": "2026-12-03T22:13:12+00:00",
+      "from_run": "20261203T220056Z-9d9c0b59",
+      "key": "controller/default",
+      "log": "<tmp>/<thread>/wt-fuzzrate1/.testctl/logs/20261203T220056Z-9d9c0b59/controller-default.log"
+    },
+    {
+      "at": "2026-12-03T22:13:50+00:00",
+      "from_run": "20261203T220056Z-9d9c0b59",
+      "key": "pdf-backend/default",
+      "log": "<tmp>/<thread>/wt-fuzzrate1/.testctl/logs/20261203T220056Z-9d9c0b59/pdf-backend-default.log"
+    }
+  ],
+  "run_id": "20261203T221354Z-5dbb8b6f",
+  "skipped": [],
+  "started_at": "2026-12-03T22:13:54+00:00"
+}
