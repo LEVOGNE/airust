@@ -14,6 +14,7 @@
 
 - **Fresh checks on the release commit:**
   - the clean release commit identified after the published predecessor is merged in and the version step is made
+  - every release run of the test control starts from a clean checkout of the exact release commit and uses that checkout's `scripts/testctl.py` and `docs/testplan.json`; the invoking HEAD, the SHA-256 of both files and the isolated revision are verified and recorded in the wrapper receipt, and isolated profiles run with `--rev <full release SHA>` from that checkout (the controller and the plan come from the invoking checkout, and the report names the target commit only)
   - `quick --candidate` with a fresh status folder (`--state`) and the `full` profile of the [test control](../TESTPLAN.md), run isolated; the quick report notes the missing baseline and lists the short concurrency suite and all six short fuzz runs in `executed`, none reused, and any Miri group the fallback selects is checked against the receipt in the same way
   - the controller area passes with all 59 tests
   - every deep check that the test control reports as due on that source: the 14 Miri groups, the six bounded fuzz targets, the repeated concurrency suite and the stress examples, in several isolated commands where the budget requires it, each command under two hours; revision, run IDs and outcomes recorded, including exclusions, deferred work and the bounds of the fuzz search
