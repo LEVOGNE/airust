@@ -1,5 +1,6 @@
 import argparse
 import hashlib
+import io
 import json
 import os
 import platform
@@ -198,11 +199,14 @@ class Area:
 
 class Plan:
     def __init__(self, path):
-        self.path = path
         try:
-            self.raw = json.loads(path.read_text())
+            self.path = path.resolve()
+            content = self.path.read_bytes()
+            with io.TextIOWrapper(io.BytesIO(content)) as stream:
+                self.raw = json.load(stream)
         except (OSError, ValueError) as error:
             raise ControllerError(f"cannot read test plan {path}: {error}") from error
+        self.sha256 = hashlib.sha256(content).hexdigest()
         if self.raw.get("format_version") != FORMAT_VERSION:
             raise ControllerError("unsupported test plan format")
         self.budgets = self.raw["budgets"]
@@ -325,8 +329,18 @@ class Workspace:
         except subprocess.CalledProcessError:
             return None
 
+    def porcelain_status(self, *paths):
+        return self.git("--no-optional-locks", "--literal-pathspecs", "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", *paths)
+
+    def file_clean(self, name):
+        try:
+            tracked = self.git("--literal-pathspecs", "ls-files", "-z", "--", name)
+            return bool(tracked) and not self.porcelain_status(name)
+        except subprocess.CalledProcessError:
+            return None
+
     def dirty(self):
-        status = self.git("status", "--porcelain=v1", "-z", "--untracked-files=all").split(b"\0")
+        status = self.porcelain_status().split(b"\0")
         return sorted({entry[3:].decode() for entry in status if len(entry) > 3})
 
 
@@ -582,11 +596,15 @@ class FuzzRunner(CommandRunner):
 
 
 class Report:
-    def __init__(self, profile, run_id, clock):
+    def __init__(self, profile, run_id, clock, controller_digest, plan):
         self.profile = profile
         self.run_id = run_id
         self.clock = clock
         self.started = clock.stamp()
+        self.invoking_checkout = {"head": None, "clean": None, "controller_clean": None}
+        self.controller_sha256 = controller_digest
+        self.plan = {"path": str(plan.path), "sha256": plan.sha256, "clean": None}
+        self.target_commit = None
         self.executed = []
         self.reused = []
         self.skipped = []
@@ -612,6 +630,8 @@ class Report:
 
     def document(self):
         return {"run_id": self.run_id, "profile": self.profile, "started_at": self.started, "finished_at": self.clock.stamp(),
+                "invoking_checkout": self.invoking_checkout, "controller_sha256": self.controller_sha256,
+                "plan": self.plan, "target_commit": self.target_commit,
                 "executed": self.executed, "reused": self.reused, "skipped": self.skipped,
                 "known_failures": self.known_failures, "deferred_due": self.deferred, "gaps": self.gaps, "notes": self.notes,
                 "overall": FAILED if self.failed() else PASSED,
@@ -619,6 +639,12 @@ class Report:
 
     def render(self):
         lines = [f"testctl {self.profile} run {self.run_id}"]
+        clean = {True: "yes", False: "no", None: "unknown"}
+        lines.append(f"  identity: invoking HEAD {self.invoking_checkout['head'] or 'unknown'} "
+                     f"(checkout clean: {clean[self.invoking_checkout['clean']]}), "
+                     f"controller SHA-256 {self.controller_sha256} (clean: {clean[self.invoking_checkout['controller_clean']]}), "
+                     f"plan {json.dumps(self.plan['path'])} (SHA-256 {self.plan['sha256']}, "
+                     f"clean: {clean[self.plan['clean']]}), target {self.target_commit or 'unknown'}")
         for note in self.notes:
             lines.append(f"  note: {note}")
         for item in self.executed:
@@ -652,7 +678,8 @@ class Controller:
         self.clock = clock or Clock()
         self.tools = Tools(self.root)
         self.run_id = self.clock.now().strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(4).hex()
-        self.controller_digest = Digest.file(Path(__file__).resolve())
+        self.controller_path = Path(__file__).resolve()
+        self.controller_digest = Digest.file(self.controller_path)
 
     def fingerprint(self, config, manifest, versions):
         env = {name: os.environ.get(name) for name in PASSTHROUGH_ENV}
@@ -1057,17 +1084,32 @@ class Controller:
         return 1 if report.failed() else 0
 
     def run_locked_profile(self, profile, candidate, revision, in_place, budget_minutes, focus):
-        report = Report(profile, self.run_id, self.clock)
+        report = Report(profile, self.run_id, self.clock, self.controller_digest, self.plan)
         workspace = Workspace(self.root, False)
         try:
+            invoking = Workspace(self.controller_path.parent, False)
+            invoking_head = invoking.head()
+            report.invoking_checkout["head"] = invoking_head
+            try:
+                report.invoking_checkout["clean"] = not invoking.porcelain_status()
+            except subprocess.CalledProcessError:
+                pass
+            report.invoking_checkout["controller_clean"] = invoking.file_clean(self.controller_path.name)
+            report.plan["clean"] = Workspace(self.plan.path.parent, False).file_clean(self.plan.path.name)
+            isolated = profile != "quick" and not in_place
+            if not isolated:
+                report.target_commit = workspace.head()
             store = StatusStore(self.state)
             report.notes.extend(store.notes)
-            if profile != "quick" and not in_place:
-                local = Workspace(self.root, False).dirty()
+            if isolated:
+                local = workspace.dirty()
                 workspace, commit = self.worktree(revision)
+                report.target_commit = commit
                 report.notes.append(f"isolated detached worktree at {commit}")
                 if local:
                     report.notes.append(f"{len(local)} uncommitted local change(s) are not part of this run and remain untouched")
+            if invoking_head and report.target_commit and invoking_head != report.target_commit:
+                report.notes.append("invoking checkout HEAD differs from target commit")
             if profile == "quick":
                 self.quick(store, report, workspace, candidate)
             elif profile == "nightly":

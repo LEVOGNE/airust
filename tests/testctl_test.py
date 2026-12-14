@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import importlib.util
 import io
 import itertools
@@ -389,6 +390,105 @@ class TestControllerSelection(unittest.TestCase):
         self.box.area("a", ["@missing"], {"default": Sandbox.config([["true"]])})
         with self.assertRaises(testctl.ControllerError):
             self.box.controller()
+
+
+class TestRunIdentity(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.box = Sandbox(directory.name)
+        self.controller = self.box.root / "scripts" / "testctl.py"
+        self.box.write("scripts/testctl.py", Path(testctl.__file__).read_text())
+        self.box.area("probe", ["a/**"], {
+            "deep": Sandbox.config([self.box.counter("probe")], max_age_days=7),
+            "default": Sandbox.config([self.box.counter("probe")]),
+        }, kind="stress", profiles=("nightly", "quick"))
+        self.box.controller()
+        self.plan = self.box.root / "docs" / "testplan.json"
+        self.box.write("docs/testplan.json", (self.box.root.parent / "plan.json").read_text())
+        self.box.commit()
+
+    @staticmethod
+    def head(root):
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+
+    def run_profile(self, *args, expected_key="probe/deep"):
+        process = subprocess.run([sys.executable, "-B", str(self.controller), "--state", str(self.box.state), *args],
+                                 cwd=self.box.root, capture_output=True, text=True)
+        self.assertEqual(process.returncode, 0, process.stderr)
+        (path,) = (self.box.state / "runs").glob("*.json")
+        report = json.loads(path.read_text())
+        self.assertEqual(report["overall"], "passed")
+        self.assertEqual([item["key"] for item in report["executed"]], [expected_key])
+        return report, process.stdout
+
+    def assert_identity(self, report, output, invoking, target, plan, *, clean=True, controller_clean=True, plan_clean=True):
+        controller_hash = hashlib.sha256(self.controller.read_bytes()).hexdigest()
+        plan_hash = hashlib.sha256(plan.read_bytes()).hexdigest()
+        self.assertIn("invoking_checkout", report)
+        self.assertEqual(report["invoking_checkout"],
+                         {"head": invoking, "clean": clean, "controller_clean": controller_clean})
+        self.assertEqual(report["target_commit"], target)
+        self.assertEqual(report["controller_sha256"], controller_hash)
+        self.assertEqual(report["plan"], {"path": str(plan.resolve()), "sha256": plan_hash, "clean": plan_clean})
+        (line,) = (line for line in output.splitlines() if line.startswith("  identity:"))
+        labels = {True: "yes", False: "no", None: "unknown"}
+        for value in (f"invoking HEAD {invoking or 'unknown'} (checkout clean: {labels[clean]})",
+                      f"{controller_hash} (clean: {labels[controller_clean]})",
+                      f"{plan_hash}, clean: {labels[plan_clean]}",
+                      f"target {target}", str(plan.resolve())):
+            self.assertIn(value, line)
+
+    def test_isolated_older_revision_records_mixed_identity_without_failing(self):
+        old = self.head(self.box.root)
+        self.box.write("docs/testplan.json", self.plan.read_text() + "\n")
+        self.box.commit()
+        invoking = self.head(self.box.root)
+        report, output = self.run_profile("nightly", "--rev", old[:12])
+        self.assert_identity(report, output, invoking, old, self.plan)
+        self.assertIn("invoking checkout HEAD differs from target commit", report["notes"])
+
+    def test_same_revision_records_identity_without_mismatch(self):
+        head = self.head(self.box.root)
+        report, output = self.run_profile("nightly")
+        self.assert_identity(report, output, head, head, self.plan)
+        self.assertNotIn("invoking checkout HEAD differs from target commit", report["notes"])
+
+    def test_external_plan_with_separate_root_records_loaded_bytes_and_both_commits(self):
+        target_directory = self.box.root.parent / "target-checkout"
+        target_directory.mkdir()
+        target_box = Sandbox(target_directory)
+        target_box.write("docs/testplan.json", "unused")
+        target_box.commit()
+        external = self.box.root.parent / "external plan.json"
+        external.write_bytes(self.plan.read_bytes().replace(b"\n", b"\r\n") + b"\r\n")
+        report, output = self.run_profile("--root", str(target_box.root), "--plan", "../external plan.json", "nightly")
+        self.assert_identity(report, output, self.head(self.box.root), self.head(target_box.root), external, plan_clean=None)
+        self.assertIn("invoking checkout HEAD differs from target commit", report["notes"])
+
+    def test_dirty_invoking_checkout_records_executed_controller_bytes(self):
+        head = self.head(self.box.root)
+        self.controller.write_text(self.controller.read_text() + "\n")
+        self.plan.write_text(self.plan.read_text() + "\n")
+        report, output = self.run_profile("nightly")
+        self.assert_identity(report, output, head, head, self.plan, clean=False, controller_clean=False, plan_clean=False)
+        self.assertTrue(any("uncommitted local change" in note for note in report["notes"]))
+        self.assertNotIn("invoking checkout HEAD differs from target commit", report["notes"])
+
+    def test_quick_records_current_head_and_distinguishes_unrelated_dirty_file(self):
+        head = self.head(self.box.root)
+        self.box.write("flag", "1")
+        report, output = self.run_profile("quick", expected_key="probe/default")
+        self.assert_identity(report, output, head, head, self.plan, clean=False)
+        self.assertNotIn("invoking checkout HEAD differs from target commit", report["notes"])
+
+    def test_loose_controller_records_digest_without_invoking_head(self):
+        loose = self.box.root.parent / "testctl.py"
+        loose.write_bytes(self.controller.read_bytes())
+        self.controller = loose
+        report, output = self.run_profile("--root", str(self.box.root), "nightly")
+        self.assert_identity(report, output, None, self.head(self.box.root), self.plan, clean=None, controller_clean=None)
+        self.assertNotIn("invoking checkout HEAD differs from target commit", report["notes"])
 
 
 class TestNightlyFocus(unittest.TestCase):
