@@ -1,0 +1,29 @@
+commit 687c2ee74c8dc5393597746cc4051dd6970d4032
+parent 47cd00797b8ff60cbb8169a82d61917075e62267
+branch opt/FUZZRATE1
+
+tests: publish valid knowledge snapshots only for a selected second byte
+
+The knowledge fuzz campaign saved every valid generated snapshot over an
+existing destination. Each save synchronizes the temporary file and the
+directory, so on a rotating disk the target ran at about one execution per
+second and hit the 10 s libFuzzer timeout under disk load.
+
+Loading, the exact and the reduced byte limit, validation and the source
+bytes are still checked for every input, and every invalid snapshot still
+goes through save with an existing destination that must stay unchanged. A
+valid snapshot is now published natively when the input has a second byte
+whose lower six bits are 0x22; the published bytes must then equal
+independently produced pretty JSON, which the campaign did not check before.
+Under Miri only the rejection path runs, as before.
+
+Three fixed inputs join the deterministic list: 08 22 (empty and published),
+03 22 (three examples with all output kinds, published) and 0b 19 (invalid
+weight, rejected while the destination keeps its content), the last one
+also under Miri.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+ tests/knowledge_snapshots.rs    |  3 +++
+ tests/support/fuzz_knowledge.rs | 27 +++++++++++++++------------
+ 2 files changed, 18 insertions(+), 12 deletions(-)

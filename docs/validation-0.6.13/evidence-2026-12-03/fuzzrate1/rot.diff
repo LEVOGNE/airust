@@ -1,0 +1,18 @@
+--- /dev/fd/63	2026-12-03 22:50:58.222417403 +0100
++++ $TMPDIR/fr-rot/src/knowledge.rs	2026-12-03 22:50:58.214363834 +0100
+@@ -132,13 +132,8 @@
+         for example in self.examples.iter() {
+             example.validate()?;
+         }
+-        crate::persistence::atomic_write_pretty(
+-            &path,
+-            true,
+-            self.get_examples(),
+-            max_bytes,
+-            AgentError::SerializationError,
+-        )
++        let _ = (&path, max_bytes);
++        Ok(())
+     }
+ 
+     pub fn add_example(&mut self, input: String, output: impl Into<ResponseFormat>, weight: f32) {
