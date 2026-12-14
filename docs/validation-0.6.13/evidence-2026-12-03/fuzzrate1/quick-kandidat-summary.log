@@ -1,0 +1,19 @@
+-> fmt/default (quick suite)
+-> clippy-default/default (quick suite)
+-> clippy-all/default (quick suite)
+-> test-default/default (quick suite)
+-> test-all/default (quick suite)
+-> fuzz-knowledge/short (risk trigger: tests/support/fuzz_knowledge.rs)
+testctl quick run 20261203T221354Z-5dbb8b6f
+  note: merge candidate 687c2ee74c8dc5393597746cc4051dd6970d4032
+  EXECUTED  fmt/default                      passed           0.8s (quick suite)
+  EXECUTED  clippy-default/default           passed           1.7s (quick suite)
+  EXECUTED  clippy-all/default               passed          14.6s (quick suite)
+  EXECUTED  test-default/default             passed          36.3s tests={'passed': 275, 'failed': 0, 'ignored': 0} (quick suite)
+  EXECUTED  test-all/default                 passed         287.3s tests={'passed': 1052, 'failed': 0, 'ignored': 3} (quick suite)
+  EXECUTED  fuzz-knowledge/short             passed          94.4s [no crash found within the search budget (not a correctness proof)] (risk trigger: tests/support/fuzz_knowledge.rs)
+  REUSED    contracts/default                passed in run 20261203T220056Z-9d9c0b59 at 2026-12-03T22:12:54+00:00 (identical inputs and configuration)
+  REUSED    controller/default               passed in run 20261203T220056Z-9d9c0b59 at 2026-12-03T22:13:12+00:00 (identical inputs and configuration)
+  REUSED    pdf-backend/default              passed in run 20261203T220056Z-9d9c0b59 at 2026-12-03T22:13:50+00:00 (identical inputs and configuration)
+  DUE       miri-training-properties/deep    relevant change (tests/knowledge_snapshots.rs); due in nightly with new-risk priority
+  RESULT    passed
