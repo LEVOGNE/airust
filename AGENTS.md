@@ -15,7 +15,7 @@ Follow CONTRIBUTING.md for release, backend provenance and compatibility require
 
 ## MCP Registry entry
 
-AIRust is listed in the official MCP Registry as `io.github.LEVOGNE/airust`; `server.json` in the repository root describes the entry.
+AIRust is to be listed in the official MCP Registry as `io.github.LEVOGNE/airust`; `server.json` in the repository root describes the entry. On 2026-12-15 the registry had no such entry (direct lookup: not found); it is created by the first `mcp-publisher publish` after `cargo publish` of 0.6.12. Change this paragraph to the present tense only when a recorded lookup shows the entry.
 
 - Every release raises the versions in `server.json` together with `Cargo.toml`. `scripts/check_support.py` fails when they differ.
 - After `cargo publish`, always run `mcp-publisher publish` in the repository root so that the registry knows the new version, and check the entry at `https://registry.modelcontextprotocol.io/v0/servers?search=io.github.LEVOGNE/airust`. A registry version is immutable, like a crate version.

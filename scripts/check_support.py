@@ -9,6 +9,9 @@ root = Path(__file__).resolve().parents[1]
 
 class RegistryEntry:
     NAME = re.compile(r'[a-zA-Z0-9.-]+/[a-zA-Z0-9._-]+')
+    SERVER = 'io.github.LEVOGNE/airust'
+    INSTALL = re.compile(r'cargo install [^"\\]*')
+    REQUIRED = ('--features mcp', '--bin airust-mcp')
     CONTINUES = re.compile(r'[A-Za-z0-9._/-]')
 
     def __init__(self, root, package):
@@ -31,11 +34,29 @@ class RegistryEntry:
         for where, value in found.items():
             if value != version:
                 raise SystemExit(f'{where} is {value!r}, not the crate version {version}; the MCP Registry entry would describe another release.')
+        self.installs()
+
+    def installs(self):
+        commands = self.INSTALL.findall(self.text)
+        if not commands:
+            raise SystemExit('server.json names no cargo install command for the server binary.')
+        pin = f'--version {self.package["version"]} '
+        for command in commands:
+            missing = [part for part in (pin.strip(),) + self.REQUIRED if part + ' ' not in command + ' ']
+            if not command.startswith(f'cargo install {self.package["name"]} ') or missing:
+                raise SystemExit(f'install command {command!r} must install {self.package["name"]} with {pin.strip()}, {" and ".join(self.REQUIRED)}.')
+
+    def packages(self):
+        for number, item in enumerate(self.entry.get('packages', [])):
+            if item.get('registryType') == 'cargo' and item.get('identifier') != self.package['name']:
+                raise SystemExit(f'package {number} identifier is {item.get("identifier")!r}, not the crate name {self.package["name"]}.')
 
     def name(self):
         name = self.entry.get('name', '')
         if not self.NAME.fullmatch(name):
             raise SystemExit(f'server.json name {name!r} is not a registry server name.')
+        if name != self.SERVER:
+            raise SystemExit(f'server.json name is {name!r}, not {self.SERVER}.')
         token = 'mcp-name: ' + name
         start = self.readme.find(token)
         while start >= 0:
@@ -50,6 +71,7 @@ class RegistryEntry:
             raise SystemExit('server.json description must have 1 to 100 characters.')
         if not self.entry.get('packages'):
             raise SystemExit('server.json lists no package.')
+        self.packages()
         self.versions()
         return self.name()
 
