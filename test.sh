@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 python3 -B scripts/check_support.py
+python3 -B tests/check_support_test.py
 python3 -B tests/testctl_test.py
 python3 -B scripts/testctl.py plan --check
 cargo fmt --package airust -- --check
