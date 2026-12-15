@@ -1,0 +1,18 @@
+-> fmt/default (quick suite)
+-> clippy-default/default (quick suite)
+-> clippy-all/default (quick suite)
+-> test-default/default (quick suite)
+-> test-all/default (quick suite)
+-> contracts/default (quick suite)
+testctl quick run 20261215T200133Z-d1313f04
+  note: merge candidate 646f1e9981ecc224fb186d6a393c5c21a97ce6d1
+  EXECUTED  fmt/default                      passed           0.9s (quick suite)
+  EXECUTED  clippy-default/default           passed          11.5s (quick suite)
+  EXECUTED  clippy-all/default               passed          54.5s (quick suite)
+  EXECUTED  test-default/default             passed          57.3s tests={'passed': 271, 'failed': 0, 'ignored': 0} (quick suite)
+  EXECUTED  test-all/default                 passed         351.8s tests={'passed': 1019, 'failed': 0, 'ignored': 3} (quick suite)
+  EXECUTED  contracts/default                passed           2.2s (quick suite)
+  REUSED    controller/default               passed in run 20261206T024717Z-538166dd at 2026-12-06T02:54:28+00:00 (identical inputs and configuration)
+  REUSED    pdf-backend/default              passed in run 20261206T024717Z-538166dd at 2026-12-06T02:54:57+00:00 (identical inputs and configuration)
+  RESULT    passed
+exit 0
