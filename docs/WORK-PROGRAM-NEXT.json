@@ -1456,7 +1456,8 @@
       "source": "Read-only analysis of scripts/testctl.py on 55e81df by a review session (2026-12-14); not re-read by the review thread; the expected count of 22 keys was recomputed from docs/testplan.json by the lead developer.",
       "rule": "docs/SESSION-HANDOFF.md (rule for the deep gate of a release) and the gate lists of 0.6.21 and 0.6.22; it applies to every release of the chain from 0.6.12 on. The test control is unchanged.",
       "earlier_evidence": "The deep runs on the frozen states of 0.6.17 to 0.6.20 were checked per run ID against their reports by a review session at the time, including the number of groups and targets; no gap is known there.",
-      "lists": "Since 2026-12-15 the gate lists of 0.6.12 to 0.6.20 carry the receipt rules themselves and say that their release is pending; 0.6.12 lists 21 deep keys, the later ones 22."
+      "lists": "Since 2026-12-15 the gate lists of 0.6.12 to 0.6.20 carry the receipt rules themselves and say that their release is pending; 0.6.12 lists 21 deep keys, the later ones 22.",
+      "note_2026-12-15": "The forward merge that carried the gate lists also brought 184e1bf and af68171 of work-0.6.12 into 0.6.13 to 0.6.22 for the first time: one README.md line, a compiled crate input. See docs/SESSION-HANDOFF.md; quick 20261215T040423Z-833e8aae on 716b4aa passed."
     },
     {
       "id": "CTLTOOL1",
