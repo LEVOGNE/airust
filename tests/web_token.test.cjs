@@ -281,3 +281,26 @@ test('query applies the returned theme and the older startup response cannot ove
   assert.equal(theme.mode, 'light');
   assert.equal(document.documentElement.dataset.theme, 'light');
 });
+
+test('a failed settings save displays the server error and keeps the theme', async (t) => {
+  const { api, theme } = terminal();
+  const screen = new Screen();
+  const shell = new Shell({ api, theme }, screen);
+  shell.chatId = 1;
+  const revision = theme.settingsRevision;
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response(
+    'Set setting error: forced setting write', { status: 500 },
+  ));
+
+  await shell.execute('/settings light red background');
+
+  assert.equal(fetch.mock.callCount(), 1);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(url, origin + '/api/query');
+  assert.equal(options.method, 'POST');
+  assert.deepEqual(JSON.parse(options.body), { input: '/settings light red background', chat_id: 1 });
+  assert.equal(screen.log.children.at(-2).textContent, 'ERROR: Set setting error: forced setting write');
+  assert.equal(theme.mode, 'dark');
+  assert.equal(theme.settingsRevision, revision);
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+});

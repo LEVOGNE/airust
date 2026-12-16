@@ -206,11 +206,12 @@ pub async fn query(
         detect_settings_command(&req.input, || s.db.get_setting("theme").ok().flatten());
 
     if let Some(ref cmd) = settings_cmd {
-        let _ = s.db.set_settings(
+        s.db.set_settings(
             cmd.changes
                 .iter()
                 .map(|(key, value)| (key.as_str(), value.as_str())),
-        );
+        )
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
     }
 
     let (response_str, confidence, agent_name, agents_used, metadata) =
@@ -2789,13 +2790,14 @@ mod delete_transaction_tests {
 mod settings_transaction_tests {
     use super::*;
     use crate::web::{db::Database, state::AppState};
+    use axum::{body::to_bytes, http::header, response::IntoResponse};
     use std::collections::BTreeMap;
 
     fn settings(db: &Database) -> BTreeMap<String, String> {
         db.get_all_settings().unwrap().into_iter().collect()
     }
 
-    fn reject_last(db: &Database, count: usize) {
+    fn reject_write(db: &Database, count: usize) {
         db.conn
             .lock()
             .unwrap()
@@ -2805,7 +2807,7 @@ mod settings_transaction_tests {
              CREATE TEMP TRIGGER reject_setting BEFORE INSERT ON settings BEGIN
                  UPDATE setting_writes SET n = n + 1;
                  SELECT CASE WHEN (SELECT n FROM setting_writes) = {count}
-                     THEN RAISE(ABORT, 'forced last setting') END;
+                     THEN RAISE(ABORT, 'forced setting write') END;
              END;"
             ))
             .unwrap();
@@ -2813,76 +2815,102 @@ mod settings_transaction_tests {
 
     #[tokio::test]
     async fn settings_requests_publish_every_change_or_none_after_reopen() {
-        for chat in [false, true] {
-            for fail in [false, true] {
-                let (directory, state) = AppState::for_tests(&[]);
-                let db = state.read().await.db.clone();
-                let before = settings(&db);
-                let changes: BTreeMap<String, String> = if chat {
-                    [
-                        ("theme", "light"),
-                        ("dark.bg_color", "#e05566"),
-                        ("dark.bg_auto", "false"),
-                    ]
-                    .map(|(k, v)| (k.to_owned(), v.to_owned()))
-                    .into()
-                } else {
-                    (0..256)
-                        .map(|i| (format!("pref{i:03}"), format!("Grüße {i}")))
-                        .collect()
-                };
-                if fail {
-                    reject_last(&db, changes.len());
-                }
-                let mut expected = before;
-                if !fail {
-                    expected.extend(changes.clone());
-                }
-                if chat {
-                    let Json(reply) = query(
-                        State(state.clone()),
-                        Json(QueryRequest {
-                            input: "/settings light red background".into(),
-                            add_context: false,
-                            chat_id: None,
-                        }),
-                    )
-                    .await
-                    .unwrap();
-                    assert_eq!(
-                        serde_json::to_value(&reply).unwrap(),
-                        serde_json::json!({
-                            "response":"Settings updated: Light theme, red", "confidence":1.0,
-                            "agent":"tfidf, exact, fuzzy, context",
-                            "settings_changed":[{"key":"theme","value":"light"},
-                                {"key":"dark.bg_color","value":"#e05566"},
-                                {"key":"dark.bg_auto","value":"false"}]
-                        })
-                    );
-                } else {
-                    let result =
-                        update_settings(State(state.clone()), Json(changes.into_iter().collect()))
-                            .await;
-                    if fail {
-                        assert_eq!(
-                            result.unwrap_err(),
-                            (
-                                StatusCode::INTERNAL_SERVER_ERROR,
-                                "Set setting error: forced last setting".into()
-                            )
-                        );
-                    } else {
-                        let Json(reply) = result.unwrap();
-                        assert_eq!(reply.into_iter().collect::<BTreeMap<_, _>>(), expected);
-                    }
-                }
-                drop(db);
-                drop(state);
-                let reopened =
-                    Database::open(directory.path().join("airust.db").to_str().unwrap()).unwrap();
-                assert_eq!(settings(&reopened), expected);
+        for fail in [false, true] {
+            let (directory, state) = AppState::for_tests(&[]);
+            let db = state.read().await.db.clone();
+            let mut expected = settings(&db);
+            let changes: HashMap<String, String> = (0..256)
+                .map(|i| (format!("pref{i:03}"), format!("Grüße {i}")))
+                .collect();
+            if fail {
+                reject_write(&db, changes.len());
+            } else {
+                expected.extend(changes.clone());
             }
+            let result = update_settings(State(state.clone()), Json(changes)).await;
+            if fail {
+                assert_eq!(
+                    result.unwrap_err(),
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "Set setting error: forced setting write".into()
+                    )
+                );
+            } else {
+                let Json(reply) = result.unwrap();
+                assert_eq!(reply.into_iter().collect::<BTreeMap<_, _>>(), expected);
+            }
+            drop(db);
+            drop(state);
+            let reopened =
+                Database::open(directory.path().join("airust.db").to_str().unwrap()).unwrap();
+            assert_eq!(settings(&reopened), expected);
         }
+    }
+
+    async fn settings_chat_response(state: SharedState) -> axum::response::Response {
+        query(
+            State(state),
+            Json(QueryRequest {
+                input: "/settings light red background".into(),
+                add_context: false,
+                chat_id: None,
+            }),
+        )
+        .await
+        .into_response()
+    }
+
+    #[tokio::test]
+    async fn settings_chat_success_response_keeps_exact_json() {
+        let (directory, state) = AppState::for_tests(&[]);
+        let mut expected = settings(&state.read().await.db);
+        expected.extend(
+            [
+                ("theme", "light"),
+                ("dark.bg_color", "#e05566"),
+                ("dark.bg_auto", "false"),
+            ]
+            .map(|(key, value)| (key.to_owned(), value.to_owned())),
+        );
+
+        let response = settings_chat_response(state).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+        let body = to_bytes(response.into_body(), 4096).await.unwrap();
+        assert_eq!(
+            body.as_ref(),
+            br##"{"response":"Settings updated: Light theme, red","confidence":1.0,"agent":"tfidf, exact, fuzzy, context","settings_changed":[{"key":"theme","value":"light"},{"key":"dark.bg_color","value":"#e05566"},{"key":"dark.bg_auto","value":"false"}]}"##
+        );
+
+        let reopened =
+            Database::open(directory.path().join("airust.db").to_str().unwrap()).unwrap();
+        assert_eq!(settings(&reopened), expected);
+    }
+
+    #[tokio::test]
+    async fn settings_chat_save_error_is_plaintext_and_rolls_back() {
+        let (directory, state) = AppState::for_tests(&[]);
+        let before = {
+            let state = state.read().await;
+            let before = settings(&state.db);
+            assert_eq!(before["theme"], "dark");
+            reject_write(&state.db, 2);
+            before
+        };
+
+        let response = settings_chat_response(state).await;
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(
+            response.headers()[header::CONTENT_TYPE],
+            "text/plain; charset=utf-8"
+        );
+        let body = to_bytes(response.into_body(), 4096).await.unwrap();
+        assert_eq!(body.as_ref(), b"Set setting error: forced setting write");
+
+        let reopened =
+            Database::open(directory.path().join("airust.db").to_str().unwrap()).unwrap();
+        assert_eq!(settings(&reopened), before);
     }
 }
 
