@@ -2,7 +2,7 @@
 
 ## 0.6.22 — unreleased
 
-In preparation; details in the [validation record](docs/validation-0.6.22/README.md).
+Content frozen; details in the [validation record](docs/validation-0.6.22/README.md).
 
 - **Web terminal: `/settings` in the chat reports a failed write (`web`).** When the settings could not be stored, the chat still answered `Settings updated: …` and the page switched the theme, although the old setting held again after a reload. `POST /api/query` now answers HTTP 500 with the error text in that case, as `POST /api/settings` already does. A successful command is unchanged.
 - **Web terminal: the page no longer sends an unused `X-CSRF-Token` header (`web`).** The server never set the cookie the header was read from and never checked the header. Protection against requests from foreign pages rests, as before, on the Host list, the Origin and `Sec-Fetch-Site` checks and the API token ([security](docs/SECURITY.md)).

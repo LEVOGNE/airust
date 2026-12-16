@@ -38,7 +38,9 @@
   - docs.rs and the GitHub release assets (archive, checksums, manifest); tag, packaged commit, registry checksum, release asset identity and receipts recorded together
 - **Measurements.** No change of this version claims a speed or memory gain.
 
-## Scope before freezing
+## Scope (frozen 2026-12-16 on `e419d52`)
+
+The content is frozen: `CTLFOCUS1`, `CTLREV1`, `SETSAVE1` and `WEBCSRF1`; commits after `e419d52` change documentation only. Further work goes into the following version.
 
 Added 2026-12-16, blocking: On the exact 0.6.22 release commit, repeat the affected cases of the 0.6.20 browser acceptance as a blocking gate. Verify Bearer and absence of X-CSRF-Token on writes, successful /settings with a separate read-back, and visibility of the plain-text HTTP 500 without a theme change. Record whether the failure is injected in the server or supplied as a prepared response; the route regression proves rollback.
 
@@ -46,4 +48,4 @@ Added 2026-12-16: `WEBCSRF1` (`src/web/static/app.js`, tests in `src/web/mod.rs`
 
 Added 2026-12-16: `SETSAVE1` (`src/web/routes.rs`, `tests/web_token.test.cjs`), product code. Its gates: the 13 Node tests stand in the log as executed, not skipped; the three settings tests of the route pass in the all-feature log; a byte comparison of the web terminal's HTTP replies against the published predecessor for the unchanged routes and for a successful `/settings` in the chat; and the changed failure behaviour shown by its test (HTTP 500 with plain text and a rolled-back table). The package comparison lists `src/web/routes.rs` with exactly this change; the statement that product sources are byte-identical to the predecessor no longer holds for this file.
 
-The version is still open to further changes. Before the candidate is frozen, record any added content here, the gates it needs and the baseline of each comparison. The expectations above describe the current scope: two changes of the test control and two changes of the web terminal with the product paths listed in the package gate; the public API is expected unchanged.
+The expectations above describe the current scope: two changes of the test control and two changes of the web terminal with the product paths listed in the package gate; the public API is expected unchanged.
