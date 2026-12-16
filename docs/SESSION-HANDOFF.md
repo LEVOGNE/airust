@@ -105,7 +105,7 @@ Read this first, then [WORK-PROGRAM-NEXT.json](WORK-PROGRAM-NEXT.json), [ROADMAP
 
 **Next work, if the user asks for it:**
 
-1. Investigate the process-mode warm-recovery latency failure, which failed 4 of 11 comparisons. Freeze a policy first and measure only on a host checked for foreign load.
+1. Investigate the process-mode warm-recovery latency failure (`LAT1`). On the macOS ARM64 reference host the serial warm-recovery p95 ratio exceeded 1.10 in 4 of 19 confirmation pairs (4 of 11 through 2026-11-26, followed by 0 of 8 on 2026-11-27). The monitored series had 0 of 8 clean pairs, so a quiet-host pass remains unestablished. See `docs/measurements/native-lifecycle-0.6.2/README.md`, serial repeats through the monitored repeat. Model/runtime restore is recorded by ASSET1; verify identities before a new, separately frozen Linux x86_64 run. Freeze a policy first and measure only on a host checked for foreign load.
 2. Take the open review decisions listed below.
 
 Miri, fuzz and concurrency become due again from 2026-12-04 (`testctl status`).
@@ -152,7 +152,7 @@ The user alternates between Claude Code and ChatGPT/Codex on this repository. Wh
   - Check `ps` for foreign load before any timing measurement, and record it.
   - Do not stop other sessions' processes.
 - **Honesty state:**
-  - The warm-recovery 1.10 gate failed in 4 of 11 serial pair comparisons, including the original 1.213. It remains an open cost failure, not a pass.
+  - On the macOS ARM64 reference host the serial warm-recovery p95 ratio exceeded 1.10 in 4 of 19 confirmation pairs (4 of 11 through 2026-11-26, followed by 0 of 8 on 2026-11-27). The monitored series had 0 of 8 clean pairs, so a quiet-host pass remains unestablished. See `docs/measurements/native-lifecycle-0.6.2/README.md`, serial repeats through the monitored repeat. Model/runtime restore is recorded by ASSET1; verify identities before a new, separately frozen Linux x86_64 run. The four failures are the original (1.213) and the night pairs P1 (1.169), P2 (1.622) and P8 (2.516). It remains an open cost failure, not a pass.
   - IPC set 3 failed its p95 gate in all blocks under load.
   - Never re-run until a preferred result appears. Freeze a policy before any new measurement.
 - **Open user decisions:** commit and push of the uncommitted work; CSP and inline handlers; admin mode without a token; web size limits; DB indexes (these change the `airust.db` checksum); duplicate hashes and labels; worker environment and runtime hash; a test scheduler (launchd or GitHub Action; none is installed).

@@ -275,11 +275,12 @@
       "priority": "P3",
       "category": 8,
       "name": "Process-mode warm-recovery latency gate",
-      "status": "open_cost_failure_blocked_on_assets_and_quiet_host",
+      "status": "open_cost_failure_needs_frozen_linux_rule",
       "depends_on": [
         "ASSET1"
       ],
-      "observed": "Failed in 4 of 19 serial comparisons on the earlier host. Freeze a policy before any new measurement; numbers from the new host are a new configuration."
+      "observed": "On the macOS ARM64 reference host the serial warm-recovery p95 ratio exceeded 1.10 in 4 of 19 confirmation pairs (4 of 11 through 2026-11-26, followed by 0 of 8 on 2026-11-27). The monitored series had 0 of 8 clean pairs, so a quiet-host pass remains unestablished. See docs/measurements/native-lifecycle-0.6.2/README.md, serial repeats through the monitored repeat. Model/runtime restore is recorded by ASSET1; verify identities before a new, separately frozen Linux x86_64 run.",
+      "note_2026-12-16": "The handoff kept the intermediate count of 2026-11-26 (4 of 11) from 7dda87c, the work program the later one (4 of 19); both now give the same account. ASSET1 records the pinned model and ONNX Runtime 1.32.0 below local-lab/native-assets/ since 2026-11-29; files and hashes were not re-checked. P3; the release chain comes first. A Linux run needs a rule frozen beforehand (arms A, B and a byte-identical copy A2, a fixed number of pairs, 30 cycles per arm, balanced order, criteria for a clean pair and a minimum of clean pairs); Linux numbers establish the target for that host and do not close the macOS failures."
     },
     {
       "id": "MEMCOST1",
