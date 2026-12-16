@@ -1,0 +1,3 @@
+# Note on the SETSAVE1 evidence
+
+`handover.de.md` is the analysis agent's hand-over with host paths replaced, otherwise unchanged; `original-files.sha256` lists the checksums of its local evidence folder. Versioned from that folder: `rot.log`, `node.log`, `quick.log` (the red probe on the old code, the Node tests and the agent's quick on `2a098e6`). `quick-6ea7b1c.log` and `quick-6ea7b1c.json` are the lead developer's quick run on `6ea7b1c`: the wrapper log starts with the invoking HEAD, a clean checkout and the SHA-256 of the controller and the plan and ends with `exit 0`. The lead developer's own red probe (the product line taken back, one of 21 route tests failing) ran in a terminal and is not kept as a raw log. Other files the hand-over refers to stay local.

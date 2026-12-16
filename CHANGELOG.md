@@ -2,7 +2,11 @@
 
 ## 0.6.22 — unreleased
 
-In preparation; details in the [validation record](docs/validation-0.6.22/README.md). No product change so far: in the test control a repeatedly unavailable check no longer keeps the nightly focus from over-age checks of another kind, and run reports name the controller, the plan and the target revision.
+In preparation; details in the [validation record](docs/validation-0.6.22/README.md).
+
+- **Web terminal: `/settings` in the chat reports a failed write (`web`).** When the settings could not be stored, the chat still answered `Settings updated: …` and the page switched the theme, although the old setting held again after a reload. `POST /api/query` now answers HTTP 500 with the error text in that case, as `POST /api/settings` already does. A successful command is unchanged.
+
+In the test control a repeatedly unavailable check no longer keeps the nightly focus from over-age checks of another kind, and run reports name the controller, the plan and the target revision.
 
 ## 0.6.21 — unreleased
 

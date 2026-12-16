@@ -1,6 +1,6 @@
 # AIRust 0.6.22 release verification (gate list, not yet released)
 
-0.6.22 is to be released under the standing authorization of 2026-11-29: a version that has passed the complete release gates may be merged, pushed, tagged and published without a further request. A failed, incomplete or unavailable gate blocks publication. Its current scope is two changes of the test control, `CTLFOCUS1` (`75319c9`) and `CTLREV1` (`31d2dba`); this list applies to these work items regardless of its eventual release number. It is published only after 0.6.21 has been published and verified; record the predecessor's publication receipts. It depends on `airust-pdf-backend` 0.3.6 from the registry. Nothing below has run on a release commit yet; the candidate checks are in the [validation record](README.md).
+0.6.22 is to be released under the standing authorization of 2026-11-29: a version that has passed the complete release gates may be merged, pushed, tagged and published without a further request. A failed, incomplete or unavailable gate blocks publication. Its current scope is two changes of the test control, `CTLFOCUS1` (`75319c9`) and `CTLREV1` (`31d2dba`), and one correction of the web terminal, `SETSAVE1` (`6ea7b1c`); this list applies to these work items regardless of its eventual release number. It is published only after 0.6.21 has been published and verified; record the predecessor's publication receipts. It depends on `airust-pdf-backend` 0.3.6 from the registry. Nothing below has run on a release commit yet; the candidate checks are in the [validation record](README.md).
 
 **Planning assumption (proposed to the owner, no decision recorded).** If the owner approves bundling several versions into one release, record the approved publication order, the actual published comparison baseline and the inherited gates before the release commit, and add the gates of every other included change, including the blocking browser acceptance of 0.6.20 if its terminal changes are part of the bundle.
 
@@ -39,5 +39,7 @@
 - **Measurements.** No change of this version claims a speed or memory gain.
 
 ## Scope before freezing
+
+Added 2026-12-16: `SETSAVE1` (`src/web/routes.rs`, `tests/web_token.test.cjs`), product code. Its gates: the 13 Node tests stand in the log as executed, not skipped; the three settings tests of the route pass in the all-feature log; a byte comparison of the web terminal's HTTP replies against the published predecessor for the unchanged routes and for a successful `/settings` in the chat; and the changed failure behaviour shown by its test (HTTP 500 with plain text and a rolled-back table). The package comparison lists `src/web/routes.rs` with exactly this change; the statement that product sources are byte-identical to the predecessor no longer holds for this file.
 
 The version is still open to further changes. Before the candidate is frozen, record any added content here, the gates it needs and the baseline of each comparison. The expectations above of unchanged product, API and package describe the current scope: the test control and its tests, no product code.
