@@ -1,0 +1,3 @@
+# Note on the WEBCSRF1 evidence
+
+`handover.de.md` is the analysis agent's hand-over with host paths replaced, otherwise unchanged; `original-files.sha256` lists the checksums of its local evidence folder. Versioned from that folder: `node.log`, `router.log`, `quick.log`. `quick-e419d52.log` and `quick-e419d52.json` are the lead developer's quick run on `e419d52`: the wrapper log starts with the invoking HEAD, a clean checkout and the SHA-256 of the controller and the plan and ends with `exit 0`. The lead developer's red probe (the page of `6ea7b1c` put back, one of 13 Node tests failing) ran in a terminal and is not kept as a raw log. Other files the hand-over refers to stay local.

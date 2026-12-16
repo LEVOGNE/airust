@@ -1,0 +1,24 @@
+nice -n 10 ionice -c2 -n7 node --test tests/web_token.test.cjs 
+✔ open terminal probes status once and loads the saved theme without writing (26.060454ms)
+✔ plaintext 401 opens one masked input, cancellation clears it and a valid token sends Bearer (2.295038ms)
+✔ invalid format is rejected locally and an incorrect token is never reused (0.938287ms)
+✔ a later 401 drops the token and never replays a rejected write (1.32597ms)
+✔ status 200 followed by settings 401 drops the token and opens one prompt (0.860667ms)
+✔ an error text that echoes the token shows a placeholder instead (806.810027ms)
+✔ 403, a network failure and a timeout are reported without a token prompt (6.079237ms)
+✔ new chat title keeps an emoji at code point 59 or 60 whole (1.21808ms)
+✔ 4096 UTF-8 bytes are accepted and 2049 umlauts make no API request (0.635295ms)
+✔ plaintext 400 and 403 display literal text limited to 512 characters (1.055299ms)
+✔ JSON errors keep their message, code and fields (0.581565ms)
+✔ query applies the returned theme and the older startup response cannot override it (0.779746ms)
+✔ a failed settings save displays the server error and keeps the theme (0.382422ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 910.036485
+exit_code=0
+wall_seconds=1

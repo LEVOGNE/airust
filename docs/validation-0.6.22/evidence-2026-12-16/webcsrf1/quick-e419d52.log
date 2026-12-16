@@ -1,0 +1,20 @@
+invoking HEAD e419d529536822a29b6bfc8d5ea4bb863495b320 clean:0 testctl ef80759962dbf1070d75638faced95143b120f29f324a472aacf2a9c8e610674 plan 315cba8193dfb2545dd472bf6746b07e9af26f81d8401a6fde50d88ede92c7b8
+-> fmt/default (quick suite)
+-> clippy-default/default (quick suite)
+-> clippy-all/default (quick suite)
+-> test-default/default (quick suite)
+-> test-all/default (quick suite)
+-> contracts/default (quick suite)
+testctl quick run 20261216T191209Z-34383f43
+  identity: invoking HEAD e419d529536822a29b6bfc8d5ea4bb863495b320 (checkout clean: yes), controller SHA-256 ef80759962dbf1070d75638faced95143b120f29f324a472aacf2a9c8e610674 (clean: yes), plan "<repo>/local-lab/wt-0.6.22/docs/testplan.json" (SHA-256 315cba8193dfb2545dd472bf6746b07e9af26f81d8401a6fde50d88ede92c7b8, clean: yes), target e419d529536822a29b6bfc8d5ea4bb863495b320
+  note: merge candidate e419d529536822a29b6bfc8d5ea4bb863495b320
+  EXECUTED  fmt/default                      passed           0.8s (quick suite)
+  EXECUTED  clippy-default/default           passed           1.9s (quick suite)
+  EXECUTED  clippy-all/default               passed          15.5s (quick suite)
+  EXECUTED  test-default/default             passed          31.7s tests={'passed': 279, 'failed': 0, 'ignored': 0} (quick suite)
+  EXECUTED  test-all/default                 passed         306.5s tests={'passed': 1125, 'failed': 0, 'ignored': 3} (quick suite)
+  EXECUTED  contracts/default                passed           1.0s (quick suite)
+  REUSED    controller/default               passed in run 20261214T070734Z-b1d0baf2 at 2026-12-14T07:13:57+00:00 (identical inputs and configuration)
+  REUSED    pdf-backend/default              passed in run 20261214T070734Z-b1d0baf2 at 2026-12-14T07:14:31+00:00 (identical inputs and configuration)
+  RESULT    passed
+exit 0
