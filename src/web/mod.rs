@@ -465,41 +465,44 @@ mod router_tests {
     use axum::body::{to_bytes, Body};
     use axum::http::{header, Request, StatusCode};
     use axum::response::Response;
-    use std::{convert::Infallible, future::poll_fn};
+    use std::{collections::BTreeMap, convert::Infallible, future::poll_fn};
 
-    async fn terminal_status(
+    async fn router_response(
         mut app: impl axum::ServiceExt<Request<Body>, Response = Response, Error = Infallible>,
-        bearer: Option<&str>,
+        request: Request<Body>,
     ) -> Response {
+        poll_fn(|cx| app.poll_ready(cx)).await.unwrap();
+        app.call(request).await.unwrap()
+    }
+
+    async fn terminal_status(app: axum::Router, bearer: Option<&str>) -> Response {
         let mut request = Request::get("/api/status").header(header::HOST, "localhost:7070");
         if let Some(bearer) = bearer {
             request = request.header(header::AUTHORIZATION, format!("Bearer {bearer}"));
         }
-        poll_fn(|cx| app.poll_ready(cx)).await.unwrap();
-        app.call(request.body(Body::empty()).unwrap())
-            .await
-            .unwrap()
+        router_response(app, request.body(Body::empty()).unwrap()).await
+    }
+
+    fn protected_router(state: SharedState, token: Option<&str>) -> axum::Router {
+        let security = security::SecurityConfig::new(
+            "127.0.0.1".parse().unwrap(),
+            7070,
+            token.map(str::to_owned),
+            vec![],
+            false,
+        )
+        .unwrap();
+        build_main_router(state).layer(axum::middleware::from_fn_with_state(
+            (Arc::new(security), false),
+            security::protect,
+        ))
     }
 
     #[tokio::test]
     async fn terminal_status_checks_bearer_without_creating_a_chat() {
         let token = "test_token_0123456789_abcdefghijk";
         let (_directory, state) = state::AppState::for_tests(&["example"]);
-        let make_app = |token: Option<&str>| {
-            let security = security::SecurityConfig::new(
-                "127.0.0.1".parse().unwrap(),
-                7070,
-                token.map(str::to_owned),
-                vec![],
-                false,
-            )
-            .unwrap();
-            build_main_router(state.clone()).layer(axum::middleware::from_fn_with_state(
-                (Arc::new(security), false),
-                security::protect,
-            ))
-        };
-        let protected = make_app(Some(token));
+        let protected = protected_router(state.clone(), Some(token));
         for bearer in [None, Some("wrong_token")] {
             let response = terminal_status(protected.clone(), bearer).await;
             assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
@@ -510,7 +513,7 @@ mod router_tests {
             let body = to_bytes(response.into_body(), 1024).await.unwrap();
             assert_eq!(body.as_ref(), b"Request rejected by server access policy");
         }
-        let open = terminal_status(make_app(None), None).await;
+        let open = terminal_status(protected_router(state.clone(), None), None).await;
         let authorized = terminal_status(protected, Some(token)).await;
         assert_eq!(open.status(), StatusCode::OK);
         assert_eq!(authorized.status(), StatusCode::OK);
@@ -520,6 +523,139 @@ mod router_tests {
         let body: serde_json::Value = serde_json::from_slice(&open).unwrap();
         assert_eq!(body["examples"], 1);
         assert!(state.read().await.db.list_chats(true).unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn write_routes_enforce_origin_and_fetch_site_without_partial_changes() {
+        let matching_origin = "http://localhost:7070";
+        for (case, origin, fetch_site, expected_status) in [
+            ("same origin", Some(matching_origin), None, StatusCode::OK),
+            (
+                "HTTPS origin",
+                Some("https://localhost:7070"),
+                None,
+                StatusCode::OK,
+            ),
+            (
+                "foreign origin",
+                Some("http://foreign.invalid:7070"),
+                None,
+                StatusCode::FORBIDDEN,
+            ),
+            ("opaque origin", Some("null"), None, StatusCode::FORBIDDEN),
+            (
+                "wrong port",
+                Some("http://localhost:7072"),
+                None,
+                StatusCode::FORBIDDEN,
+            ),
+            (
+                "cross-site",
+                Some(matching_origin),
+                Some("cross-site"),
+                StatusCode::FORBIDDEN,
+            ),
+            ("headerless loopback", None, None, StatusCode::OK),
+        ] {
+            let (_directory, state) = AppState::for_tests(&[]);
+            let (chat, mut expected_settings, original_chats, example_count) = {
+                let state = state.read().await;
+                let chat = state.db.create_chat("Origin fixture").unwrap();
+                let settings: BTreeMap<_, _> =
+                    state.db.get_all_settings().unwrap().into_iter().collect();
+                let chats = serde_json::to_value(state.db.list_chats(true).unwrap()).unwrap();
+                assert_eq!(settings["theme"], "dark");
+                assert!(state
+                    .db
+                    .training_data_in_insertion_order()
+                    .unwrap()
+                    .is_empty());
+                (
+                    chat,
+                    settings,
+                    chats,
+                    state.knowledge_base.get_examples().len(),
+                )
+            };
+            let archive_path = format!("/api/chats/{chat}/archive");
+            let multipart = concat!(
+                "--fixture\r\nContent-Disposition: form-data; name=\"file\"; filename=\"pairs.tsv\"\r\n",
+                "Content-Type: text/plain\r\n\r\nquestion\tanswer\r\n--fixture--\r\n",
+            );
+            let app = protected_router(state.clone(), None);
+            for (path, content_type, body) in [
+                (
+                    "/api/settings",
+                    Some("application/json"),
+                    r#"{"theme":"light"}"#,
+                ),
+                (
+                    "/api/import/tatoeba",
+                    Some("multipart/form-data; boundary=fixture"),
+                    multipart,
+                ),
+                (archive_path.as_str(), None, ""),
+            ] {
+                let mut request = Request::post(path).header(header::HOST, "localhost:7070");
+                if let Some(content_type) = content_type {
+                    request = request.header(header::CONTENT_TYPE, content_type);
+                }
+                if let Some(origin) = origin {
+                    request = request.header(header::ORIGIN, origin);
+                }
+                if let Some(fetch_site) = fetch_site {
+                    request = request.header("sec-fetch-site", fetch_site);
+                }
+                let response = router_response(
+                    app.clone(),
+                    request.body(Body::from(body.to_owned())).unwrap(),
+                )
+                .await;
+                assert_eq!(response.status(), expected_status, "{case} {path}");
+                if expected_status == StatusCode::FORBIDDEN {
+                    let body = to_bytes(response.into_body(), 1024).await.unwrap();
+                    assert_eq!(body.as_ref(), b"Request rejected by server access policy");
+                }
+            }
+
+            let state = state.read().await;
+            let chats = state.db.list_chats(true).unwrap();
+            let imported = state.db.training_data_in_insertion_order().unwrap();
+            assert_eq!(
+                state.knowledge_base.get_examples().len(),
+                example_count + usize::from(expected_status == StatusCode::OK),
+                "{case}"
+            );
+            if expected_status == StatusCode::OK {
+                expected_settings.insert("theme".into(), "light".into());
+                assert_eq!(chats.len(), 1, "{case}");
+                assert_eq!(chats[0].id, chat, "{case}");
+                assert!(chats[0].archived, "{case}");
+                assert_eq!(imported.len(), 1, "{case}");
+                assert_eq!(
+                    (imported[0].input.as_str(), imported[0].output_text.as_str()),
+                    ("question", "answer"),
+                    "{case}"
+                );
+            } else {
+                assert_eq!(
+                    serde_json::to_value(chats).unwrap(),
+                    original_chats,
+                    "{case}"
+                );
+                assert!(imported.is_empty(), "{case}");
+            }
+            assert_eq!(
+                state
+                    .db
+                    .get_all_settings()
+                    .unwrap()
+                    .into_iter()
+                    .collect::<BTreeMap<_, _>>(),
+                expected_settings,
+                "{case}"
+            );
+        }
     }
 
     struct Probe {
