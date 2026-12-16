@@ -1,0 +1,43 @@
+nice -n 10 ionice -c2 -n7 node --test tests/web_token.test.cjs 
+✔ open terminal probes status once and loads the saved theme without writing (22.696758ms)
+✖ plaintext 401 opens one masked input, cancellation clears it and a valid token sends Bearer (2.779852ms)
+✔ invalid format is rejected locally and an incorrect token is never reused (0.898477ms)
+✔ a later 401 drops the token and never replays a rejected write (0.753706ms)
+✔ status 200 followed by settings 401 drops the token and opens one prompt (0.790407ms)
+✔ an error text that echoes the token shows a placeholder instead (806.436367ms)
+✔ 403, a network failure and a timeout are reported without a token prompt (6.744583ms)
+✔ new chat title keeps an emoji at code point 59 or 60 whole (1.222339ms)
+✔ 4096 UTF-8 bytes are accepted and 2049 umlauts make no API request (0.567894ms)
+✔ plaintext 400 and 403 display literal text limited to 512 characters (1.132289ms)
+✔ JSON errors keep their message, code and fields (0.525704ms)
+✔ query applies the returned theme and the older startup response cannot override it (0.768366ms)
+✔ a failed settings save displays the server error and keeps the theme (1.207539ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 12
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 920.098555
+
+✖ failing tests:
+
+test at tests/web_token.test.cjs:76:1
+✖ plaintext 401 opens one masked input, cancellation clears it and a valid token sends Bearer (2.779852ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  '' !== undefined
+  
+      at TestContext.<anonymous> (<repo>/local-lab/opt-WEBCSRF1/base/tests/web_token.test.cjs:111:10)
+      at async Test.run (node:internal/test_runner/test:1404:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:969:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '',
+    expected: undefined,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+exit_code=1
+wall_seconds=1
