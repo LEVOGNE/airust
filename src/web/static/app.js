@@ -617,7 +617,6 @@ class Api {
   static retryDelay = 800;
   static maxBody = 2 * 1024 * 1024;
   static encoder = new TextEncoder();
-  static csrfPattern = /(?:^|;\s*)(?:__Host-)?csrf=([^;]+)/;
   static fallback = 'Request failed. Please try again.';
 
   constructor(base = '/api') {
@@ -625,11 +624,6 @@ class Api {
     this.pending = new Map();
     this.latest = new Map();
     this.onUnauthorized = null;
-  }
-
-  get csrfToken() {
-    const match = document.cookie.match(Api.csrfPattern);
-    return match ? decodeURIComponent(match[1]) : '';
   }
 
   get(path, options) {
@@ -712,7 +706,6 @@ class Api {
     const timer = setTimeout(() => controller.abort('timeout'), timeout);
     const headers = { Accept: 'application/json' };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
-    if (method !== 'GET') headers['X-CSRF-Token'] = this.csrfToken;
     if (bearer) headers.Authorization = `Bearer ${bearer}`;
     try {
       const response = await fetch(url.href, {

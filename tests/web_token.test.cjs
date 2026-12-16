@@ -35,7 +35,7 @@ class Element {
 globalThis.document = {
   createElement: () => new Element(),
   createTextNode: (text) => text,
-  cookie: 'csrf=test-csrf',
+  cookie: '',
   querySelectorAll: () => [],
   documentElement: { dataset: {} },
 };
@@ -73,7 +73,7 @@ test('open terminal probes status once and loads the saved theme without writing
   assert.equal(view.commandForm.hidden, false);
 });
 
-test('plaintext 401 opens one masked input, cancellation clears it and a valid token sends Bearer with CSRF', async (t) => {
+test('plaintext 401 opens one masked input, cancellation clears it and a valid token sends Bearer', async (t) => {
   const { api, theme, view } = terminal();
   const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(new URL(url).origin, origin);
@@ -108,7 +108,7 @@ test('plaintext 401 opens one masked input, cancellation clears it and a valid t
   const [url, options] = fetch.mock.calls.at(-1).arguments;
   assert.equal(url, origin + '/api/query');
   assert.equal(options.headers.Authorization, 'Bearer ' + valid);
-  assert.equal(options.headers['X-CSRF-Token'], 'test-csrf');
+  assert.equal(options.headers['X-CSRF-Token'], undefined);
   assert.equal(options.redirect, 'error');
   api.base = 'https://other.invalid/api';
   await assert.rejects(api.get('/status'));
