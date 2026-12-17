@@ -71,7 +71,10 @@ impl BotScheduler {
         let (stop, receiver) = watch::channel(false);
         running_guard.insert(bot_id, RunningBot { run_id, stop });
         drop(tokio::spawn(async move {
-            let (status, found, added, run_error) = match work(run_id, receiver).await {
+            let outcome = tokio::spawn(async move { work(run_id, receiver).await })
+                .await
+                .unwrap_or_else(|_| Err("Task error: bot work did not complete".to_owned()));
+            let (status, found, added, run_error) = match outcome {
                 Ok(RunOutcome::Finished(found, added)) => ("success", found, added, None),
                 Ok(RunOutcome::Stopped(found, added)) => {
                     ("error", found, added, Some("Stopped by request".to_owned()))
@@ -309,6 +312,44 @@ mod tests {
             .unwrap()
             .iter()
             .any(|pair| pair.raw_data_id == Some(following)));
+    }
+
+    #[tokio::test]
+    async fn panic_in_bot_work_is_recorded_and_releases_the_run() {
+        let db = Arc::new(Database::open(":memory:").unwrap());
+        let bot = db
+            .create_bot("Processor", "processor", &BotConfig::default())
+            .unwrap();
+        let scheduler = BotScheduler::new(db.clone());
+        scheduler
+            .start_run(bot, || {
+                Ok(|_, _| async {
+                    panic!("bot work fixture panic");
+                })
+            })
+            .await
+            .unwrap();
+
+        wait_for_bot(&scheduler, bot).await;
+        assert!(!scheduler.is_running(bot).await);
+        assert!(scheduler.running_bot_ids().await.is_empty());
+        assert_run(
+            &db.get_bot_runs(bot).unwrap()[0],
+            1,
+            "error",
+            (0, 0),
+            Some("Task error: bot work did not complete"),
+        );
+
+        scheduler.start_bot(bot).await.unwrap();
+        wait_for_bot(&scheduler, bot).await;
+        assert_run(
+            &db.get_bot_runs(bot).unwrap()[0],
+            2,
+            "success",
+            (0, 0),
+            None,
+        );
     }
 
     #[test]
