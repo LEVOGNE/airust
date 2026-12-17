@@ -1,0 +1,105 @@
+uv run --offline --no-project python -B tests/testctl_test.py TestFuzzReporting 
+.FFFFFFFF.
+======================================================================
+FAIL: test_corpus_replay_sets_gap_without_failing_quick (__main__.TestFuzzReporting.test_corpus_replay_sets_gap_without_failing_quick)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 985, in test_corpus_replay_sets_gap_without_failing_quick
+    self.assertIn("including corpus loading", text)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'including corpus loading' not found in '-> fuzz-pdf/short (no usable quick baseline; conservative short fuzz check)\ntestctl quick run 20261126T120000Z-9b1e7b0e\n  identity: invoking HEAD 1753d0fd2a7d9f81c20e0e465142f17440e57778 (checkout clean: yes), controller SHA-256 4dec33dacacfb5449474fc612dbbd084105ec23d6cea4e2efad9dde2fcddac98 (clean: no), plan "<tmp>/<thread>/tmpviyb713j/plan.json" (SHA-256 ca3aee0d01b6bca2a0e9604f798393ca812d23f80f16b0ff4f24e350b0584fdb, clean: unknown), target 64330b7fe1f9158e83c34f221cd4356f31def60b\n  note: no previous run status; nothing can be reused\n  note: invoking checkout HEAD differs from target commit\n  note: merge candidate 64330b7fe1f9158e83c34f221cd4356f31def60b\n  note: no usable quick baseline; conservative risk checks on the current tree\n  note: fuzz-pdf/short: no usable quick baseline; conservative short fuzz check\n  EXECUTED  fuzz-pdf/short                   passed           0.0s [corpus replay completed without a crash] [INITED=1519 DONE=1519 search=0 runtime=0.0s] (no usable quick baseline; conservative short fuzz check)\n  GAP       fuzz-pdf/short (pdf): corpus replay only, search budget not met\n  RESULT    passed\n'
+
+======================================================================
+FAIL: test_decreasing_marker_counts_leave_search_extent_unknown (__main__.TestFuzzReporting.test_decreasing_marker_counts_leave_search_extent_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 1012, in test_decreasing_marker_counts_leave_search_extent_unknown
+    self.assert_unknown_search("#10 INITED\n#7 DONE\n", "DONE count below INITED")
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 999, in assert_unknown_search
+    self.assertIsNone(fuzz.get("init_units", "absent"))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 10 is not None
+
+======================================================================
+FAIL: test_duplicate_done_leaves_search_extent_unknown (__main__.TestFuzzReporting.test_duplicate_done_leaves_search_extent_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 1022, in test_duplicate_done_leaves_search_extent_unknown
+    self.assert_unknown_search("#7 INITED\n#10 DONE\n#10 DONE\n", "multiple DONE markers")
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 999, in assert_unknown_search
+    self.assertIsNone(fuzz.get("init_units", "absent"))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 7 is not None
+
+======================================================================
+FAIL: test_duplicate_inited_leaves_search_extent_unknown (__main__.TestFuzzReporting.test_duplicate_inited_leaves_search_extent_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 1015, in test_duplicate_inited_leaves_search_extent_unknown
+    self.assert_unknown_search("#7 INITED\n#8 INITED\n#10 DONE\n", "multiple INITED markers")
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 999, in assert_unknown_search
+    self.assertIsNone(fuzz.get("init_units", "absent"))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 8 is not None
+
+======================================================================
+FAIL: test_failed_area_with_equal_markers_has_no_replay_gap (__main__.TestFuzzReporting.test_failed_area_with_equal_markers_has_no_replay_gap)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 1028, in test_failed_area_with_equal_markers_has_no_replay_gap
+    self.assertEqual(report["gaps"], [])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['fuzz-pdf/short (pdf): corpus replay only, search budget not met'] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+'fuzz-pdf/short (pdf): corpus replay only, search budget not met'
+
+- ['fuzz-pdf/short (pdf): corpus replay only, search budget not met']
++ []
+
+======================================================================
+FAIL: test_inited_after_done_leaves_search_extent_unknown (__main__.TestFuzzReporting.test_inited_after_done_leaves_search_extent_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 1018, in test_inited_after_done_leaves_search_extent_unknown
+    self.assert_unknown_search("#10 DONE\n#7 INITED\n", "DONE precedes INITED")
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 999, in assert_unknown_search
+    self.assertIsNone(fuzz.get("init_units", "absent"))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 7 is not None
+
+======================================================================
+FAIL: test_missing_inited_leaves_search_extent_unknown (__main__.TestFuzzReporting.test_missing_inited_leaves_search_extent_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 1009, in test_missing_inited_leaves_search_extent_unknown
+    self.assert_unknown_search("#10 DONE cov: 100\n", "missing INITED marker")
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 1000, in assert_unknown_search
+    self.assertIsNone(fuzz.get("done_units", "absent"))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 10 is not None
+
+======================================================================
+FAIL: test_missing_marker_leaves_search_extent_unknown (__main__.TestFuzzReporting.test_missing_marker_leaves_search_extent_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 1006, in test_missing_marker_leaves_search_extent_unknown
+    self.assert_unknown_search("#7\tINITED cov: 100\n", "missing DONE marker")
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-markers/tests/testctl_test.py", line 999, in assert_unknown_search
+    self.assertIsNone(fuzz.get("init_units", "absent"))
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 7 is not None
+
+----------------------------------------------------------------------
+Ran 10 tests in 3.739s
+
+FAILED (failures=8)
+exit_code=1
+wall_seconds=4

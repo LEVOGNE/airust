@@ -1,0 +1,5 @@
+# Note on the CTLFUZZ1 evidence
+
+`handover.de.md` is the analysis agent's hand-over with host paths replaced, otherwise unchanged; `original-files.sha256` lists the checksums of its local evidence folder. Versioned from that folder: `rot.log` (3 of 4 new tests fail on the base), `marker-rot.log` (8 of 10 fail on the first commit `13e987b`: the marker and replay cases), `controller.log` (75 of 75 controller tests on the candidate), `quick.log` with `quick-12c72b42.json` (quick `20261217T074325Z-12c72b42` on `17ccf34`, exit code 0, 15 areas) and `stage2.de.md` (the two larger variants for a second stage, set aside).
+
+Adoption: `13e987b` applied unchanged as `984bd09`. `17ccf34` conflicted in one line of `docs/TESTPLAN.md`, which the branch had changed for the counter rule on the same day; the adopted commit `9cf37e9` keeps the agent's sentence and appends the rule for release receipts. `scripts/testctl.py` and `tests/testctl_test.py` are byte-identical to `17ccf34`. The lead developer has not run the controller tests or a quick on the adopted state yet, because the measuring driver of a neighbour project was running.

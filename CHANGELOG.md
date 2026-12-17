@@ -8,6 +8,8 @@ In preparation; details in the [validation record](docs/validation-0.6.23/README
 - **Web terminal bots: a source is processed by one processor run only (`bots`).** Two processor runs, also of two different bots, could process the same pending source and overwrite a mark set by hand in the meantime. The processor now claims a source before it processes it, and a run that does not get the claim skips it. Status values and stored formats are unchanged.
 - **Web terminal bots: a stopped bot counts as running until its work has ended (`bots`).** A stopped processor went on writing while the API showed the bot as stopped and allowed a new start. After `POST /api/bots/:id/stop` the bot now stays `running` until the current source or fetch has ended, an immediate restart is refused for that time, and the run ends as `error` with the text `Stopped by request` instead of staying `running`. A panic in a bot's work ends its run with an error instead of blocking the bot. The processor finishes a source it has begun, so stopping can take as long as one source.
 
+In the test control, run reports now say per fuzz area how many inputs ran after the corpus was loaded, and name a run that only replayed its corpus as such.
+
 ## 0.6.22 — unreleased
 
 Content frozen; details in the [validation record](docs/validation-0.6.22/README.md).

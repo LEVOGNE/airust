@@ -1,0 +1,49 @@
+uv run --offline --no-project python -B tests/testctl_test.py TestFuzzReporting 
+.FFF
+======================================================================
+FAIL: test_corpus_replay_sets_gap_without_failing_quick (__main__.TestFuzzReporting.test_corpus_replay_sets_gap_without_failing_quick)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-quelle/tests/testctl_test.py", line 982, in test_corpus_replay_sets_gap_without_failing_quick
+    self.assertEqual((fuzz.get("init_units"), fuzz.get("done_units"), fuzz.get("search_units")), (1519, 1519, 0))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (None, None, None) != (1519, 1519, 0)
+
+First differing element 0:
+None
+1519
+
+- (None, None, None)
++ (1519, 1519, 0)
+
+======================================================================
+FAIL: test_missing_marker_leaves_search_extent_unknown (__main__.TestFuzzReporting.test_missing_marker_leaves_search_extent_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-quelle/tests/testctl_test.py", line 998, in test_missing_marker_leaves_search_extent_unknown
+    self.assertEqual(fuzz.get("init_units"), 7)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: None != 7
+
+======================================================================
+FAIL: test_search_does_not_require_new_corpus_units (__main__.TestFuzzReporting.test_search_does_not_require_new_corpus_units)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLFUZZ1/rot-quelle/tests/testctl_test.py", line 990, in test_search_does_not_require_new_corpus_units
+    self.assertEqual((fuzz.get("init_units"), fuzz.get("done_units"), fuzz.get("search_units")), (7, 1519, 1512))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Tuples differ: (None, None, None) != (7, 1519, 1512)
+
+First differing element 0:
+None
+7
+
+- (None, None, None)
++ (7, 1519, 1512)
+
+----------------------------------------------------------------------
+Ran 4 tests in 1.549s
+
+FAILED (failures=3)
+exit_code=1
+wall_seconds=2
