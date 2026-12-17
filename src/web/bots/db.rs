@@ -362,6 +362,20 @@ impl crate::web::db::Database {
         Ok(result)
     }
 
+    pub(super) fn claim_raw_data(&self, id: i64) -> Result<bool, String> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|error| format!("Lock error: {error}"))?;
+        let rows = conn
+            .execute(
+                "UPDATE raw_data SET status = 'approved' WHERE id = ?1 AND status = 'pending'",
+                params![id],
+            )
+            .map_err(|error| format!("Approve error: {error}"))?;
+        Ok(rows == 1)
+    }
+
     pub fn approve_raw_data(&self, id: i64) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
         conn.execute(

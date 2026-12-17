@@ -1,7 +1,7 @@
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
-use super::models::BotConfig;
+use super::models::{BotConfig, RawData};
 use crate::web::db::Database;
 
 pub struct ProcessorBot;
@@ -28,43 +28,9 @@ impl ProcessorBot {
 
         loop {
             for raw in pending.drain(..) {
-                if Self::is_binary_content(&raw.content) {
-                    eprintln!("Skipping binary content for raw_data id={}", raw.id);
-                    db.approve_raw_data(raw.id)?;
-                    continue;
-                }
-
-                db.approve_raw_data(raw.id)?;
-
-                let cleaned = Self::clean_content(&raw.content);
-                if cleaned.is_empty() {
-                    continue;
-                }
-
-                let mut pairs = match config.strategy.as_str() {
-                    "paragraph" => Self::strategy_paragraph(&cleaned, config.min_length),
-                    "sentence" => Self::strategy_sentence(&cleaned, config.min_length),
-                    _ => Self::strategy_heading_content(&cleaned, config.min_length),
-                };
-
-                if let Some(ref title) = raw.title {
-                    let summary_pairs = Self::generate_page_summary_qa(title, &cleaned);
-                    pairs.extend(summary_pairs);
-                }
-
-                items_found += pairs.len() as i64;
-
-                for pair in pairs {
-                    let mut hasher = Sha256::new();
-                    hasher.update(pair.input.as_bytes());
-                    hasher.update(b":");
-                    hasher.update(pair.output.as_bytes());
-                    let hash = format!("{:x}", hasher.finalize());
-
-                    if db.store_processed_pair(&raw, &pair.input, &pair.output, &hash)? {
-                        items_added += 1;
-                    }
-                }
+                let (found, added) = Self::process_source(db, config, &raw)?;
+                items_found += found;
+                items_added += added;
             }
 
             let Some(through) = next else {
@@ -73,6 +39,47 @@ impl ProcessorBot {
             next = db.pending_page(through, |raw| pending.push(raw))?;
         }
         Ok((items_found, items_added))
+    }
+
+    fn process_source(
+        db: &Database,
+        config: &BotConfig,
+        raw: &RawData,
+    ) -> Result<(i64, i64), String> {
+        if !db.claim_raw_data(raw.id)? {
+            return Ok((0, 0));
+        }
+        if Self::is_binary_content(&raw.content) {
+            eprintln!("Skipping binary content for raw_data id={}", raw.id);
+            return Ok((0, 0));
+        }
+        let cleaned = Self::clean_content(&raw.content);
+        if cleaned.is_empty() {
+            return Ok((0, 0));
+        }
+
+        let mut pairs = match config.strategy.as_str() {
+            "paragraph" => Self::strategy_paragraph(&cleaned, config.min_length),
+            "sentence" => Self::strategy_sentence(&cleaned, config.min_length),
+            _ => Self::strategy_heading_content(&cleaned, config.min_length),
+        };
+        if let Some(ref title) = raw.title {
+            pairs.extend(Self::generate_page_summary_qa(title, &cleaned));
+        }
+
+        let found = pairs.len() as i64;
+        let mut added = 0;
+        for pair in pairs {
+            let mut hasher = Sha256::new();
+            hasher.update(pair.input.as_bytes());
+            hasher.update(b":");
+            hasher.update(pair.output.as_bytes());
+            let hash = format!("{:x}", hasher.finalize());
+            if db.store_processed_pair(raw, &pair.input, &pair.output, &hash)? {
+                added += 1;
+            }
+        }
+        Ok((found, added))
     }
 
     fn is_binary_content(text: &str) -> bool {
@@ -426,6 +433,133 @@ mod pair_tests {
             .unwrap()
             .collect::<rusqlite::Result<_>>()
             .unwrap()
+    }
+
+    fn pending_source(db: &Database, id: i64) -> RawData {
+        let mut source = None;
+        db.pending_page(id, |raw| {
+            if raw.id == id {
+                source = Some(raw);
+            }
+        })
+        .unwrap();
+        source.unwrap()
+    }
+
+    #[test]
+    fn competing_processor_claims_publish_only_the_winners_pairs_and_counts() {
+        for different_strategy in [false, true] {
+            let (db, config, run) = setup();
+            let other = BotConfig {
+                strategy: if different_strategy {
+                    "paragraph".into()
+                } else {
+                    config.strategy.clone()
+                },
+                ..config.clone()
+            };
+            let other_bot = db
+                .create_bot("Other processor", "processor", &other)
+                .unwrap();
+            let other = db.get_bot(other_bot).unwrap().unwrap().config;
+            let id = db
+                .insert_raw_data(run, None, None, "First. One. Second. Two.", "compete")
+                .unwrap();
+            let first = pending_source(&db, id);
+            let second = pending_source(&db, id);
+            let barrier = std::sync::Barrier::new(2);
+            let (first_result, second_result) = std::thread::scope(|scope| {
+                let first_task = scope.spawn(|| {
+                    barrier.wait();
+                    ProcessorBot::process_source(&db, &config, &first).unwrap()
+                });
+                let second_task = scope.spawn(|| {
+                    barrier.wait();
+                    ProcessorBot::process_source(&db, &other, &second).unwrap()
+                });
+                (first_task.join().unwrap(), second_task.join().unwrap())
+            });
+            let second_wins = first_result == (0, 0);
+            let paragraph_wins = different_strategy && second_wins;
+            let expected_counts = if paragraph_wins { (1, 1) } else { (2, 2) };
+            if second_wins {
+                assert_eq!(second_result, expected_counts);
+            } else {
+                assert_eq!(first_result, expected_counts);
+                assert_eq!(second_result, (0, 0));
+            }
+            let mut outputs = db
+                .get_approved_data()
+                .unwrap()
+                .into_iter()
+                .map(|pair| pair.output)
+                .collect::<Vec<_>>();
+            outputs.sort_unstable();
+            let expected = if paragraph_wins {
+                &["First. One. Second. Two."][..]
+            } else {
+                &["One.", "Two."][..]
+            };
+            assert_eq!(outputs, expected);
+            assert_eq!(
+                statuses(&db.conn.lock().unwrap())[0],
+                (id, "approved".into())
+            );
+        }
+    }
+
+    #[test]
+    fn processor_claim_keeps_a_manual_rejection_after_reading_the_source() {
+        let (db, config, run) = setup();
+        let id = db
+            .insert_raw_data(run, None, None, "First. One.", "reject")
+            .unwrap();
+        let raw = pending_source(&db, id);
+        db.reject_raw_data(id).unwrap();
+        assert_eq!(
+            ProcessorBot::process_source(&db, &config, &raw).unwrap(),
+            (0, 0)
+        );
+        assert_eq!(
+            statuses(&db.conn.lock().unwrap()),
+            [(id, "rejected".into())]
+        );
+        assert!(db.get_approved_data().unwrap().is_empty());
+    }
+
+    #[test]
+    fn processor_claim_single_run_oracle() {
+        let (db, config, run) = setup();
+        db.conn
+            .lock()
+            .unwrap()
+            .execute_batch(
+                "CREATE TEMP TRIGGER oracle_raw_time AFTER INSERT ON raw_data
+                 BEGIN UPDATE raw_data SET created_at = '2026-01-01 00:00:00' WHERE id = NEW.id; END;
+                 CREATE TEMP TRIGGER oracle_approved_time AFTER INSERT ON approved_data
+                 BEGIN UPDATE approved_data SET created_at = '2026-01-01 00:00:00' WHERE id = NEW.id; END;",
+            )
+            .unwrap();
+        db.insert_raw_data(run, Some("source"), None, "First. Größe.", "text")
+            .unwrap();
+        db.insert_raw_data(run, None, None, "\u{fffd}\u{fffd}", "binary")
+            .unwrap();
+        let counts = ProcessorBot::process(&db, &config).unwrap();
+        let mut raw = db.get_raw_data_by_run_id(run).unwrap();
+        raw.sort_unstable_by_key(|row| row.id);
+        let pairs = db.get_approved_data().unwrap();
+        assert_eq!(counts, (1, 1));
+        assert_eq!(
+            raw.iter()
+                .map(|row| row.status.as_str())
+                .collect::<Vec<_>>(),
+            ["approved", "approved", "pending"]
+        );
+        assert_eq!(pairs[0].output, "Größe.");
+        println!(
+            "PROCESSOR_CLAIM_ORACLE {}",
+            serde_json::to_string(&(counts, raw, pairs)).unwrap()
+        );
     }
 
     #[test]
