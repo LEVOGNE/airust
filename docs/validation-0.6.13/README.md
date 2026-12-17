@@ -79,6 +79,17 @@ Under the frozen SIZE1 rule of 0.6.11 (rule and script byte-identical; frozen fo
 
 `OPT06` step 3, storing no dense vector for new web vector entries, is prepared on its own branch and waits for the owner's decision, because the stored bytes of new rows and one API output change.
 
+## Short fuzz runs: search or corpus replay (added 2026-12-17)
+
+A short fuzz run is a search only when its area log shows more executions at the end than at `INITED`; equal counts mean that it replayed its corpus and did not search. The counts below (at `INITED` → at the end) were read from the area logs by a review session, not by the lead developer, and take precedence over any wording above that calls a replay-only run a search "without a finding". The raw logs and run reports are unchanged.
+
+- `f1d9be29`: PDF 1,519 → 1,519, corpus replay only.
+- `0ff4f06a`: PDF 2,792 → 2,792 and lexical 1,332 → 1,332, corpus replay only; knowledge 261 → 296, searched.
+- `2b4ab453` (the failed quick): of its five passing short areas only MCP searched (5 → 4,541); PDF, lexical, memory and model worker replayed their corpora; knowledge timed out.
+- `b73ff818` (the repeat): all six passed; PDF and lexical replayed their corpora, knowledge 261 → 322, MCP 450 → 2,839, memory 2,677 → 6,346 and model worker 2,360 → 627,984 searched.
+- `5dbb8b6f`: knowledge 2 → 7,940, searched (evidence folder `fuzzrate1`).
+- `8721f337`: knowledge 741 → 7,823, searched. For `0a5f76dd` no raw log of the search phase exists; no search is credited to it.
+
 ## Known limits
 
 - **One host.** All counts and tests ran on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
