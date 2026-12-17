@@ -88,7 +88,7 @@ A short fuzz run is a search only when its area log shows more executions at the
 - `2b4ab453` (the failed quick): of its five passing short areas only MCP searched (5 → 4,541); PDF, lexical, memory and model worker replayed their corpora; knowledge timed out.
 - `b73ff818` (the repeat): all six passed; PDF and lexical replayed their corpora, knowledge 261 → 322, MCP 450 → 2,839, memory 2,677 → 6,346 and model worker 2,360 → 627,984 searched.
 - `5dbb8b6f`: knowledge 2 → 7,940, searched (evidence folder `fuzzrate1`).
-- `8721f337`: knowledge 741 → 7,823, searched. For `0a5f76dd` no raw log of the search phase exists; no search is credited to it.
+- `8721f337`: knowledge 741 → 7,823, searched. No raw log of the search phase was available for `0a5f76dd`; no search is credited to it.
 
 ## Known limits
 
