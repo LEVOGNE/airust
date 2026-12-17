@@ -26,6 +26,13 @@ The release gates run fresh on the release commit. On the branch so far: quick c
 
 Deep checks on `986b4d6`, each in an isolated worktree, all passed: all 14 Miri groups with 153 tests (`20261211T074321Z-07150b2d`); deep fuzzing of all six targets without a crash or artifact within the budgets, which is not a correctness proof (`20261211T084236Z-070513a9`: knowledge 1,201 s with 207,476 executions, lexical 1,201 s with 60,898, MCP 601 s with 49,112, memory 1,201 s with 513,444, model worker 901 s with 23,765,656; `20261211T100840Z-c58cb39c`: PDF 1,502 s with 33,765); the repeated concurrency suite (`20261211T103510Z-00024c1c`, 2,650 test executions) and the stress example (`20261211T104131Z-a452db53`). None of these checks compiles or runs the terminal page; its changes rest on the Node tests and the router test named above.
 
+## Short fuzz runs: search or corpus replay (added 2026-12-17)
+
+A short fuzz run is a search only when its area log shows more executions at the end than at `INITED`; equal counts mean that it replayed its corpus and did not search. The counts below (at `INITED` → at the end) were read from the area logs by a review session, not by the lead developer, and take precedence over any wording above that calls a replay-only run a search "without a finding". The raw logs and run reports are unchanged.
+
+- `df603680`: MCP 5 → 3,815, searched.
+- `d4ae53be`: MCP 424 → 4,439, searched.
+
 ## Known limits
 
 - **One host.** All tests run on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
