@@ -1570,12 +1570,12 @@
       "priority": "P2",
       "category": 2,
       "name": "Short fuzz runs that only replay their corpus are reported as searches",
-      "status": "rule_in_force_wording_round_pending",
+      "status": "rule_in_force_wording_round_done_2026-12-17",
       "source": "Analysis of the existing area logs by a review session (2026-12-17), no new runs; not re-read by the review thread. The lead developer's own quick 86de190b shows the same for PDF: 1,519 executions at INITED and at the end.",
       "finding": "The short PDF fuzz run has not searched in any of 28 inspected logs since 2026-11-28: loading the 1,516 seeds takes 92 to 103 s with a fresh status, the budget is 60 s. With a reused corpus other targets are affected too (lexical in 35 of 47 logs, knowledge 4 of 31, memory 5 of 32, model worker 6 of 27, MCP 0 of 18). The control reports such runs as passed because it counts the seed executions as a search. The deep runs are not affected.",
       "effect": "No run was wrongly passed in the sense of a missed failure; every short run replayed its corpus without a failure. Overstated is the wording 'without a finding' for a run that did not search, and the statement that the CTLBASE1 fallback checks a risky change at once with a short fuzz run, which for PDF is a corpus replay.",
       "rule": "A short fuzz run counts as a search only when the final execution count is above the one at INITED; otherwise the record says 'corpus replay only', and 'unverified' when the counters cannot be read. For the release gates of 0.6.12 to 0.6.22 the short PDF run is a corpus replay and PDF search is credited by the deep run only.",
-      "pending": "FUZZWORD1: the wording round through the validation records, changelog, test plan document, handoff and gate lists of all branches from work-0.6.12 on, by the list of places of the review thread; it must stand before 0.6.12 is published."
+      "pending": "FUZZWORD1 done on 2026-12-17 through work-0.6.12 to work-0.6.23: the 0.6.12 record corrected in place (counts verified by the lead developer at the local area logs of 446e4871 and ea001c07); in-place corrections in the records of 0.6.14, 0.6.17, 0.6.21 and 0.6.22; every record with short fuzz runs gained a section with the counts per run, read by a review session; the changelog sentence of 0.6.13; the prose rule in docs/TESTPLAN.md; the gate sentence in the lists of 0.6.12 to 0.6.22. Not done: the generated area table of docs/TESTPLAN.md still says 'libFuzzer pdf for 60 s', because it comes from scripts/testctl.py, whose change would move the controller digest of every frozen branch; it belongs to CTLFUZZ1. The 0.6.13 record keeps its earlier sentences, with the new section taking precedence. The merge left a duplicated handoff line on every branch, removed in a follow-up commit per branch."
     },
     {
       "id": "CTLFUZZ1",
