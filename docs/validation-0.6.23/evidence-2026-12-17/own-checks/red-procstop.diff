@@ -1,0 +1,12 @@
+--- <lab>/own-0623/keep.rs	2026-12-17 09:46:36.920544652 +0100
++++ src/web/bots/processor.rs	2026-12-17 09:46:36.935916578 +0100
+@@ -58,9 +58,6 @@
+ 
+         loop {
+             for raw in pending.drain(..) {
+-                if should_stop() {
+-                    return Ok(RunOutcome::Stopped(items_found, items_added));
+-                }
+                 let (found, added) = Self::process_source(db, config, &raw)?;
+                 items_found += found;
+                 items_added += added;

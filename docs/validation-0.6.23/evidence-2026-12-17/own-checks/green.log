@@ -1,0 +1,620 @@
+cargo test --locked --features web --lib web::bots:: -- --nocapture
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling cfg-if v1.0.5
+   Compiling libc v0.2.191
+   Compiling smallvec v1.16.5
+   Compiling log v0.4.35
+   Compiling itoa v1.0.19
+   Compiling version_check v0.9.5
+   Compiling scopeguard v1.2.0
+   Compiling parking_lot_core v0.9.12
+   Compiling typenum v1.20.1
+   Compiling lock_api v0.4.14
+   Compiling memchr v2.8.3
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling bytes v1.12.1
+   Compiling parking_lot v0.12.5
+   Compiling stable_deref_trait v1.2.1
+   Compiling pin-project-lite v0.2.19
+   Compiling allocator-api2 v0.2.21
+   Compiling foldhash v0.2.0
+   Compiling serde_core v1.0.229
+   Compiling equivalent v1.0.3
+   Compiling hashbrown v0.17.1
+   Compiling rustversion v1.0.23
+   Compiling futures-core v0.3.34
+   Compiling siphasher v1.0.4
+   Compiling once_cell v1.21.4
+   Compiling autocfg v1.5.1
+   Compiling zerocopy v0.8.63
+   Compiling num-traits v0.2.19
+   Compiling phf_shared v0.14.0
+   Compiling shlex v2.0.1
+   Compiling find-msvc-tools v0.1.15
+   Compiling cc v1.11.2
+   Compiling synstructure v0.14.0
+   Compiling bitflags v2.13.2
+   Compiling zerocopy-derive v0.8.63
+   Compiling fastrand v2.5.0
+   Compiling pkg-config v0.3.34
+   Compiling serde v1.0.229
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling vcpkg v0.2.15
+   Compiling phf_generator v0.14.0
+   Compiling zerofrom v0.1.8
+   Compiling zerovec-derive v0.11.7
+   Compiling yoke v0.8.4
+   Compiling serde_derive v1.0.229
+   Compiling http v1.5.0
+   Compiling errno v0.3.15
+   Compiling futures-sink v0.3.34
+   Compiling signal-hook-registry v1.4.8
+   Compiling zerovec v0.11.9
+   Compiling displaydoc v0.2.7
+   Compiling tokio-macros v2.7.2
+   Compiling mio v1.2.5
+   Compiling socket2 v0.6.5
+   Compiling slab v0.4.12
+   Compiling tokio v1.54.1
+   Compiling indexmap v2.14.2
+   Compiling hybrid-array v0.4.15
+   Compiling simd-adler32 v0.3.10
+   Compiling tracing-core v0.1.36
+   Compiling generic-array v0.14.7
+   Compiling futures-task v0.3.34
+   Compiling crc32fast v1.5.5
+   Compiling percent-encoding v2.3.2
+   Compiling zmij v1.0.23
+   Compiling httparse v1.10.1
+   Compiling futures-util v0.3.34
+   Compiling tracing v0.1.44
+   Compiling tinystr v0.8.5
+   Compiling openssl-sys v0.9.118
+   Compiling utf_types v1.0.0
+   Compiling adler2 v2.0.1
+   Compiling serde_json v1.0.154
+   Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
+   Compiling icu_locale_core v2.4.0
+   Compiling utf8_iter v1.1.0
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling http-body v1.1.0
+   Compiling phf_macros v0.14.0
+   Compiling bytemuck_derive v1.12.1
+   Compiling icu_normalizer_data v2.4.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling icu_properties_data v2.4.0
+   Compiling regex-syntax v0.8.12
+   Compiling phf v0.14.0
+   Compiling icu_collections v2.4.0
+   Compiling bytemuck v1.25.2
+   Compiling icu_provider v2.4.0
+   Compiling miniz_oxide v0.9.1
+   Compiling crypto-common v0.2.2
+   Compiling num-integer v0.1.47
+   Compiling encoding_rs v0.8.44
+   Compiling aho-corasick v1.1.5
+   Compiling crossbeam-epoch v0.9.21
+   Compiling getrandom v0.4.3
+   Compiling new_debug_unreachable v1.0.6
+   Compiling zlib-rs v0.6.8
+   Compiling tower-service v0.3.3
+   Compiling tokio-util v0.7.20
+   Compiling crypto-common v0.1.7
+   Compiling regex-automata v0.4.19
+   Compiling block-buffer v0.10.4
+   Compiling phf_codegen v0.14.0
+   Compiling string_cache_codegen v0.11.2
+   Compiling zeroize_derive v1.5.0
+   Compiling getrandom v0.2.17
+   Compiling try-lock v0.2.5
+   Compiling multiversion_no_op v1.0.0
+   Compiling core_detect v1.0.0
+   Compiling arrayvec v0.7.8
+   Compiling fnv v1.0.7
+   Compiling precomputed-hash v0.1.1
+   Compiling foreign-types-shared v0.1.1
+   Compiling atomic-waker v1.1.2
+   Compiling openssl v0.10.82
+   Compiling getrandom v0.3.4
+   Compiling simdutf8 v0.1.5
+   Compiling crossbeam-deque v0.8.8
+   Compiling h2 v0.4.20
+   Compiling flate2 v1.1.11
+   Compiling foreign-types v0.3.2
+   Compiling want v0.3.2
+   Compiling rand_core v0.6.4
+   Compiling zeroize v1.9.1
+   Compiling web_atoms v0.3.0
+   Compiling digest v0.10.7
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling num-bigint v0.4.8
+   Compiling font-types v0.11.3
+   Compiling form_urlencoded v1.2.3
+   Compiling ppv-lite86 v0.2.21
+   Compiling block-padding v0.4.2
+   Compiling constant_time_eq v0.6.1
+   Compiling openssl-macros v0.1.1
+   Compiling futures-channel v0.3.34
+   Compiling sync_wrapper v1.0.2
+   Compiling ahash v0.8.12
+   Compiling httpdate v1.0.3
+   Compiling thiserror v1.0.69
+   Compiling cpufeatures v0.2.17
+   Compiling ref-cast v1.0.27
+   Compiling base64 v0.23.1
+   Compiling native-tls v0.2.18
+   Compiling rayon-core v1.13.0
+   Compiling tower-layer v0.3.3
+   Compiling hyper v1.12.0
+   Compiling rand_chacha v0.3.1
+   Compiling inout v0.2.6
+   Compiling num-rational v0.4.2
+   Compiling idna_adapter v1.2.2
+   Compiling read-fonts v0.39.2
+   Compiling regex v1.13.2
+   Compiling string_cache v0.11.0
+   Compiling polycool v0.4.0
+   Compiling num-iter v0.1.46
+   Compiling http-body-util v0.1.5
+   Compiling block-buffer v0.12.1
+   Compiling num-complex v0.4.6
+   Compiling thiserror-impl v1.0.69
+   Compiling ref-cast-impl v1.0.27
+   Compiling slotmap v1.1.1
+   Compiling const-oid v0.10.3
+   Compiling rustc-hash v2.1.3
+   Compiling byteorder v1.5.0
+   Compiling ipnet v2.12.2
+   Compiling data-encoding v2.11.1
+   Compiling bumpalo v3.20.4
+   Compiling mime v0.3.18
+   Compiling utf8parse v0.2.2
+   Compiling dtoa v1.0.11
+   Compiling openssl-probe v0.2.2
+   Compiling zune-core v0.5.3
+   Compiling thiserror v2.0.21
+   Compiling alloc-no-stdlib v3.0.0
+   Compiling alloc-stdlib v0.3.0
+   Compiling zune-jpeg v0.5.15
+   Compiling dtoa-short v0.3.5
+   Compiling anstyle-parse v1.0.0
+   Compiling zopfli v0.8.4
+   Compiling hyper-util v0.1.21
+   Compiling digest v0.11.3
+   Compiling num v0.4.3
+   Compiling kurbo v0.13.1
+   Compiling idna v1.1.0
+   Compiling cipher v0.5.2
+   Compiling rand v0.8.8
+   Compiling tower v0.5.3
+   Compiling sha1 v0.10.7
+   Compiling tendril v0.5.1
+   Compiling miniz_oxide v0.8.9
+   Compiling half v2.7.1
+   Compiling fdeflate v0.3.7
+   Compiling libsqlite3-sys v0.40.0
+   Compiling derive_more-impl v2.1.1
+   Compiling cssparser-macros v0.7.1
+   Compiling thiserror-impl v2.0.21
+   Compiling multer v3.1.0
+   Compiling debug_unsafe v0.1.4
+   Compiling pxfm v0.1.30
+   Compiling heck v0.5.0
+   Compiling tinyvec v1.13.3
+   Compiling quick-error v2.0.1
+   Compiling unicode-general-category v1.1.0
+   Compiling anstyle v1.0.14
+   Compiling weezl v0.1.12
+   Compiling bit-vec v0.8.0
+   Compiling ryu v1.0.23
+   Compiling anstyle-query v1.1.5
+   Compiling rustix v1.1.6
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling cpufeatures v0.3.1
+   Compiling jiff-core v0.1.8
+   Compiling either v1.19.0
+   Compiling jsonschema-value v0.62.0
+   Compiling fax v0.2.7
+   Compiling typed-path v0.13.0
+   Compiling colorchoice v1.0.5
+   Compiling utf-8 v0.7.6
+   Compiling borrow-or-share v0.2.4
+   Compiling zip v9.6.0
+   Compiling fluent-uri v0.4.1
+   Compiling jiff v0.2.46
+   Compiling moxcms v0.8.1
+   Compiling tungstenite v0.24.0
+   Compiling anstream v1.0.0
+   Compiling tiff v0.11.3
+   Compiling rayon v1.12.0
+   Compiling bit-set v0.8.0
+   Compiling serde_urlencoded v0.7.1
+   Compiling unicode-normalization v0.1.26
+   Compiling strum_macros v0.28.0
+   Compiling derive_more v2.1.1
+   Compiling atoi_simd v0.18.1
+   Compiling cssparser v0.38.0
+   Compiling png v0.18.1
+   Compiling markup5ever v0.40.0
+   Compiling url v2.5.9
+   Compiling write-fonts v0.48.1
+   Compiling skrifa v0.42.1
+   Compiling fraction v0.17.0
+   Compiling tokio-native-tls v0.3.1
+   Compiling brotli-decompressor v6.3.2
+   Compiling env_filter v2.0.0
+   Compiling quick-xml v0.42.0
+   Compiling async-trait v0.1.92
+   Compiling servo_arc v0.5.0
+   Compiling micromap v0.3.0
+   Compiling linux-raw-sys v0.12.1
+   Compiling spin v0.9.9
+   Compiling vsimd v0.8.0
+   Compiling num-cmp v0.1.0
+   Compiling cpubits v0.1.1
+   Compiling bytecount v0.6.9
+   Compiling base64 v0.22.1
+   Compiling byteorder-lite v0.1.0
+   Compiling fast-float2 v0.2.4
+   Compiling outref v0.5.2
+   Compiling unicode-width v0.2.3
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-bidi v0.3.18
+   Compiling iana-time-zone v0.1.65
+   Compiling chrono v0.4.45
+   Compiling stringprep v0.1.5
+   Compiling getopts v0.2.24
+   Compiling office_oxide v0.1.17
+   Compiling uuid-simd v0.8.0
+   Compiling image v0.25.10
+   Compiling aes v0.9.4
+   Compiling referencing v0.62.0
+   Compiling selectors v0.41.0
+   Compiling axum-core v0.4.5
+   Compiling subsetter v0.2.6
+   Compiling env_logger v0.11.11
+   Compiling brotli v9.1.3
+   Compiling hyper-tls v0.6.0
+   Compiling taffy v0.14.0
+   Compiling tower-http v0.6.11
+   Compiling html5ever v0.40.1
+   Compiling strum v0.28.0
+   Compiling fancy-regex v0.20.2
+   Compiling jpeg-decoder v0.3.2
+   Compiling tokio-tungstenite v0.24.0
+   Compiling sha2 v0.11.1
+   Compiling cbc v0.2.1
+   Compiling md-5 v0.11.0
+   Compiling uuid v1.29.2
+   Compiling rustls-pki-types v1.16.0
+   Compiling jsonschema-regex v0.62.0
+   Compiling email_address v0.2.10
+   Compiling serde_path_to_error v0.1.20
+   Compiling hashlink v0.12.2
+   Compiling nom v8.0.0
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling unicode-linebreak v0.1.5
+   Compiling airust v0.6.12 (<lab>/own-0623/src)
+   Compiling ttf-parser v0.25.1
+   Compiling weezl v0.2.1
+   Compiling matchit v0.7.3
+   Compiling ego-tree v0.11.1
+   Compiling fax v0.3.0
+   Compiling qcms v0.3.0
+   Compiling fallible-iterator v0.3.0
+   Compiling rusqlite v0.43.0
+   Compiling tempfile v3.27.0
+   Compiling scraper v0.29.0
+   Compiling axum v0.7.9
+   Compiling jsonschema v0.62.0
+   Compiling reqwest v0.12.28
+   Compiling sha2 v0.10.9
+   Compiling strsim v0.10.0
+   Compiling airust-pdf-backend v0.3.6 (<lab>/own-0623/src/crates/airust-pdf-backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 15s
+     Running unittests src/lib.rs (<lab>/own-0623/target/debug/build/airust/a3ce70b1ea7d5fea/out/airust-a3ce70b1ea7d5fea)
+
+running 29 tests
+test web::bots::processor::pair_tests::processor_stop_source_latency ... ignored, manual stop latency observation
+test web::bots::processor::pair_tests::truncation_preserves_complete_characters_and_sentence_priority ... ok
+test web::bots::processor::pair_tests::truncation_preserves_existing_boundaries ... ok
+test web::bots::scheduler::tests::finish_failure_fixture ... ok
+test web::bots::scheduler::tests::older_supervisor_cannot_remove_a_successor ... ok
+test web::bots::scheduler::tests::bot_finish_failure_releases_handle_when_stderr_is_closed ... ok
+test web::bots::scheduler::tests::bot_finish_failure_reports_stderr_once_and_allows_restart ... ok
+test web::bots::processor::pair_tests::processor_claim_keeps_a_manual_rejection_after_reading_the_source ... ok
+
+thread 'web::bots::scheduler::tests::panic_in_bot_work_is_recorded_and_releases_the_run' (4160907) panicked at src/web/bots/scheduler.rs:327:21:
+bot work fixture panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test web::bots::scheduler::tests::finish_bot_run_rejects_an_update_to_a_missing_row ... ok
+Skipping binary content for raw_data id=2
+PROCESSOR_CLAIM_ORACLE [[1,1],[{"id":1,"bot_run_id":1,"url":"source","title":null,"content":"First. Größe.","content_hash":"text","status":"approved","created_at":"2026-01-01 00:00:00"},{"id":2,"bot_run_id":1,"url":null,"title":null,"content":"��","content_hash":"binary","status":"approved","created_at":"2026-01-01 00:00:00"},{"id":3,"bot_run_id":1,"url":"source","title":"What is First?","content":"Größe.","content_hash":"261228b4c00a224aba622a2a4f92fa9e435b37a3d3c48336c8db67a18b00ea60","status":"pending","created_at":"2026-01-01 00:00:00"}],[{"id":1,"raw_data_id":1,"input":"What is First?","output":"Größe.","weight":1.0,"source_url":"source","added_to_kb":false,"created_at":"2026-01-01 00:00:00"}]]
+test web::bots::processor::pair_tests::processed_pair_keeps_legacy_hash_with_colons_in_both_fields ... ok
+test web::bots::processor::pair_tests::processor_claim_single_run_oracle ... ok
+test web::bots::processor::pair_tests::second_approved_failure_preserves_only_complete_pairs_and_restart_state ... ok
+test web::bots::scheduler::tests::panic_in_bot_work_is_recorded_and_releases_the_run ... ok
+test web::bots::scheduler::tests::stopped_processor_finishes_the_claimed_source_before_restart ... ok
+test web::bots::processor::pair_tests::processed_unicode_answer_keeps_the_pair_and_approves_the_source ... ok
+test web::bots::processor::pair_tests::competing_processor_claims_publish_only_the_winners_pairs_and_counts ... ok
+Skipping binary content for raw_data id=1
+Skipping binary content for raw_data id=256
+Skipping binary content for raw_data id=255
+Skipping binary content for raw_data id=254
+Skipping binary content for raw_data id=253
+Skipping binary content for raw_data id=252
+Skipping binary content for raw_data id=251
+Skipping binary content for raw_data id=250
+Skipping binary content for raw_data id=249
+Skipping binary content for raw_data id=248
+Skipping binary content for raw_data id=247
+Skipping binary content for raw_data id=246
+Skipping binary content for raw_data id=245
+test web::bots::processor::pair_tests::unreadable_later_page_precedes_any_status_change ... ok
+Skipping binary content for raw_data id=244
+Skipping binary content for raw_data id=243
+Skipping binary content for raw_data id=242
+Skipping binary content for raw_data id=241
+Skipping binary content for raw_data id=240
+Skipping binary content for raw_data id=239
+Skipping binary content for raw_data id=238
+Skipping binary content for raw_data id=237
+Skipping binary content for raw_data id=236
+Skipping binary content for raw_data id=235
+Skipping binary content for raw_data id=234
+Skipping binary content for raw_data id=233
+Skipping binary content for raw_data id=232
+Skipping binary content for raw_data id=231
+Skipping binary content for raw_data id=230
+Skipping binary content for raw_data id=229
+Skipping binary content for raw_data id=228
+Skipping binary content for raw_data id=227
+Skipping binary content for raw_data id=226
+Skipping binary content for raw_data id=225
+Skipping binary content for raw_data id=224
+Skipping binary content for raw_data id=223
+Skipping binary content for raw_data id=222
+Skipping binary content for raw_data id=221
+Skipping binary content for raw_data id=220
+Skipping binary content for raw_data id=219
+Skipping binary content for raw_data id=218
+Skipping binary content for raw_data id=217
+Skipping binary content for raw_data id=216
+Skipping binary content for raw_data id=215
+Skipping binary content for raw_data id=214
+Skipping binary content for raw_data id=213
+Skipping binary content for raw_data id=212
+Skipping binary content for raw_data id=211
+Skipping binary content for raw_data id=210
+Skipping binary content for raw_data id=209
+Skipping binary content for raw_data id=208
+Skipping binary content for raw_data id=207
+Skipping binary content for raw_data id=206
+Skipping binary content for raw_data id=205
+Skipping binary content for raw_data id=204
+Skipping binary content for raw_data id=203
+Skipping binary content for raw_data id=202
+Skipping binary content for raw_data id=201
+Skipping binary content for raw_data id=200
+Skipping binary content for raw_data id=199
+Skipping binary content for raw_data id=198
+Skipping binary content for raw_data id=197
+Skipping binary content for raw_data id=196
+Skipping binary content for raw_data id=195
+Skipping binary content for raw_data id=194
+Skipping binary content for raw_data id=193
+Skipping binary content for raw_data id=192
+Skipping binary content for raw_data id=191
+Skipping binary content for raw_data id=190
+Skipping binary content for raw_data id=189
+Skipping binary content for raw_data id=188
+Skipping binary content for raw_data id=187
+Skipping binary content for raw_data id=186
+Skipping binary content for raw_data id=185
+Skipping binary content for raw_data id=184
+Skipping binary content for raw_data id=183
+test web::bots::vectordb::tests::rebuilt_scores_and_rank_order_match_for_repeated_and_unique_terms ... ok
+Skipping binary content for raw_data id=182
+Skipping binary content for raw_data id=181
+Skipping binary content for raw_data id=180
+Skipping binary content for raw_data id=179
+Skipping binary content for raw_data id=178
+Skipping binary content for raw_data id=177
+Skipping binary content for raw_data id=176
+Skipping binary content for raw_data id=175
+Skipping binary content for raw_data id=174
+Skipping binary content for raw_data id=173
+Skipping binary content for raw_data id=172
+Skipping binary content for raw_data id=171
+Skipping binary content for raw_data id=170
+Skipping binary content for raw_data id=169
+Skipping binary content for raw_data id=168
+Skipping binary content for raw_data id=167
+Skipping binary content for raw_data id=166
+Skipping binary content for raw_data id=165
+Skipping binary content for raw_data id=164
+Skipping binary content for raw_data id=163
+Skipping binary content for raw_data id=162
+Skipping binary content for raw_data id=161
+Skipping binary content for raw_data id=160
+Skipping binary content for raw_data id=159
+Skipping binary content for raw_data id=158
+Skipping binary content for raw_data id=157
+Skipping binary content for raw_data id=156
+Skipping binary content for raw_data id=155
+Skipping binary content for raw_data id=154
+Skipping binary content for raw_data id=153
+Skipping binary content for raw_data id=152
+Skipping binary content for raw_data id=151
+Skipping binary content for raw_data id=150
+Skipping binary content for raw_data id=149
+Skipping binary content for raw_data id=148
+Skipping binary content for raw_data id=147
+Skipping binary content for raw_data id=146
+Skipping binary content for raw_data id=145
+Skipping binary content for raw_data id=1
+Skipping binary content for raw_data id=144
+Skipping binary content for raw_data id=143
+Skipping binary content for raw_data id=142
+Skipping binary content for raw_data id=141
+Skipping binary content for raw_data id=140
+Skipping binary content for raw_data id=139
+Skipping binary content for raw_data id=138
+Skipping binary content for raw_data id=137
+Skipping binary content for raw_data id=136
+Skipping binary content for raw_data id=135
+Skipping binary content for raw_data id=134
+Skipping binary content for raw_data id=133
+Skipping binary content for raw_data id=132
+Skipping binary content for raw_data id=131
+Skipping binary content for raw_data id=130
+Skipping binary content for raw_data id=129
+Skipping binary content for raw_data id=128
+Skipping binary content for raw_data id=127
+Skipping binary content for raw_data id=126
+Skipping binary content for raw_data id=125
+Skipping binary content for raw_data id=124
+Skipping binary content for raw_data id=123
+Skipping binary content for raw_data id=122
+Skipping binary content for raw_data id=121
+Skipping binary content for raw_data id=120
+Skipping binary content for raw_data id=119
+Skipping binary content for raw_data id=118
+Skipping binary content for raw_data id=117
+Skipping binary content for raw_data id=116
+Skipping binary content for raw_data id=115
+Skipping binary content for raw_data id=114
+Skipping binary content for raw_data id=113
+Skipping binary content for raw_data id=112
+Skipping binary content for raw_data id=111
+Skipping binary content for raw_data id=110
+Skipping binary content for raw_data id=109
+Skipping binary content for raw_data id=108
+Skipping binary content for raw_data id=107
+Skipping binary content for raw_data id=106
+Skipping binary content for raw_data id=105
+Skipping binary content for raw_data id=104
+Skipping binary content for raw_data id=103
+Skipping binary content for raw_data id=102
+Skipping binary content for raw_data id=101
+Skipping binary content for raw_data id=100
+Skipping binary content for raw_data id=99
+Skipping binary content for raw_data id=98
+Skipping binary content for raw_data id=97
+Skipping binary content for raw_data id=96
+Skipping binary content for raw_data id=95
+Skipping binary content for raw_data id=94
+Skipping binary content for raw_data id=93
+Skipping binary content for raw_data id=92
+Skipping binary content for raw_data id=91
+Skipping binary content for raw_data id=90
+Skipping binary content for raw_data id=89
+Skipping binary content for raw_data id=88
+Skipping binary content for raw_data id=87
+Skipping binary content for raw_data id=86
+Skipping binary content for raw_data id=85
+Skipping binary content for raw_data id=84
+Skipping binary content for raw_data id=83
+Skipping binary content for raw_data id=82
+Skipping binary content for raw_data id=81
+Skipping binary content for raw_data id=80
+Skipping binary content for raw_data id=79
+Skipping binary content for raw_data id=78
+Skipping binary content for raw_data id=77
+Skipping binary content for raw_data id=76
+Skipping binary content for raw_data id=75
+Skipping binary content for raw_data id=74
+Skipping binary content for raw_data id=73
+Skipping binary content for raw_data id=72
+Skipping binary content for raw_data id=1
+Skipping binary content for raw_data id=71
+Skipping binary content for raw_data id=70
+Skipping binary content for raw_data id=69
+Skipping binary content for raw_data id=68
+Skipping binary content for raw_data id=67
+test web::bots::processor::pair_tests::processor_keeps_the_binary_threshold_and_cleans_accepted_text ... ok
+Skipping binary content for raw_data id=66
+Skipping binary content for raw_data id=65
+Skipping binary content for raw_data id=64
+Skipping binary content for raw_data id=63
+Skipping binary content for raw_data id=62
+Skipping binary content for raw_data id=61
+Skipping binary content for raw_data id=60
+Skipping binary content for raw_data id=59
+Skipping binary content for raw_data id=58
+Skipping binary content for raw_data id=57
+Skipping binary content for raw_data id=56
+Skipping binary content for raw_data id=55
+Skipping binary content for raw_data id=54
+Skipping binary content for raw_data id=53
+Skipping binary content for raw_data id=52
+Skipping binary content for raw_data id=51
+Skipping binary content for raw_data id=50
+Skipping binary content for raw_data id=49
+Skipping binary content for raw_data id=48
+Skipping binary content for raw_data id=47
+Skipping binary content for raw_data id=46
+Skipping binary content for raw_data id=45
+Skipping binary content for raw_data id=44
+Skipping binary content for raw_data id=43
+Skipping binary content for raw_data id=42
+Skipping binary content for raw_data id=41
+Skipping binary content for raw_data id=40
+Skipping binary content for raw_data id=39
+Skipping binary content for raw_data id=38
+Skipping binary content for raw_data id=37
+Skipping binary content for raw_data id=36
+Skipping binary content for raw_data id=35
+Skipping binary content for raw_data id=34
+Skipping binary content for raw_data id=33
+Skipping binary content for raw_data id=32
+Skipping binary content for raw_data id=31
+Skipping binary content for raw_data id=30
+Skipping binary content for raw_data id=29
+Skipping binary content for raw_data id=28
+Skipping binary content for raw_data id=27
+Skipping binary content for raw_data id=26
+Skipping binary content for raw_data id=25
+Skipping binary content for raw_data id=24
+Skipping binary content for raw_data id=23
+Skipping binary content for raw_data id=22
+Skipping binary content for raw_data id=21
+Skipping binary content for raw_data id=20
+Skipping binary content for raw_data id=19
+Skipping binary content for raw_data id=18
+Skipping binary content for raw_data id=17
+Skipping binary content for raw_data id=16
+Skipping binary content for raw_data id=15
+Skipping binary content for raw_data id=14
+Skipping binary content for raw_data id=13
+Skipping binary content for raw_data id=12
+Skipping binary content for raw_data id=11
+Skipping binary content for raw_data id=10
+Skipping binary content for raw_data id=9
+Skipping binary content for raw_data id=8
+Skipping binary content for raw_data id=7
+Skipping binary content for raw_data id=6
+Skipping binary content for raw_data id=5
+Skipping binary content for raw_data id=4
+Skipping binary content for raw_data id=3
+Skipping binary content for raw_data id=2
+test web::bots::processor::pair_tests::descending_pages_exclude_new_pending_rows_and_preserve_ids_and_deduplication ... ok
+test web::bots::vectordb::ranked_source_tests::ranked_hits_match_individual_reads_including_missing_and_invalid_sources ... ok
+test web::bots::crawler::tests::stopped_crawler_drops_a_pending_fetch_and_records_the_stored_page ... ok
+test web::bots::crawler::tests::follows_the_first_hundred_matching_links_from_the_stored_response ... ok
+test web::bots::routes::add_to_kb_tests::stale_approval_and_restart_preserve_a_single_complete_example ... ok
+test web::bots::routes::add_to_kb_tests::a_failed_store_rolls_back_the_mark_of_that_item ... ok
+test web::bots::vectordb::tests::a_failed_rebuild_keeps_the_previous_vectors ... ok
+test web::bots::routes::add_to_kb_tests::a_failed_mark_leaves_the_item_out_and_retrains_on_the_kept_knowledge ... ok
+test web::bots::vectordb::tests::rebuilds_store_the_same_rows_under_the_same_ids ... ok
+test web::bots::vectordb::tests::one_transaction_stores_the_rows_of_the_row_by_row_rebuild ... ok
+
+test result: ok. 28 passed; 0 failed; 1 ignored; 0 measured; 281 filtered out; finished in 46.89s
+

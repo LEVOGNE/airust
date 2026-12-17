@@ -1,0 +1,31 @@
+#!/bin/bash
+set -u
+L=<repo>/local-lab
+O=$L/own-0623
+W=$L/wt-0.6.23
+. $L/host-tower/env.sh
+export CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=$O/target
+cd $W || exit 9
+{ echo "start $(date '+%F %T') HEAD $(git rev-parse HEAD) clean $(git status --short | wc -l)"; rustc -vV | head -2; cargo -V; cat /proc/loadavg; } > $O/logs/start.log
+python3 -I -B tests/testctl_test.py > $O/logs/controller.log 2>&1; echo "controller exit $?" >> $O/logs/summary.log
+mkdir $O/src || exit 8
+git archive HEAD | tar -x -C $O/src
+cd $O/src || exit 9
+T() { name=$1; shift; echo "cargo test --locked --features web --lib $*" > $O/logs/$name.log; timeout --signal=INT 40m cargo test --locked --features web --lib "$@" >> $O/logs/$name.log 2>&1; echo "$name exit $? $(grep -h '^test result' $O/logs/$name.log | tr '\n' ' ')" >> $O/logs/summary.log; }
+T green web::bots:: -- --nocapture
+R() { case=$1; file=$2; shift 2; cp $file $O/keep.rs; python3 -I -B $O/probe.py $O/src $case || { echo "$case probe not applied" >> $O/logs/summary.log; return; }; diff -u $O/keep.rs $file > $O/logs/red-$case.diff; T red-$case "$@"; cp $O/keep.rs $file; touch $file; }
+R claim src/web/bots/db.rs web::bots::processor:: -- --nocapture
+R procstop src/web/bots/processor.rs web::bots::scheduler::tests::stopped_processor -- --nocapture
+R lock src/web/bots/scheduler.rs web::bots::scheduler::tests::older_supervisor -- --nocapture
+R panic src/web/bots/scheduler.rs web::bots::scheduler::tests::panic_in_bot_work -- --nocapture
+R crawlstop src/web/bots/crawler.rs web::bots::crawler::tests::stopped_crawler -- --nocapture
+diff -r $W/src/web/bots $O/src/src/web/bots > $O/logs/restored.diff 2>&1; echo "restored diff exit $?" >> $O/logs/summary.log
+T green-after web::bots:: -- --nocapture
+cd $W || exit 9
+unset CARGO_TARGET_DIR
+S=$O/state-quick
+{ echo "invoking HEAD $(git rev-parse HEAD) clean $(git status --short | wc -l)"; sha256sum scripts/testctl.py docs/testplan.json; date '+%F %T'; } > $O/logs/quick-wrapper.log
+timeout --signal=INT 112m python3 -B scripts/testctl.py --state $S quick --candidate >> $O/logs/quick-wrapper.log 2>&1; echo "exit $?" >> $O/logs/quick-wrapper.log
+echo "quick $(tail -1 $O/logs/quick-wrapper.log)" >> $O/logs/summary.log
+echo "end $(date '+%F %T')" >> $O/logs/summary.log
+touch $O/logs/done

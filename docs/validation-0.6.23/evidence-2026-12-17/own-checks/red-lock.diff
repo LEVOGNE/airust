@@ -1,0 +1,11 @@
+--- <lab>/own-0623/keep.rs	2026-12-17 09:46:39.524680029 +0100
++++ src/web/bots/scheduler.rs	2026-12-17 09:46:39.540364297 +0100
+@@ -104,7 +104,7 @@
+     fn remove_run(running: &mut HashMap<i64, RunningBot>, bot_id: i64, run_id: i64) {
+         if running
+             .get(&bot_id)
+-            .is_some_and(|entry| entry.run_id == run_id)
++            .is_some_and(|entry| entry.run_id == run_id || true)
+         {
+             running.remove(&bot_id);
+         }

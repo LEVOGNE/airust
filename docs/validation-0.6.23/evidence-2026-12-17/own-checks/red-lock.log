@@ -1,0 +1,20 @@
+cargo test --locked --features web --lib web::bots::scheduler::tests::older_supervisor -- --nocapture
+   Compiling airust v0.6.12 (<lab>/own-0623/src)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.52s
+     Running unittests src/lib.rs (<lab>/own-0623/target/debug/build/airust/a3ce70b1ea7d5fea/out/airust-a3ce70b1ea7d5fea)
+
+running 1 test
+
+thread 'web::bots::scheduler::tests::older_supervisor_cannot_remove_a_successor' (4161978) panicked at src/web/bots/scheduler.rs:360:27:
+no entry found for key
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test web::bots::scheduler::tests::older_supervisor_cannot_remove_a_successor ... FAILED
+
+failures:
+
+failures:
+    web::bots::scheduler::tests::older_supervisor_cannot_remove_a_successor
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 309 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `--lib`

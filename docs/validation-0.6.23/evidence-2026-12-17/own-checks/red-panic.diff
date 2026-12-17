@@ -1,0 +1,13 @@
+--- <lab>/own-0623/keep.rs	2026-12-17 09:46:42.130107374 +0100
++++ src/web/bots/scheduler.rs	2026-12-17 09:46:42.145647450 +0100
+@@ -71,9 +71,7 @@
+         let (stop, receiver) = watch::channel(false);
+         running_guard.insert(bot_id, RunningBot { run_id, stop });
+         drop(tokio::spawn(async move {
+-            let outcome = tokio::spawn(async move { work(run_id, receiver).await })
+-                .await
+-                .unwrap_or_else(|_| Err("Task error: bot work did not complete".to_owned()));
++            let outcome = work(run_id, receiver).await;
+             let (status, found, added, run_error) = match outcome {
+                 Ok(RunOutcome::Finished(found, added)) => ("success", found, added, None),
+                 Ok(RunOutcome::Stopped(found, added)) => {

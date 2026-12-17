@@ -1,0 +1,12 @@
+--- <lab>/own-0623/keep.rs	2026-12-17 09:46:34.355725034 +0100
++++ src/web/bots/db.rs	2026-12-17 09:46:34.371179920 +0100
+@@ -373,7 +373,8 @@
+                 params![id],
+             )
+             .map_err(|error| format!("Approve error: {error}"))?;
+-        Ok(rows == 1)
++        let _ = rows;
++        Ok(true)
+     }
+ 
+     pub fn approve_raw_data(&self, id: i64) -> Result<(), String> {

@@ -1,0 +1,11 @@
+--- <lab>/own-0623/keep.rs	2026-12-17 09:46:57.098314404 +0100
++++ src/web/bots/crawler.rs	2026-12-17 09:46:57.113546839 +0100
+@@ -50,7 +50,7 @@
+         tokio::select! {
+             biased;
+             result = work => Some(result),
+-            _ = stop.wait_for(|requested| *requested) => None,
++            _ = async { let _ = &stop; std::future::pending::<()>().await } => None,
+         }
+     }
+ 
