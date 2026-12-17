@@ -1539,10 +1539,11 @@
       "priority": "P2",
       "category": 2,
       "name": "Web terminal: the processor bot claims a source atomically",
-      "status": "assigned_to_the_analysis_agent_for_0.6.23_after_BOTFINISH1",
+      "status": "adopted_for_0.6.23_own_tests_and_quick_pending",
       "fix": "UPDATE … WHERE status='pending'; only the run that affected a row processes the source. No new status value and no format change; the manual approval path and the failure contract of 0.6.13 stay.",
       "effect": "Prevents duplicate work and overwriting a mark that was changed by hand in the meantime.",
-      "scope": "Web terminal with the bots feature only."
+      "scope": "Web terminal with the bots feature only.",
+      "adopted": "c94e58b on work-0.6.23 (from f27d012), diff read by the lead developer. Receipts of the analysis agent on f27d012: red probe (exactly the two new tests fail on the old code), byte-identical single-run oracle, quick 20261217T034359Z-a5ea0462 with exit code 0 and 15 areas. His first quick 0ab4174f is invalid (slow-unit artifact after a 407 s suspension, artifact identical to a versioned seed). Pending: the lead developer's own bot tests, red probe and quick on c94e58b, postponed for a quiet window."
     },
     {
       "id": "PROCTX1",

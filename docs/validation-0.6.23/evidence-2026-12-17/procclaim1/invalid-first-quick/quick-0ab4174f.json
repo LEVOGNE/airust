@@ -1,0 +1,240 @@
+{
+  "controller_sha256": "ef80759962dbf1070d75638faced95143b120f29f324a472aacf2a9c8e610674",
+  "deferred_due": [],
+  "executed": [
+    {
+      "duration_seconds": 0.8,
+      "key": "fmt/default",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/fmt-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 9.8,
+      "key": "clippy-default/default",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/clippy-default-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 50.6,
+      "key": "clippy-all/default",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/clippy-all-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 43.3,
+      "key": "test-default/default",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/test-default-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": {
+        "failed": 0,
+        "ignored": 0,
+        "passed": 279
+      }
+    },
+    {
+      "duration_seconds": 365.5,
+      "key": "test-all/default",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/test-all-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": {
+        "failed": 0,
+        "ignored": 3,
+        "passed": 1132
+      }
+    },
+    {
+      "duration_seconds": 1.3,
+      "key": "contracts/default",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/contracts-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 89.0,
+      "key": "controller/default",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/controller-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 34.3,
+      "key": "pdf-backend/default",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/pdf-backend-default.log",
+      "reason": "quick suite",
+      "result": "passed",
+      "tests": {
+        "failed": 0,
+        "ignored": 0,
+        "passed": 16
+      }
+    },
+    {
+      "duration_seconds": 9.7,
+      "key": "concurrency/short",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/concurrency-short.log",
+      "reason": "no usable quick baseline; conservative short concurrency check",
+      "result": "passed",
+      "tests": {
+        "failed": 0,
+        "ignored": 2,
+        "passed": 106
+      }
+    },
+    {
+      "duration_seconds": 465.9,
+      "fuzz": {
+        "artifacts": [
+          "<repo>/local-lab/opt-PROCCLAIM1/quick-state/fuzz/artifacts/lexical/20261217T031506Z-0ab4174f/slow-unit-d2bbdbe9233e79a18bf92b199ee9f6d3e387db0a"
+        ],
+        "corpus_files_after": 0,
+        "corpus_files_before": 0,
+        "executed_units": 974,
+        "peak_rss_mb": 488,
+        "seconds": 430.1,
+        "seed": 312561648,
+        "verdict": "crash or failure; artifacts retained"
+      },
+      "key": "fuzz-lexical/short",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/fuzz-lexical-short.log",
+      "reason": "no usable quick baseline; conservative short fuzz check",
+      "result": "failed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 73.9,
+      "fuzz": {
+        "artifacts": [],
+        "corpus_files_after": 223,
+        "corpus_files_before": 0,
+        "executed_units": 5623,
+        "peak_rss_mb": 317,
+        "seconds": 61.3,
+        "seed": 663685019,
+        "verdict": "no crash found within the search budget (not a correctness proof)"
+      },
+      "key": "fuzz-knowledge/short",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/fuzz-knowledge-short.log",
+      "reason": "no usable quick baseline; conservative short fuzz check",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 72.4,
+      "fuzz": {
+        "artifacts": [],
+        "corpus_files_after": 865,
+        "corpus_files_before": 0,
+        "executed_units": 55515,
+        "peak_rss_mb": 483,
+        "seconds": 61.1,
+        "seed": 1420522589,
+        "verdict": "no crash found within the search budget (not a correctness proof)"
+      },
+      "key": "fuzz-memory/short",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/fuzz-memory-short.log",
+      "reason": "no usable quick baseline; conservative short fuzz check",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 108.3,
+      "fuzz": {
+        "artifacts": [],
+        "corpus_files_after": 401,
+        "corpus_files_before": 0,
+        "executed_units": 3042,
+        "peak_rss_mb": 477,
+        "seconds": 61.1,
+        "seed": 1154791698,
+        "verdict": "no crash found within the search budget (not a correctness proof)"
+      },
+      "key": "fuzz-mcp/short",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/fuzz-mcp-short.log",
+      "reason": "no usable quick baseline; conservative short fuzz check",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 62.1,
+      "fuzz": {
+        "artifacts": [],
+        "corpus_files_after": 1491,
+        "corpus_files_before": 0,
+        "executed_units": 1449104,
+        "peak_rss_mb": 501,
+        "seconds": 61.1,
+        "seed": 1319774071,
+        "verdict": "no crash found within the search budget (not a correctness proof)"
+      },
+      "key": "fuzz-model-worker/short",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/fuzz-model-worker-short.log",
+      "reason": "no usable quick baseline; conservative short fuzz check",
+      "result": "passed",
+      "tests": null
+    },
+    {
+      "duration_seconds": 290.9,
+      "fuzz": {
+        "artifacts": [],
+        "corpus_files_after": 0,
+        "corpus_files_before": 0,
+        "executed_units": 1519,
+        "peak_rss_mb": 550,
+        "seconds": 102.9,
+        "seed": 554516468,
+        "verdict": "no crash found within the search budget (not a correctness proof)"
+      },
+      "key": "fuzz-pdf/short",
+      "log": "<repo>/local-lab/opt-PROCCLAIM1/quick-state/logs/20261217T031506Z-0ab4174f/fuzz-pdf-short.log",
+      "reason": "no usable quick baseline; conservative short fuzz check",
+      "result": "passed",
+      "tests": null
+    }
+  ],
+  "finished_at": "2026-12-17T03:43:27+00:00",
+  "gaps": [
+    "unsafe code in crates/airust-pdf-backend/src/document.rs is not covered by any Miri group; add a group to scripts/run_miri.py and docs/testplan.json",
+    "unsafe code in crates/airust-pdf-backend/src/ffi.rs is not covered by any Miri group; add a group to scripts/run_miri.py and docs/testplan.json",
+    "unsafe code in crates/airust-pdf-backend/src/rendering/text_rasterizer.rs is not covered by any Miri group; add a group to scripts/run_miri.py and docs/testplan.json"
+  ],
+  "invoking_checkout": {
+    "clean": true,
+    "controller_clean": true,
+    "head": "f27d012c0aab8720e229a10f79c640a1f2715360"
+  },
+  "known_failures": [],
+  "notes": [
+    "no previous run status; nothing can be reused",
+    "merge candidate f27d012c0aab8720e229a10f79c640a1f2715360",
+    "no usable quick baseline; conservative risk checks on the current tree",
+    "concurrency/short: no usable quick baseline; conservative short concurrency check",
+    "fuzz-lexical/short: no usable quick baseline; conservative short fuzz check",
+    "fuzz-knowledge/short: no usable quick baseline; conservative short fuzz check",
+    "fuzz-memory/short: no usable quick baseline; conservative short fuzz check",
+    "fuzz-mcp/short: no usable quick baseline; conservative short fuzz check",
+    "fuzz-model-worker/short: no usable quick baseline; conservative short fuzz check",
+    "fuzz-pdf/short: no usable quick baseline; conservative short fuzz check"
+  ],
+  "overall": "failed",
+  "plan": {
+    "clean": true,
+    "path": "<repo>/local-lab/wt-PROCCLAIM1/docs/testplan.json",
+    "sha256": "315cba8193dfb2545dd472bf6746b07e9af26f81d8401a6fde50d88ede92c7b8"
+  },
+  "profile": "quick",
+  "reused": [],
+  "run_id": "20261217T031506Z-0ab4174f",
+  "skipped": [],
+  "started_at": "2026-12-17T03:15:06+00:00",
+  "target_commit": "f27d012c0aab8720e229a10f79c640a1f2715360"
+}
