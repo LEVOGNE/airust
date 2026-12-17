@@ -31,6 +31,13 @@ The release gates run fresh on the release commit ([release verification](RELEAS
 - Example programs of the candidate `2ef4037` against the 0.6.14 candidate `549622f`, built from both sources: the 43 examples that need neither a local model nor a timing loop. 38 run without inputs; 34 of them print byte-identical output, and 4 differ only in fields that report elapsed time and are identical once those fields are masked (a second run of the 0.6.16 candidate varies in the same fields). The other 5 stop with their usage message because they need a dataset.
 - Hosted CI on commit `6b00a19` (GitHub Actions run `47352565451`): `./test.sh` passed on Linux and on macOS arm64, and the minimum-Rust, local-embedding, native-worker and PDF-backend jobs passed. Only `cargo package --locked` failed in both check jobs, because it resolves `airust-pdf-backend = "=0.3.6"` from crates.io, where that version is not yet published. The release gates require all jobs green on the release commit.
 
+## Short fuzz runs: search or corpus replay (added 2026-12-17)
+
+A short fuzz run is a search only when its area log shows more executions at the end than at `INITED`; equal counts mean that it replayed its corpus and did not search. The counts below (at `INITED` → at the end) were read from the area logs by a review session, not by the lead developer, and take precedence over any wording above that calls a replay-only run a search "without a finding". The raw logs and run reports are unchanged.
+
+- `535a69ed`: lexical 974 → 2,015 and memory 2 → 65,525, searched.
+- `9e8c5fef`: lexical 1,024 → 3,066, searched.
+
 ## Known limits
 
 - **One host.** All counts and tests ran on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
