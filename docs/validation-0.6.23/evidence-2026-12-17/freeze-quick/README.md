@@ -1,0 +1,9 @@
+# Note on the freeze quick of 0.6.23
+
+Quick `20261217T130146Z-c5f797e6` of the lead developer on `ca13e03` of `work-0.6.23`, the head after the adoption of `CTLFUZZ2` (`2728dca`); `ca13e03` adds documentation and the changelog only. It ran on 2026-12-17 from 14:01:46 to 14:26:44 with a fresh status folder, started at a host load of 1.62 after the measuring driver of a neighbour project had not been visible for two minutes. Host paths are replaced; otherwise the files are unchanged. `run.sh.txt` is the script that ran.
+
+- `quick-wrapper.log`, `quick-c5f797e6.json`: exit code 0, `overall: passed`, 15 areas executed, none reused, skipped or deferred, no known failure, no termination entry. 279 default and 1,136 all-feature tests (4 ignored), 75 controller tests in the controller area, 16 PDF backend tests, 106 tests of `concurrency/short`. The 28 bot tests stand as passed in the all-feature log.
+- `fuzz-<area>-short.log` with `fuzz-original-files.sha256` (checksums of the unchanged originals). Marker values `INITED` → `DONE`: lexical 974 → 2,812, knowledge 7 → 16,030, memory 2 → 65,915, MCP 5 → 3,827, model worker 2 → 1,942,046, PDF 1,519 → 3,584 in 181.1 s including corpus loading. All six searched; each log holds exactly one marker pair and no artifact line. This is no correctness proof.
+- `gaps`: only the three known notes on unsafe code of the PDF backend without a Miri group.
+
+**Limits.** During the run the minute load rose to about 19 through other work on the shared host; run times say nothing about speed. No deep check ran before the freeze, as decided: the content holds no unsafe code, no parser, decoder or import and no format change, and the 22 deep keys run fresh on the release commit. The same lead developer adopted the changes and ran this quick: no independent review.

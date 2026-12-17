@@ -1,6 +1,6 @@
-# AIRust 0.6.23 release verification (gate list, scope open, not yet released)
+# AIRust 0.6.23 release verification (gate list, not yet released)
 
-0.6.23 is to be released under the standing authorization of 2026-11-29: a version that has passed the complete release gates may be merged, pushed, tagged and published without a further request. A failed, incomplete or unavailable gate blocks publication. Its scope so far is three corrections of the bots of the web terminal, `BOTFINISH1` (`2b42d00`), `PROCCLAIM1` (`c94e58b`) and `BOTSTOP1` (`21ac5b8`, `ae3fb4f`), one change of the test control, `CTLFUZZ1` (`984bd09`, `9cf37e9`), and one of the test plan, `CTLFUZZ2` (`2728dca`); this list applies to these work items regardless of the eventual release number. **The content is complete with `CTLFUZZ2`** (`PROCTX1` was closed without adoption on 2026-12-17 and adds nothing); the freeze follows the candidate quick on the final head and is recorded below. The version is published only after 0.6.22 has been published and verified, so the blocking browser acceptance of 0.6.20 and 0.6.22 must have passed first; record the predecessor's publication receipts. It depends on `airust-pdf-backend` 0.3.6 from the registry. Nothing below has run on a release commit yet; the candidate checks are in the [validation record](README.md).
+0.6.23 is to be released under the standing authorization of 2026-11-29: a version that has passed the complete release gates may be merged, pushed, tagged and published without a further request. A failed, incomplete or unavailable gate blocks publication. Its scope is three corrections of the bots of the web terminal, `BOTFINISH1` (`2b42d00`), `PROCCLAIM1` (`c94e58b`) and `BOTSTOP1` (`21ac5b8`, `ae3fb4f`), one change of the test control, `CTLFUZZ1` (`984bd09`, `9cf37e9`), and one of the test plan, `CTLFUZZ2` (`2728dca`); this list applies to these work items regardless of the eventual release number. **The content is frozen on `2728dca`** (`PROCTX1` was closed without adoption on 2026-12-17 and adds nothing). The version is published only after 0.6.22 has been published and verified, so the blocking browser acceptance of 0.6.20 and 0.6.22 must have passed first; record the predecessor's publication receipts. It depends on `airust-pdf-backend` 0.3.6 from the registry. Nothing below has run on a release commit yet; the candidate checks are in the [validation record](README.md).
 
 **Planning assumption (proposed to the owner, no decision recorded).** If the owner approves bundling several versions into one release, record the approved publication order, the actual published comparison baseline and the inherited gates before the release commit, and add the gates of every other included change, including the blocking browser acceptance of 0.6.20 and 0.6.22 if their terminal changes are part of the bundle.
 
@@ -39,9 +39,9 @@
   - docs.rs and the GitHub release assets (archive, checksums, manifest); tag, packaged commit, registry checksum, release asset identity and receipts recorded together
 - **Measurements.** No change of this version claims a speed or memory gain.
 
-## Scope (open, state of 2026-12-17)
+## Scope (frozen 2026-12-17 on `2728dca`)
 
-The gates below are added per adopted change. The terminal page (`src/web/static/`) is unchanged so far, so this version adds no browser case of its own; that is checked again in the package comparison.
+The content is frozen: `BOTFINISH1`, `PROCCLAIM1`, `BOTSTOP1`, `CTLFUZZ1` and `CTLFUZZ2`; commits after `2728dca` change documentation and the changelog only. Further work goes into the following version. The freeze quick `20261217T130146Z-c5f797e6` on `ca13e03` is in the [validation record](README.md). The terminal page (`src/web/static/`) is unchanged, so this version adds no browser case of its own; that is checked again in the package comparison.
 
 Added 2026-12-17: `CTLFUZZ2` (`docs/testplan.json`, `docs/TESTPLAN.md`): the short PDF fuzz area runs for 180 s instead of 60 s. Its gates: `plan --check` passes on the release commit, the generated area table names 180 s, and the PDF bracket of the release quick is read by the counter rule above. No controller code changes.
 
@@ -53,4 +53,4 @@ Added 2026-12-17: `PROCCLAIM1` (`src/web/bots/processor.rs`, `db.rs`). Its gates
 
 Added 2026-12-17: `BOTFINISH1` (`src/web/bots/scheduler.rs`, `db.rs`). Its gates: the three tests of the failed end of a run stand as passed in the all-feature log, including both child-process fixtures; the changelog names the changed result of `Database::finish_bot_run` for a missing row.
 
-The expectations above describe the current scope: product code only below `src/web/bots/`, the test control and its tests; the public API is expected unchanged, and no stored format changes.
+The expectations above describe the frozen scope: product code only below `src/web/bots/`, the test control and its tests; the public API is expected unchanged, and no stored format changes.
