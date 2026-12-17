@@ -1,0 +1,23 @@
+env CARGO_TARGET_DIR=<repo>/local-lab/opt-BOTFINISH1/base-target cargo test --locked --features web --lib bot_finish_failure_releases_handle_when_stderr_is_closed -- --nocapture 
+   Compiling airust v0.6.12 (<repo>/local-lab/opt-BOTFINISH1/rot-stderr-quelle)
+   Compiling airust-pdf-backend v0.3.6 (<repo>/local-lab/opt-BOTFINISH1/rot-stderr-quelle/crates/airust-pdf-backend)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 31.56s
+     Running unittests src/lib.rs (<repo>/local-lab/opt-BOTFINISH1/base-target/debug/build/airust/a3ce70b1ea7d5fea/out/airust-a3ce70b1ea7d5fea)
+
+running 1 test
+
+thread 'web::bots::scheduler::tests::bot_finish_failure_releases_handle_when_stderr_is_closed' (2923800) panicked at src/web/bots/scheduler.rs:233:9:
+assertion failed: finish_fixture(true).0.success()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test web::bots::scheduler::tests::bot_finish_failure_releases_handle_when_stderr_is_closed ... FAILED
+
+failures:
+
+failures:
+    web::bots::scheduler::tests::bot_finish_failure_releases_handle_when_stderr_is_closed
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 301 filtered out; finished in 10.02s
+
+error: test failed, to rerun pass `--lib`
+exit_code=101
+wall_seconds=42

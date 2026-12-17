@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.23 — unreleased
+
+In preparation; details in the [validation record](docs/validation-0.6.23/README.md).
+
+- **Web terminal bots: a failed end of a bot run is reported (`bots`).** When the write that ends a bot run failed, the run stayed `running` without any notice. One line now goes to standard error with the bot ID, the run ID, the intended status and the cause. `Database::finish_bot_run` returns an error when it affects no row, for example for an unknown run ID, where it returned `Ok` before; its signature is unchanged.
+
 ## 0.6.22 — unreleased
 
 Content frozen; details in the [validation record](docs/validation-0.6.22/README.md).
