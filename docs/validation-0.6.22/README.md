@@ -35,4 +35,5 @@ The isolated candidate runs before `CTLREV1` were started from the branch head o
 
 - **One host.** All tests run on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
 - **The terminal page is not checked in a browser** (blocking gate of 0.6.20).
+- **Three known limits of the bots (found 2026-12-17, not fixed in this version).** They concern only the web terminal with the `bots` feature, not the library. `BOTFINISH1`: the scheduler discards the result of the write that ends a bot run; when that write fails, the run stays `running` without an end time, error text or log line. `BOTSTOP1`: stopping a bot writes no end of the run, and a processor that is already running may go on while a new start is admitted; whether duplicate pairs or contradictory row states can result is not examined yet. `PROCPART1`: the processor bot approves a source before its series of pairs is stored, so after a failure in the series the earlier pairs stay and the missing ones are not added later; a test pins this behaviour since 0.6.16.
 - **Independent review** stands at 0 of 50.
