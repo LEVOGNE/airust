@@ -2,6 +2,41 @@ use super::models::{ApprovedData, Bot, BotConfig, BotRun, RawData};
 use crate::{ResponseFormat, TrainingExample};
 use rusqlite::{params, TransactionBehavior};
 
+pub(super) enum FinishRunError {
+    Lock(String),
+    Update(rusqlite::Error),
+    RowCount(usize),
+}
+
+impl FinishRunError {
+    pub(super) fn diagnostic(&self) -> String {
+        match self {
+            Self::Lock(_) => "database lock poisoned".to_owned(),
+            Self::Update(rusqlite::Error::SqliteFailure(code, _)) => {
+                format!(
+                    "SQLite update failed ({:?}, {})",
+                    code.code, code.extended_code
+                )
+            }
+            Self::Update(_) => "SQLite update failed".to_owned(),
+            Self::RowCount(rows) => format!("expected one updated row, got {rows}"),
+        }
+    }
+}
+
+impl std::fmt::Display for FinishRunError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Lock(error) => write!(formatter, "Lock error: {error}"),
+            Self::Update(error) => write!(formatter, "Finish run error: {error}"),
+            Self::RowCount(rows) => write!(
+                formatter,
+                "Finish run error: expected one updated row, got {rows}"
+            ),
+        }
+    }
+}
+
 impl crate::web::db::Database {
     pub fn create_bot(
         &self,
@@ -147,13 +182,32 @@ impl crate::web::db::Database {
         items_added: i64,
         error_msg: Option<&str>,
     ) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
-        conn.execute(
+        self.finish_bot_run_checked(run_id, status, items_found, items_added, error_msg)
+            .map_err(|error| error.to_string())
+    }
+
+    pub(super) fn finish_bot_run_checked(
+        &self,
+        run_id: i64,
+        status: &str,
+        items_found: i64,
+        items_added: i64,
+        error_msg: Option<&str>,
+    ) -> Result<(), FinishRunError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|error| FinishRunError::Lock(error.to_string()))?;
+        let rows = conn.execute(
             "UPDATE bot_runs SET status = ?2, finished_at = datetime('now'), items_found = ?3, items_added = ?4, error_msg = ?5 WHERE id = ?1",
             params![run_id, status, items_found, items_added, error_msg],
         )
-        .map_err(|e| format!("Finish run error: {}", e))?;
-        Ok(())
+        .map_err(FinishRunError::Update)?;
+        if rows == 1 {
+            Ok(())
+        } else {
+            Err(FinishRunError::RowCount(rows))
+        }
     }
 
     pub fn get_bot_runs(&self, bot_id: i64) -> Result<Vec<BotRun>, String> {
