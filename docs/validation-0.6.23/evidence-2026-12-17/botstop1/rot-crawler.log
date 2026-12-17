@@ -1,0 +1,23 @@
+env CARGO_TARGET_DIR=<repo>/local-lab/opt-BOTSTOP1/rot-target cargo test --locked --features web --lib stopped_crawler_drops_a_pending_fetch_and_records_the_stored_page -- --nocapture 
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s
+     Running unittests src/lib.rs (<repo>/local-lab/opt-BOTSTOP1/rot-target/debug/build/airust/a3ce70b1ea7d5fea/out/airust-a3ce70b1ea7d5fea)
+
+running 1 test
+
+thread 'web::bots::crawler::tests::stopped_crawler_drops_a_pending_fetch_and_records_the_stored_page' (3789674) panicked at src/web/bots/crawler.rs:602:9:
+assertion `left == right` failed
+  left: ("running", None)
+ right: ("error", Some("Stopped by request"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test web::bots::crawler::tests::stopped_crawler_drops_a_pending_fetch_and_records_the_stored_page ... FAILED
+
+failures:
+
+failures:
+    web::bots::crawler::tests::stopped_crawler_drops_a_pending_fetch_and_records_the_stored_page
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 308 filtered out; finished in 0.11s
+
+error: test failed, to rerun pass `--lib`
+exit_code=101
+wall_seconds=0

@@ -1,0 +1,9 @@
+# Note on the BOTSTOP1 evidence
+
+Two hand-overs of the analysis agent with host paths replaced, otherwise unchanged: `handover-stop.de.md` for `f2f8d47` (the stop) and `handover-panic.de.md` for `51603f7` (the rework after the review: a panic of the work ends the run instead of blocking the bot); `original-files-*.sha256` list the checksums of the two local evidence folders. Versioned from them: `rot-stop.log` and `rot-crawler.log` (the three stop tests fail on `f27d012`), `rot-panic.log` (the panic test fails on `f2f8d47` with `bot did not finish`), and `quick.log` with `quick-646a2138.json`, the valid quick `20261217T071049Z-646a2138` on `51603f7` (exit code 0, 15 areas). Execution counts of its short fuzz areas at `INITED` and at the end, read from the area logs by the review thread: lexical 974 to 2,709, knowledge 7 to 10,293, memory 2 to 57,029, MCP 5 to 3,226, model worker 2 to 1,759,796 searched; PDF 1,519 to 1,519 is a corpus replay. An earlier quick `ec365fd4` belongs to the intermediate state `f2f8d47` only and is no receipt for the adopted state.
+
+Operating note: that quick ran from 08:10:49 to 08:31:07 local time while the measuring driver of a neighbour project was still active (until 08:27:50); no benchmark child was visible in the samples from 08:14:23 on. For this receipt that is uncritical; for the foreign series it may have been a delay.
+
+`latency/` holds the plan, the raw values and the table of the one latency run (2026-12-17, 05:30:35 to 05:35:27).
+
+The lead developer has read the two diffs' file lists and adopted both commits unchanged as `21ac5b8` and `ae3fb4f`. His own run of the bot tests, red probes and a quick on the adopted state are postponed, because the neighbour project's measuring driver was running, and are recorded in the validation record once they have run.

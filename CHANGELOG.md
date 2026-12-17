@@ -6,6 +6,7 @@ In preparation; details in the [validation record](docs/validation-0.6.23/README
 
 - **Web terminal bots: a failed end of a bot run is reported (`bots`).** When the write that ends a bot run failed, the run stayed `running` without any notice. One line now goes to standard error with the bot ID, the run ID, the intended status and the cause. `Database::finish_bot_run` returns an error when it affects no row, for example for an unknown run ID, where it returned `Ok` before; its signature is unchanged.
 - **Web terminal bots: a source is processed by one processor run only (`bots`).** Two processor runs, also of two different bots, could process the same pending source and overwrite a mark set by hand in the meantime. The processor now claims a source before it processes it, and a run that does not get the claim skips it. Status values and stored formats are unchanged.
+- **Web terminal bots: a stopped bot counts as running until its work has ended (`bots`).** A stopped processor went on writing while the API showed the bot as stopped and allowed a new start. After `POST /api/bots/:id/stop` the bot now stays `running` until the current source or fetch has ended, an immediate restart is refused for that time, and the run ends as `error` with the text `Stopped by request` instead of staying `running`. A panic in a bot's work ends its run with an error instead of blocking the bot. The processor finishes a source it has begun, so stopping can take as long as one source.
 
 ## 0.6.22 — unreleased
 
