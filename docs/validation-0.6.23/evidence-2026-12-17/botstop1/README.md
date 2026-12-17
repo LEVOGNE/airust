@@ -6,4 +6,4 @@ Operating note: that quick ran from 08:10:49 to 08:31:07 local time while the me
 
 `latency/` holds the plan, the raw values and the table of the one latency run (2026-12-17, 05:30:35 to 05:35:27).
 
-The lead developer has read the two diffs' file lists and adopted both commits unchanged as `21ac5b8` and `ae3fb4f`. His own run of the bot tests, red probes and a quick on the adopted state are postponed, because the neighbour project's measuring driver was running, and are recorded in the validation record once they have run.
+The lead developer has read the two diffs' file lists and adopted both commits unchanged as `21ac5b8` and `ae3fb4f`. His own run of the bot tests, five red probes and the quick `20261217T084731Z-3f9eb77f` on the adopted state followed on 2026-12-17 from 09:43 to 10:19 and passed; they are in `../own-checks/`.
