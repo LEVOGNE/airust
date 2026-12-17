@@ -33,6 +33,15 @@ The release gates run fresh on the release commit. On the branch so far: quick c
 
 Deep checks on `ccc69dd`, each in an isolated worktree, all passed: all 14 Miri groups with 153 tests (`20261211T044250Z-ba0b7316`; `miri-mcp-response` runs 4 tests, the two file tests are compiled out); deep fuzzing of all six targets without a crash or artifact within the budgets, which is not a correctness proof (`20261211T054226Z-7f9992c2`: knowledge 1,201 s with 250,104 executions, lexical 1,201 s with 61,266, MCP 601 s with 53,343, memory 1,201 s with 509,161, model worker 901 s with 24,533,429; `20261211T070827Z-4bd62b22`: PDF 1,501 s with 34,416); the repeated concurrency suite (`20261211T073454Z-9b847d8f`, 2,650 test executions) and the stress example (`20261211T074122Z-9f999b83`).
 
+## Short fuzz runs: search or corpus replay (added 2026-12-17)
+
+A short fuzz run is a search only when its area log shows more executions at the end than at `INITED`; equal counts mean that it replayed its corpus and did not search. The counts below (at `INITED` → at the end) were read from the area logs by a review session, not by the lead developer, and take precedence over any wording above that calls a replay-only run a search "without a finding". The raw logs and run reports are unchanged.
+
+- `34d01bf4`: MCP 5 → 4,554, searched.
+- `8a0e951e`: knowledge 7 → 15,741 and MCP 456 → 4,920, searched.
+- `dac4f4c3`: MCP 552 → 3,936, searched.
+- `f1f71c13`: MCP 618 → 3,632, searched.
+
 ## Known limits
 
 - **One host.** All tests run on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.

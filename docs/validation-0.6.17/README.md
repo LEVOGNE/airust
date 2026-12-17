@@ -39,14 +39,22 @@ Closed without adoption: `CTXFORMAT1` (rank 4, context formatting into one strin
 The release gates run fresh on the release commit ([release verification](RELEASE.md)). On the branch so far:
 
 - Quick candidate run `20261204T142257Z-5464f2c0` on `b82720a` (`TESTSCOPE1`): format, Clippy, 277 default and 1,085 all-feature tests, contracts, test control (27 tests) and PDF backend, every check executed in this fresh checkout.
-- Quick candidate run `20261204T143231Z-8aa80036` on `4ad4bb7` (with `MATCHFIRST1`, `COVERSCOPE1`, `CURATEJSON1` and `SETTX1`): 278 default and 1,088 all-feature tests, format and Clippy, and `fuzz-lexical/short` without a finding, selected by the change to `src/retrieval/coverage.rs`; contracts, test control and PDF backend reused with identical inputs.
-- Quick candidate run `20261205T142417Z-3808f6e1` on `54845f7` (with `IDEALDCG1` and `FUZZDATASET1`): 278 default and 1,091 all-feature tests, format, Clippy, contracts, test control, and the short runs of all six fuzz targets without a finding, selected by the change below `fuzz/`; PDF backend reused.
+- Quick candidate run `20261204T143231Z-8aa80036` on `4ad4bb7` (with `MATCHFIRST1`, `COVERSCOPE1`, `CURATEJSON1` and `SETTX1`): 278 default and 1,088 all-feature tests, format and Clippy, and `fuzz-lexical/short`, which searched after initialization without a finding, selected by the change to `src/retrieval/coverage.rs`; contracts, test control and PDF backend reused with identical inputs.
+- Quick candidate run `20261205T142417Z-3808f6e1` on `54845f7` (with `IDEALDCG1` and `FUZZDATASET1`): 278 default and 1,091 all-feature tests, format, Clippy, contracts, test control, and the short areas of all six fuzz targets, all passed (PDF replayed its corpus only, the other five searched after initialization without a finding), selected by the change below `fuzz/`; PDF backend reused.
 - Quick candidate run `20261205T144350Z-aa82acad` on the complete content (with `BOTVECORDER1`, `MCPBIND1` and `FEEDBACKIDS1`; recorded on the commit before the history was rebuilt without the CI step, the product code and tests are identical): 278 default and 1,094 all-feature tests, format, Clippy, the short concurrency suite and `fuzz-knowledge/short` and `fuzz-mcp/short` without a finding, selected by the changes to `src/training_pipeline.rs` and `src/mcp.rs`; contracts, test control and PDF backend reused.
 - Quick candidate run `20261205T145120Z-5870d9fc` on `865a8d8` (the pushed head after the rebuild): every check reused from the run above with identical inputs; the removed CI step is not an input of any check.
 - Quick candidate run `20261205T150314Z-cfac1163` on `a8fb7c2` (the complete content with `HYBRIDCTX3`): 278 default and 1,095 all-feature tests, format, Clippy and contracts; test control and PDF backend reused.
 - Deep checks on `a8fb7c2`, each in an isolated worktree, all passed: all 14 Miri groups with 153 tests (`20261205T150747Z-0593eaf1`); deep fuzzing of all six targets without a crash or artifact within the budgets, which is not a correctness proof (`20261205T160930Z-57643929`: knowledge 1,201 s with 143,539 executions including the new dataset mode, lexical 1,201 s with 53,012, MCP 601 s with 49,465, memory 1,201 s with 412,017, model worker 901 s with 21,535,304; `20261205T173536Z-dcdb962f`: PDF 1,501 s with 32,998); the repeated concurrency suite (`20261205T180216Z-386a5fd0`) and the stress example (`20261205T180915Z-34ab0dba`). A first start of the chain on `865a8d8` was stopped after 70 minutes inside the Miri groups because `HYBRIDCTX3` changed the content; nothing of it is counted.
 - The changes of the analysis agent up to `SETTX1` passed their own quick runs on their own commits (hand-overs); the later ones were checked by their own tests, red probes and the quick runs on the branch.
 - Hosted CI on `4ad4bb7` (GitHub Actions run `47355041845`): `./test.sh` passed on Linux and on macOS arm64, and the minimum-Rust, local-embedding, native-worker and PDF-backend jobs passed. Only `cargo package --locked` failed in both check jobs, because `airust-pdf-backend` 0.3.6 is not yet on crates.io.
+
+## Short fuzz runs: search or corpus replay (added 2026-12-17)
+
+A short fuzz run is a search only when its area log shows more executions at the end than at `INITED`; equal counts mean that it replayed its corpus and did not search. The counts below (at `INITED` → at the end) were read from the area logs by a review session, not by the lead developer, and take precedence over any wording above that calls a replay-only run a search "without a finding". The raw logs and run reports are unchanged.
+
+- `3808f6e1`: PDF 1,519 → 1,519, corpus replay only; the other five searched, knowledge 7 → 8,762.
+- `8aa80036`: lexical 974 → 3,303, searched.
+- `aa82acad`: knowledge 247 → 4,473 and MCP 429 → 4,543, searched.
 
 ## Known limits
 
