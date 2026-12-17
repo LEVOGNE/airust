@@ -67,6 +67,19 @@ pub struct BotRun {
     pub error_msg: Option<String>,
 }
 
+pub(super) enum RunOutcome {
+    Finished(i64, i64),
+    Stopped(i64, i64),
+}
+
+impl RunOutcome {
+    pub(super) fn counts(self) -> (i64, i64) {
+        match self {
+            Self::Finished(found, added) | Self::Stopped(found, added) => (found, added),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RawData {
     pub id: i64,

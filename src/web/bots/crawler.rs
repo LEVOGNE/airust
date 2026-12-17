@@ -1,7 +1,9 @@
 use sha2::{Digest, Sha256};
+use std::future::Future;
 use std::sync::Arc;
+use tokio::sync::watch;
 
-use super::models::BotConfig;
+use super::models::{BotConfig, RunOutcome};
 use crate::web::db::Database;
 
 pub struct CrawlerBot;
@@ -20,6 +22,51 @@ impl CrawlerBot {
         db: &Arc<Database>,
         run_id: i64,
     ) -> Result<(i64, i64), String> {
+        let (_sender, mut stop) = watch::channel(false);
+        Self::run_until_stopped(config, db, run_id, &mut stop)
+            .await
+            .map(RunOutcome::counts)
+    }
+
+    pub(super) async fn run_until_stopped(
+        config: &BotConfig,
+        db: &Database,
+        run_id: i64,
+        stop: &mut watch::Receiver<bool>,
+    ) -> Result<RunOutcome, String> {
+        Self::run_with_fetch(config, db, run_id, stop, |url, links| async move {
+            Self::fetch_page(&url, links).await
+        })
+        .await
+    }
+
+    async fn until_stopped<T>(
+        stop: &mut watch::Receiver<bool>,
+        work: impl Future<Output = T>,
+    ) -> Option<T> {
+        if *stop.borrow() {
+            return None;
+        }
+        tokio::select! {
+            biased;
+            result = work => Some(result),
+            _ = stop.wait_for(|requested| *requested) => None,
+        }
+    }
+
+    async fn run_with_fetch<F>(
+        config: &BotConfig,
+        db: &Database,
+        run_id: i64,
+        stop: &mut watch::Receiver<bool>,
+        mut fetch: impl FnMut(String, bool) -> F,
+    ) -> Result<RunOutcome, String>
+    where
+        F: Future<Output = Result<(CrawledPage, Vec<String>), String>>,
+    {
+        if *stop.borrow() {
+            return Ok(RunOutcome::Stopped(0, 0));
+        }
         if config.max_depth > 5 {
             return Err("Crawler depth is limited to 5".to_owned());
         }
@@ -27,20 +74,6 @@ impl CrawlerBot {
         let mut items_added: i64 = 0;
 
         match config.mode.as_str() {
-            "single_page" => {
-                let (page, _) = Self::fetch_page(&config.url, false).await?;
-                items_found = 1;
-                let inserted = db.insert_raw_data(
-                    run_id,
-                    Some(&page.url),
-                    Some(&page.title),
-                    &page.content,
-                    &page.content_hash,
-                )?;
-                if inserted > 0 {
-                    items_added = 1;
-                }
-            }
             "links_follow" => {
                 let mut visited = std::collections::HashSet::new();
                 let mut queue = vec![(config.url.clone(), 0u32)];
@@ -54,7 +87,13 @@ impl CrawlerBot {
                     }
                     visited.insert(url.clone());
 
-                    match Self::fetch_page(&url, depth < config.max_depth).await {
+                    let Some(page) =
+                        Self::until_stopped(stop, fetch(url.clone(), depth < config.max_depth))
+                            .await
+                    else {
+                        return Ok(RunOutcome::Stopped(items_found, items_added));
+                    };
+                    match page {
                         Ok((page, links)) => {
                             items_found += 1;
                             let inserted = db.insert_raw_data(
@@ -74,10 +113,12 @@ impl CrawlerBot {
                                 }
                             }
 
-                            tokio::time::sleep(std::time::Duration::from_millis(
+                            let delay = tokio::time::sleep(std::time::Duration::from_millis(
                                 config.rate_limit_ms.clamp(100, 30_000),
-                            ))
-                            .await;
+                            ));
+                            if Self::until_stopped(stop, delay).await.is_none() {
+                                return Ok(RunOutcome::Stopped(items_found, items_added));
+                            }
                         }
                         Err(e) => {
                             eprintln!("Crawl error for {}: {}", url, e);
@@ -86,7 +127,11 @@ impl CrawlerBot {
                 }
             }
             _ => {
-                let (page, _) = Self::fetch_page(&config.url, false).await?;
+                let Some(page) = Self::until_stopped(stop, fetch(config.url.clone(), false)).await
+                else {
+                    return Ok(RunOutcome::Stopped(0, 0));
+                };
+                let (page, _) = page?;
                 items_found = 1;
                 let inserted = db.insert_raw_data(
                     run_id,
@@ -101,7 +146,7 @@ impl CrawlerBot {
             }
         }
 
-        Ok((items_found, items_added))
+        Ok(RunOutcome::Finished(items_found, items_added))
     }
 
     async fn fetch_page(
@@ -427,6 +472,7 @@ async fn fetch_public_html(value: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::web::bots::scheduler::BotScheduler;
     use std::cell::RefCell;
 
     tokio::task_local! {
@@ -489,5 +535,78 @@ mod tests {
                 format!("{:x}", Sha256::digest(content.as_bytes()))
             );
         }
+    }
+
+    #[tokio::test]
+    async fn stopped_crawler_drops_a_pending_fetch_and_records_the_stored_page() {
+        let db = Arc::new(Database::open(":memory:").unwrap());
+        let config = BotConfig {
+            url: "https://crawler.example/".to_owned(),
+            mode: "links_follow".to_owned(),
+            rate_limit_ms: 100,
+            ..BotConfig::default()
+        };
+        let bot = db.create_bot("Crawler", "crawler", &config).unwrap();
+        let scheduler = BotScheduler::new(db.clone());
+        let worker_db = db.clone();
+        let (entered, pending_fetch) = tokio::sync::oneshot::channel();
+        scheduler
+            .start_run(bot, move || {
+                Ok(move |run, mut stop: watch::Receiver<bool>| async move {
+                    let mut entered = Some(entered);
+                    CrawlerBot::run_with_fetch(&config, &worker_db, run, &mut stop, |url, links| {
+                        let entered = if url.ends_with("/pending") {
+                            entered.take()
+                        } else {
+                            None
+                        };
+                        async move {
+                            if let Some(entered) = entered {
+                                entered.send(()).unwrap();
+                                std::future::pending::<()>().await;
+                            }
+                            assert!(links);
+                            assert_eq!(url, "https://crawler.example/");
+                            Ok((
+                                CrawledPage {
+                                    url,
+                                    title: "First".into(),
+                                    content: "Stored fixture page".into(),
+                                    content_hash: "first".into(),
+                                },
+                                vec!["https://crawler.example/pending".into()],
+                            ))
+                        }
+                    })
+                    .await
+                })
+            })
+            .await
+            .unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(5), pending_fetch)
+            .await
+            .unwrap()
+            .unwrap();
+        scheduler.stop_bot(bot).await.unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while scheduler.is_running(bot).await {
+                tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .expect("crawler did not stop");
+
+        let runs = db.get_bot_runs(bot).unwrap();
+        assert_eq!(runs.len(), 1);
+        let run = &runs[0];
+        assert_eq!(
+            (run.status.as_str(), run.error_msg.as_deref()),
+            ("error", Some("Stopped by request"))
+        );
+        assert!(run.finished_at.is_some());
+        assert_eq!((run.items_found, run.items_added), (1, 1));
+        let pages = db.get_raw_data_by_run_id(run.id).unwrap();
+        assert_eq!(pages.len(), 1);
+        assert_eq!(pages[0].content, "Stored fixture page");
     }
 }

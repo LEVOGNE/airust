@@ -1,10 +1,26 @@
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
-use super::models::{BotConfig, RawData};
+use super::models::{BotConfig, RawData, RunOutcome};
 use crate::web::db::Database;
 
 pub struct ProcessorBot;
+
+#[cfg(test)]
+thread_local! {
+    static SOURCE_OBSERVER: std::cell::RefCell<Option<SourceObserver>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+type SourceObserver = (ObservationPoint, Box<dyn FnOnce()>);
+
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ObservationPoint {
+    Claimed,
+    StoredPair,
+}
 
 #[derive(Debug, Clone)]
 pub struct QAPair {
@@ -14,13 +30,27 @@ pub struct QAPair {
 
 impl ProcessorBot {
     pub fn process(db: &Arc<Database>, config: &BotConfig) -> Result<(i64, i64), String> {
+        Self::process_until_stopped(db, config, || false).map(RunOutcome::counts)
+    }
+
+    pub(super) fn process_until_stopped(
+        db: &Database,
+        config: &BotConfig,
+        should_stop: impl Fn() -> bool,
+    ) -> Result<RunOutcome, String> {
+        if should_stop() {
+            return Ok(RunOutcome::Stopped(0, 0));
+        }
         let Some(last) = db.last_raw_id()? else {
-            return Ok((0, 0));
+            return Ok(RunOutcome::Finished(0, 0));
         };
         let mut pending = Vec::new();
         let mut next = db.pending_page(last, |raw| pending.push(raw))?;
         let mut unchecked = next;
         while let Some(through) = unchecked {
+            if should_stop() {
+                return Ok(RunOutcome::Stopped(0, 0));
+            }
             unchecked = db.pending_page(through, |_| {})?;
         }
         let mut items_found: i64 = 0;
@@ -28,6 +58,9 @@ impl ProcessorBot {
 
         loop {
             for raw in pending.drain(..) {
+                if should_stop() {
+                    return Ok(RunOutcome::Stopped(items_found, items_added));
+                }
                 let (found, added) = Self::process_source(db, config, &raw)?;
                 items_found += found;
                 items_added += added;
@@ -36,9 +69,12 @@ impl ProcessorBot {
             let Some(through) = next else {
                 break;
             };
+            if should_stop() {
+                return Ok(RunOutcome::Stopped(items_found, items_added));
+            }
             next = db.pending_page(through, |raw| pending.push(raw))?;
         }
-        Ok((items_found, items_added))
+        Ok(RunOutcome::Finished(items_found, items_added))
     }
 
     fn process_source(
@@ -49,6 +85,8 @@ impl ProcessorBot {
         if !db.claim_raw_data(raw.id)? {
             return Ok((0, 0));
         }
+        #[cfg(test)]
+        Self::observe(ObservationPoint::Claimed);
         if Self::is_binary_content(&raw.content) {
             eprintln!("Skipping binary content for raw_data id={}", raw.id);
             return Ok((0, 0));
@@ -77,9 +115,36 @@ impl ProcessorBot {
             let hash = format!("{:x}", hasher.finalize());
             if db.store_processed_pair(raw, &pair.input, &pair.output, &hash)? {
                 added += 1;
+                #[cfg(test)]
+                Self::observe(ObservationPoint::StoredPair);
             }
         }
         Ok((found, added))
+    }
+
+    #[cfg(test)]
+    pub(super) fn observe_source(point: ObservationPoint, observer: impl FnOnce() + 'static) {
+        SOURCE_OBSERVER.with(|slot| {
+            assert!(slot
+                .borrow_mut()
+                .replace((point, Box::new(observer)))
+                .is_none());
+        });
+    }
+
+    #[cfg(test)]
+    fn observe(point: ObservationPoint) {
+        let observer = SOURCE_OBSERVER.with(|slot| {
+            let matches = slot.borrow().as_ref().is_some_and(|(at, _)| *at == point);
+            if matches {
+                slot.take()
+            } else {
+                None
+            }
+        });
+        if let Some((_, observer)) = observer {
+            observer();
+        }
     }
 
     fn is_binary_content(text: &str) -> bool {
@@ -424,6 +489,74 @@ mod pair_tests {
         let bot = db.create_bot("reader", "processor", &config).unwrap();
         let run = db.create_bot_run(bot).unwrap();
         (db, config, run)
+    }
+
+    #[test]
+    #[ignore = "manual stop latency observation"]
+    fn processor_stop_source_latency() {
+        use std::{
+            sync::mpsc,
+            time::{Duration, Instant},
+        };
+        use tokio::sync::watch;
+
+        for pair_count in [2, 64, 256] {
+            let source = (0..pair_count)
+                .map(|pair| format!("Question number {pair:04}. Answer number {pair:04}. "))
+                .collect::<String>();
+            for repetition in 1..=7 {
+                let directory = tempfile::tempdir().unwrap();
+                let db =
+                    Database::open(directory.path().join("bots.db").to_str().unwrap()).unwrap();
+                let config = BotConfig {
+                    strategy: "sentence".into(),
+                    min_length: 1,
+                    ..BotConfig::default()
+                };
+                let bot = db.create_bot("Fixture", "processor", &config).unwrap();
+                let run = db.create_bot_run(bot).unwrap();
+                let following = db
+                    .insert_raw_data(run, None, None, "Following. Later.", "following")
+                    .unwrap();
+                let claimed = db
+                    .insert_raw_data(run, None, None, &source, "claimed")
+                    .unwrap();
+                let (stop, receiver) = watch::channel(false);
+                let (entered, wait_for_claim) = mpsc::sync_channel(0);
+                let (release, wait_for_stop) = mpsc::sync_channel(0);
+                let elapsed = std::thread::scope(|scope| {
+                    let worker = scope.spawn(|| {
+                        ProcessorBot::observe_source(ObservationPoint::Claimed, move || {
+                            entered.send(()).unwrap();
+                            wait_for_stop.recv_timeout(Duration::from_secs(10)).unwrap();
+                        });
+                        let outcome = ProcessorBot::process_until_stopped(&db, &config, || {
+                            *receiver.borrow()
+                        });
+                        (Instant::now(), outcome.unwrap())
+                    });
+                    wait_for_claim
+                        .recv_timeout(Duration::from_secs(10))
+                        .unwrap();
+                    let started = Instant::now();
+                    stop.send(true).unwrap();
+                    release.send(()).unwrap();
+                    let (finished, outcome) = worker.join().unwrap();
+                    assert!(
+                        matches!(outcome, RunOutcome::Stopped(found, added) if (found, added) == (pair_count, pair_count))
+                    );
+                    finished.duration_since(started)
+                });
+                println!(
+                    "BOT_STOP_LATENCY {pair_count} {} {repetition} {}",
+                    source.len(),
+                    elapsed.as_micros()
+                );
+                let rows = statuses(&db.conn.lock().unwrap());
+                assert!(rows.contains(&(claimed, "approved".into())));
+                assert!(rows.contains(&(following, "pending".into())));
+            }
+        }
     }
 
     fn statuses(conn: &Connection) -> Vec<(i64, String)> {

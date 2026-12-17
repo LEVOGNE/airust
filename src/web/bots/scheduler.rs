@@ -1,15 +1,21 @@
 use std::collections::HashMap;
+use std::future::Future;
 use std::io::Write;
 use std::sync::Arc;
-use tokio::sync::Mutex;
-use tokio::task::JoinHandle;
+use tokio::sync::{watch, Mutex};
 
 use super::crawler::CrawlerBot;
+use super::models::RunOutcome;
 use super::processor::ProcessorBot;
 use crate::web::db::Database;
 
+struct RunningBot {
+    run_id: i64,
+    stop: watch::Sender<bool>,
+}
+
 pub struct BotScheduler {
-    running: Arc<Mutex<HashMap<i64, JoinHandle<()>>>>,
+    running: Arc<Mutex<HashMap<i64, RunningBot>>>,
     db: Arc<Database>,
 }
 
@@ -22,37 +28,54 @@ impl BotScheduler {
     }
 
     pub async fn start_bot(&self, bot_id: i64) -> Result<(), String> {
-        let bot = self
-            .db
-            .get_bot(bot_id)?
-            .ok_or_else(|| "Bot not found".to_string())?;
+        let db = self.db.clone();
+        self.start_run(bot_id, move || {
+            let bot = db
+                .get_bot(bot_id)?
+                .ok_or_else(|| "Bot not found".to_owned())?;
+            Ok(move |run_id, mut stop: watch::Receiver<bool>| async move {
+                match bot.bot_type.as_str() {
+                    "crawler" => {
+                        CrawlerBot::run_until_stopped(&bot.config, &db, run_id, &mut stop).await
+                    }
+                    "processor" => tokio::task::spawn_blocking(move || {
+                        ProcessorBot::process_until_stopped(&db, &bot.config, || *stop.borrow())
+                    })
+                    .await
+                    .map_err(|error| format!("Task error: {error}"))
+                    .and_then(|result| result),
+                    _ => Err(format!("Unknown bot type: {}", bot.bot_type)),
+                }
+            })
+        })
+        .await
+    }
 
+    pub(super) async fn start_run<Work, F>(
+        &self,
+        bot_id: i64,
+        prepare: impl FnOnce() -> Result<Work, String>,
+    ) -> Result<(), String>
+    where
+        Work: FnOnce(i64, watch::Receiver<bool>) -> F + Send + 'static,
+        F: Future<Output = Result<RunOutcome, String>> + Send + 'static,
+    {
         let mut running_guard = self.running.lock().await;
         if running_guard.contains_key(&bot_id) {
             return Err("Bot is already running".to_owned());
         }
+        let work = prepare()?;
         let run_id = self.db.create_bot_run(bot_id)?;
         let db = self.db.clone();
         let running = self.running.clone();
-        let config = bot.config.clone();
-        let bot_type = bot.bot_type.clone();
-
-        let handle = tokio::spawn(async move {
-            let result = match bot_type.as_str() {
-                "crawler" => CrawlerBot::run(&config, &db, run_id).await,
-                "processor" => {
-                    let db2 = db.clone();
-                    let config2 = config.clone();
-                    tokio::task::spawn_blocking(move || ProcessorBot::process(&db2, &config2))
-                        .await
-                        .map_err(|e| format!("Task error: {}", e))
-                        .and_then(|r| r)
+        let (stop, receiver) = watch::channel(false);
+        running_guard.insert(bot_id, RunningBot { run_id, stop });
+        drop(tokio::spawn(async move {
+            let (status, found, added, run_error) = match work(run_id, receiver).await {
+                Ok(RunOutcome::Finished(found, added)) => ("success", found, added, None),
+                Ok(RunOutcome::Stopped(found, added)) => {
+                    ("error", found, added, Some("Stopped by request".to_owned()))
                 }
-                _ => Err(format!("Unknown bot type: {}", bot_type)),
-            };
-
-            let (status, found, added, run_error) = match result {
-                Ok((found, added)) => ("success", found, added, None),
                 Err(error) => ("error", 0, 0, Some(error)),
             };
             if let Err(error) =
@@ -69,12 +92,19 @@ impl BotScheduler {
             }
 
             let mut running = running.lock().await;
-            running.remove(&bot_id);
-        });
-
-        running_guard.insert(bot_id, handle);
+            Self::remove_run(&mut running, bot_id, run_id);
+        }));
 
         Ok(())
+    }
+
+    fn remove_run(running: &mut HashMap<i64, RunningBot>, bot_id: i64, run_id: i64) {
+        if running
+            .get(&bot_id)
+            .is_some_and(|entry| entry.run_id == run_id)
+        {
+            running.remove(&bot_id);
+        }
     }
 
     fn run_error_diagnostic(error: &str) -> String {
@@ -92,6 +122,7 @@ impl BotScheduler {
             "Crawler only accepts HTML and plain text",
             "Crawler response exceeds 2 MiB",
             "Content empty after cleaning (likely binary data)",
+            "Stopped by request",
         ];
         const ERROR_CONTEXTS: &[&str] = &[
             "DNS lookup failed",
@@ -128,9 +159,9 @@ impl BotScheduler {
     }
 
     pub async fn stop_bot(&self, bot_id: i64) -> Result<(), String> {
-        let mut running = self.running.lock().await;
-        if let Some(handle) = running.remove(&bot_id) {
-            handle.abort();
+        let running = self.running.lock().await;
+        if let Some(run) = running.get(&bot_id) {
+            run.stop.send_replace(true);
             Ok(())
         } else {
             Err("Bot is not running".to_string())
@@ -152,6 +183,7 @@ impl BotScheduler {
 mod tests {
     use super::*;
     use crate::web::bots::models::{BotConfig, BotRun};
+    use crate::web::bots::processor::ObservationPoint;
     use std::io::Read;
     use std::process::{Child, Command, Stdio};
     use std::time::{Duration, Instant};
@@ -169,6 +201,10 @@ mod tests {
 
     async fn run(scheduler: &BotScheduler, bot: i64) {
         scheduler.start_bot(bot).await.unwrap();
+        wait_for_bot(scheduler, bot).await;
+    }
+
+    async fn wait_for_bot(scheduler: &BotScheduler, bot: i64) {
         tokio::time::timeout(Duration::from_secs(10), async {
             while scheduler.is_running(bot).await {
                 tokio::time::sleep(Duration::from_millis(1)).await;
@@ -177,6 +213,112 @@ mod tests {
         .await
         .expect("bot did not finish");
         assert!(scheduler.running_bot_ids().await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn stopped_processor_finishes_the_claimed_source_before_restart() {
+        let db = Arc::new(Database::open(":memory:").unwrap());
+        let config = BotConfig {
+            strategy: "sentence".into(),
+            min_length: 1,
+            ..BotConfig::default()
+        };
+        let bot = db.create_bot("Processor", "processor", &config).unwrap();
+        let seed_run = db.create_bot_run(bot).unwrap();
+        let following = db
+            .insert_raw_data(seed_run, None, None, "Third. Three.", "next")
+            .unwrap();
+        let first = db
+            .insert_raw_data(seed_run, None, None, "First. One. Second. Two.", "first")
+            .unwrap();
+        let scheduler = BotScheduler::new(db.clone());
+        let (entered, entered_fixture) = tokio::sync::oneshot::channel();
+        let (release, release_fixture) = std::sync::mpsc::channel();
+        let worker_db = db.clone();
+        scheduler
+            .start_run(bot, move || {
+                Ok(move |_, stop: watch::Receiver<bool>| async move {
+                    tokio::task::spawn_blocking(move || {
+                        ProcessorBot::observe_source(ObservationPoint::StoredPair, move || {
+                            entered.send(()).unwrap();
+                            release_fixture
+                                .recv_timeout(Duration::from_secs(10))
+                                .unwrap();
+                        });
+                        ProcessorBot::process_until_stopped(&worker_db, &config, || *stop.borrow())
+                    })
+                    .await
+                    .unwrap()
+                })
+            })
+            .await
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(5), entered_fixture)
+            .await
+            .unwrap()
+            .unwrap();
+
+        assert_eq!(db.get_approved_data().unwrap().len(), 1);
+        scheduler.stop_bot(bot).await.unwrap();
+        assert!(scheduler.is_running(bot).await);
+        assert_eq!(
+            scheduler.start_bot(bot).await.unwrap_err(),
+            "Bot is already running"
+        );
+        assert_run(
+            &db.get_bot_runs(bot).unwrap()[0],
+            2,
+            "running",
+            (0, 0),
+            None,
+        );
+
+        release.send(()).unwrap();
+        wait_for_bot(&scheduler, bot).await;
+        assert_run(
+            &db.get_bot_runs(bot).unwrap()[0],
+            2,
+            "error",
+            (2, 2),
+            Some("Stopped by request"),
+        );
+        let pairs = db.get_approved_data().unwrap();
+        assert_eq!(pairs.len(), 2);
+        assert!(pairs.iter().all(|pair| pair.raw_data_id == Some(first)));
+        let raw = db.get_raw_data_by_run_id(seed_run).unwrap();
+        assert_eq!(
+            raw.iter().find(|row| row.id == first).unwrap().status,
+            "approved"
+        );
+        assert_eq!(
+            raw.iter().find(|row| row.id == following).unwrap().status,
+            "pending"
+        );
+
+        let (first_start, second_start) =
+            tokio::join!(scheduler.start_bot(bot), scheduler.start_bot(bot));
+        assert!(first_start.is_ok());
+        assert_eq!(second_start.unwrap_err(), "Bot is already running");
+        wait_for_bot(&scheduler, bot).await;
+        let runs = db.get_bot_runs(bot).unwrap();
+        assert_eq!(runs.len(), 3);
+        assert_run(&runs[0], 3, "success", (1, 1), None);
+        assert_run(&runs[1], 2, "error", (2, 2), Some("Stopped by request"));
+        assert!(db
+            .get_approved_data()
+            .unwrap()
+            .iter()
+            .any(|pair| pair.raw_data_id == Some(following)));
+    }
+
+    #[test]
+    fn older_supervisor_cannot_remove_a_successor() {
+        let (stop, _receiver) = watch::channel(false);
+        let mut running = HashMap::from([(1, RunningBot { run_id: 3, stop })]);
+        BotScheduler::remove_run(&mut running, 1, 2);
+        assert_eq!(running[&1].run_id, 3);
+        BotScheduler::remove_run(&mut running, 1, 3);
+        assert!(running.is_empty());
     }
 
     fn assert_run(run: &BotRun, id: i64, status: &str, counts: (i64, i64), error: Option<&str>) {
