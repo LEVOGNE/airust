@@ -982,6 +982,7 @@ class TestFuzzReporting(unittest.TestCase):
         self.assertEqual((fuzz.get("init_units"), fuzz.get("done_units"), fuzz.get("search_units")), (1519, 1519, 0))
         self.assertIn("fuzz-pdf/short (pdf): corpus replay only, search budget not met", report["gaps"])
         self.assertIn("INITED=1519 DONE=1519 search=0 runtime=", text)
+        self.assertIn("including corpus loading", text)
 
     def test_search_does_not_require_new_corpus_units(self):
         code, report, text = self.run_fuzz("#7\tINITED cov: 100\n#1519\tDONE cov: 100\n")
@@ -991,15 +992,40 @@ class TestFuzzReporting(unittest.TestCase):
         self.assertEqual(report["gaps"], [])
         self.assertIn("INITED=7 DONE=1519 search=1512 runtime=", text)
 
-    def test_missing_marker_leaves_search_extent_unknown(self):
-        code, report, text = self.run_fuzz("#7\tINITED cov: 100\n")
+    def assert_unknown_search(self, marker_lines, reason):
+        code, report, text = self.run_fuzz(marker_lines)
         self.assertEqual((code, report["overall"]), (0, "passed"))
         fuzz = report["executed"][0]["fuzz"]
-        self.assertEqual(fuzz.get("init_units"), 7)
+        self.assertIsNone(fuzz.get("init_units", "absent"))
         self.assertIsNone(fuzz.get("done_units", "absent"))
         self.assertIsNone(fuzz.get("search_units", "absent"))
-        self.assertIn("fuzz-pdf/short (pdf): search extent unknown (missing or inconsistent INITED and DONE counters)", report["gaps"])
-        self.assertIn("INITED=7 DONE=unknown search=unknown runtime=", text)
+        self.assertEqual(report["gaps"], [f"fuzz-pdf/short (pdf): search extent unknown ({reason})"])
+        self.assertIn("INITED=unknown DONE=unknown search=unknown runtime=", text)
+
+    def test_missing_marker_leaves_search_extent_unknown(self):
+        self.assert_unknown_search("#7\tINITED cov: 100\n", "missing DONE marker")
+
+    def test_missing_inited_leaves_search_extent_unknown(self):
+        self.assert_unknown_search("#10 DONE cov: 100\n", "missing INITED marker")
+
+    def test_decreasing_marker_counts_leave_search_extent_unknown(self):
+        self.assert_unknown_search("#10 INITED\n#7 DONE\n", "DONE count below INITED")
+
+    def test_duplicate_inited_leaves_search_extent_unknown(self):
+        self.assert_unknown_search("#7 INITED\n#8 INITED\n#10 DONE\n", "multiple INITED markers")
+
+    def test_inited_after_done_leaves_search_extent_unknown(self):
+        self.assert_unknown_search("#10 DONE\n#7 INITED\n", "DONE precedes INITED")
+        self.assert_unknown_search("#7 INITED\n#10 DONE\n#8 INITED\n", "multiple INITED markers")
+
+    def test_duplicate_done_leaves_search_extent_unknown(self):
+        self.assert_unknown_search("#7 INITED\n#10 DONE\n#10 DONE\n", "multiple DONE markers")
+
+    def test_failed_area_with_equal_markers_has_no_replay_gap(self):
+        code, report, _ = self.run_fuzz("#7 INITED\n#7 DONE\n", exit_code=77)
+        self.assertEqual((code, report["overall"], report["executed"][0]["result"]), (1, "failed", "failed"))
+        self.assertEqual(report["executed"][0]["fuzz"]["search_units"], 0)
+        self.assertEqual(report["gaps"], [])
 
     def test_artifact_or_nonzero_exit_still_fails(self):
         for exit_code, artifact in [(0, True), (77, False)]:

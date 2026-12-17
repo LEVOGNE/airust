@@ -582,11 +582,25 @@ class FuzzRunner(CommandRunner):
             elapsed = time.monotonic() - started
         text = log_path.read_text(errors="replace")
         stats = {key: int(value) for key, value in re.findall(r"stat::(\w+):\s+(\d+)", text)}
-        markers = {marker: int(units) for units, marker in re.findall(r"^#(\d+)[ \t]+(INITED|DONE)\b", text, re.MULTILINE)}
-        init_units, done_units = markers.get("INITED"), markers.get("DONE")
-        search_units = (done_units - init_units
-                        if init_units is not None and done_units is not None and done_units >= init_units
-                        else None)
+        markers = re.findall(r"^#(\d+)[ \t]+(INITED|DONE)\b", text, re.MULTILINE)
+        labels = [label for _, label in markers]
+        marker_issues = []
+        for label in ("INITED", "DONE"):
+            count = labels.count(label)
+            if count == 0:
+                marker_issues.append(f"missing {label} marker")
+            elif count > 1:
+                marker_issues.append(f"multiple {label} markers")
+        init_units = done_units = search_units = None
+        if not marker_issues:
+            if labels != ["INITED", "DONE"]:
+                marker_issues.append("DONE precedes INITED")
+            else:
+                init, done = (int(units) for units, _ in markers)
+                if done < init:
+                    marker_issues.append("DONE count below INITED")
+                else:
+                    init_units, done_units, search_units = init, done, done - init
         found = sorted(str(path) for path in artifacts.iterdir() if path.is_file())
         if not found:
             artifacts.rmdir()
@@ -602,6 +616,7 @@ class FuzzRunner(CommandRunner):
         else:
             verdict = "crash or failure; artifacts retained" if found else "fuzz run did not complete"
         return {"result": result, "exit_code": code, "commands": [build, run],
+                "fuzz_marker_issue": ", ".join(marker_issues),
                 "fuzz": {"seed": seed, "seconds": round(elapsed, 1), "executed_units": stats.get("number_of_executed_units"),
                          "init_units": init_units, "done_units": done_units, "search_units": search_units,
                          "peak_rss_mb": stats.get("peak_rss_mb"), "corpus_files_before": before,
@@ -666,7 +681,7 @@ class Report:
             if "search_units" in fuzz:
                 fields = (("INITED", "init_units"), ("DONE", "done_units"), ("search", "search_units"))
                 units = " ".join(f"{label}={fuzz[key] if fuzz[key] is not None else 'unknown'}" for label, key in fields)
-                extra += f" [{units} runtime={fuzz['seconds']:.1f}s]"
+                extra += f" [{units} runtime={fuzz['seconds']:.1f}s including corpus loading]"
             counts = f" tests={item['tests']}" if item.get("tests") else ""
             lines.append(f"  EXECUTED  {item['key']:<32} {item['result']:<11} {item['duration_seconds']:>8.1f}s{counts}{extra} ({item['reason']})")
         for item in self.reused:
@@ -844,10 +859,10 @@ class Controller:
         fuzz = outcome.get("fuzz", {})
         if "search_units" in fuzz:
             area = f"{config.key} ({config.area.fuzz['target']})"
-            if fuzz["search_units"] == 0:
+            if fuzz["search_units"] == 0 and outcome["result"] == PASSED:
                 report.gaps.append(f"{area}: corpus replay only, search budget not met")
             elif fuzz["search_units"] is None:
-                report.gaps.append(f"{area}: search extent unknown (missing or inconsistent INITED and DONE counters)")
+                report.gaps.append(f"{area}: search extent unknown ({outcome['fuzz_marker_issue']})")
         if interruption is not None:
             raise interruption
         return outcome["result"]
@@ -1171,7 +1186,7 @@ class Controller:
         for note in store.notes:
             print("note:", note)
         for row in rows:
-            fuzz = f" fuzz={row['fuzz_seconds_total']}s" if row["fuzz_seconds_total"] else ""
+            fuzz = f" fuzz={row['fuzz_seconds_total']}s total including corpus loading" if row["fuzz_seconds_total"] else ""
             print(f"{row['key']:<32} {row['last_result']:<11} success={row['last_success'] or '-':<26} due={row['next_due']}{fuzz}")
         return 0
 
