@@ -582,15 +582,28 @@ class FuzzRunner(CommandRunner):
             elapsed = time.monotonic() - started
         text = log_path.read_text(errors="replace")
         stats = {key: int(value) for key, value in re.findall(r"stat::(\w+):\s+(\d+)", text)}
+        markers = {marker: int(units) for units, marker in re.findall(r"^#(\d+)[ \t]+(INITED|DONE)\b", text, re.MULTILINE)}
+        init_units, done_units = markers.get("INITED"), markers.get("DONE")
+        search_units = (done_units - init_units
+                        if init_units is not None and done_units is not None and done_units >= init_units
+                        else None)
         found = sorted(str(path) for path in artifacts.iterdir() if path.is_file())
         if not found:
             artifacts.rmdir()
         if result == PASSED and (found or stats.get("number_of_executed_units", 0) == 0):
             result = FAILED
-        verdict = ("no crash found within the search budget (not a correctness proof)" if result == PASSED
-                   else "crash or failure; artifacts retained" if found else "fuzz run did not complete")
+        if result == PASSED:
+            if search_units == 0:
+                verdict = "corpus replay completed without a crash"
+            elif search_units is None:
+                verdict = "no crash found; search extent unknown"
+            else:
+                verdict = "no crash found within the search budget (not a correctness proof)"
+        else:
+            verdict = "crash or failure; artifacts retained" if found else "fuzz run did not complete"
         return {"result": result, "exit_code": code, "commands": [build, run],
                 "fuzz": {"seed": seed, "seconds": round(elapsed, 1), "executed_units": stats.get("number_of_executed_units"),
+                         "init_units": init_units, "done_units": done_units, "search_units": search_units,
                          "peak_rss_mb": stats.get("peak_rss_mb"), "corpus_files_before": before,
                          "corpus_files_after": len(list(corpus.iterdir())), "artifacts": found, "verdict": verdict}}
 
@@ -648,7 +661,12 @@ class Report:
         for note in self.notes:
             lines.append(f"  note: {note}")
         for item in self.executed:
-            extra = f" [{item['fuzz']['verdict']}]" if item.get("fuzz") and "verdict" in item["fuzz"] else ""
+            fuzz = item.get("fuzz") or {}
+            extra = f" [{fuzz['verdict']}]" if "verdict" in fuzz else ""
+            if "search_units" in fuzz:
+                fields = (("INITED", "init_units"), ("DONE", "done_units"), ("search", "search_units"))
+                units = " ".join(f"{label}={fuzz[key] if fuzz[key] is not None else 'unknown'}" for label, key in fields)
+                extra += f" [{units} runtime={fuzz['seconds']:.1f}s]"
             counts = f" tests={item['tests']}" if item.get("tests") else ""
             lines.append(f"  EXECUTED  {item['key']:<32} {item['result']:<11} {item['duration_seconds']:>8.1f}s{counts}{extra} ({item['reason']})")
         for item in self.reused:
@@ -823,6 +841,13 @@ class Controller:
         report.executed.append({"key": config.key, "result": outcome["result"], "duration_seconds": record["duration_seconds"],
                                 "reason": execution.reason, "log": str(log_path), "tests": tests if tests["passed"] or tests["failed"] else None,
                                 **({"fuzz": record["fuzz"]} if "fuzz" in record else {}), **({"guard": record["guard"]} if "guard" in record else {})})
+        fuzz = outcome.get("fuzz", {})
+        if "search_units" in fuzz:
+            area = f"{config.key} ({config.area.fuzz['target']})"
+            if fuzz["search_units"] == 0:
+                report.gaps.append(f"{area}: corpus replay only, search budget not met")
+            elif fuzz["search_units"] is None:
+                report.gaps.append(f"{area}: search extent unknown (missing or inconsistent INITED and DONE counters)")
         if interruption is not None:
             raise interruption
         return outcome["result"]

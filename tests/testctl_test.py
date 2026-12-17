@@ -951,6 +951,64 @@ class TestControllerAborts(unittest.TestCase):
         self.assertNotIn("quick", status["baselines"])
 
 
+class TestFuzzReporting(unittest.TestCase):
+    def run_fuzz(self, marker_lines, exit_code=0, artifact=False):
+        with tempfile.TemporaryDirectory() as directory:
+            box = Sandbox(directory)
+            box.area("fuzz-pdf", ["a/**"], {"short": Sandbox.config([], deterministic=False, fuzz_seconds=60)},
+                     kind="fuzz", profiles=("nightly", "full"))
+            box.areas[-1]["fuzz"] = {"target": "pdf", "features": ["pdf"], "seeds": None, "max_len": 8192}
+            box.commit()
+
+            def spawn(command, cwd, env, log, deadline):
+                if command[0] == "cargo":
+                    return testctl.PASSED, 0
+                log.write((marker_lines + "stat::number_of_executed_units: 1519\n"
+                           "stat::new_units_added: 0\n").encode())
+                if artifact:
+                    prefix = next(arg.split("=", 1)[1] for arg in command if arg.startswith("-artifact_prefix="))
+                    (Path(prefix) / "crash-fixture").write_bytes(b"fixture")
+                return (testctl.PASSED if exit_code == 0 else testctl.FAILED), exit_code
+
+            with mock.patch.object(testctl.Tools, "versions", return_value=({}, [])), \
+                 mock.patch.object(testctl.Tools, "sysroot", return_value=None), \
+                 mock.patch.object(testctl.FuzzRunner, "spawn", side_effect=spawn):
+                return box.run("quick", candidate=True)
+
+    def test_corpus_replay_sets_gap_without_failing_quick(self):
+        code, report, text = self.run_fuzz("#1519\tINITED cov: 100\n#1519\tDONE cov: 100\n")
+        self.assertEqual((code, report["overall"], report["executed"][0]["result"]), (0, "passed", "passed"))
+        fuzz = report["executed"][0]["fuzz"]
+        self.assertEqual((fuzz.get("init_units"), fuzz.get("done_units"), fuzz.get("search_units")), (1519, 1519, 0))
+        self.assertIn("fuzz-pdf/short (pdf): corpus replay only, search budget not met", report["gaps"])
+        self.assertIn("INITED=1519 DONE=1519 search=0 runtime=", text)
+
+    def test_search_does_not_require_new_corpus_units(self):
+        code, report, text = self.run_fuzz("#7\tINITED cov: 100\n#1519\tDONE cov: 100\n")
+        self.assertEqual((code, report["overall"]), (0, "passed"))
+        fuzz = report["executed"][0]["fuzz"]
+        self.assertEqual((fuzz.get("init_units"), fuzz.get("done_units"), fuzz.get("search_units")), (7, 1519, 1512))
+        self.assertEqual(report["gaps"], [])
+        self.assertIn("INITED=7 DONE=1519 search=1512 runtime=", text)
+
+    def test_missing_marker_leaves_search_extent_unknown(self):
+        code, report, text = self.run_fuzz("#7\tINITED cov: 100\n")
+        self.assertEqual((code, report["overall"]), (0, "passed"))
+        fuzz = report["executed"][0]["fuzz"]
+        self.assertEqual(fuzz.get("init_units"), 7)
+        self.assertIsNone(fuzz.get("done_units", "absent"))
+        self.assertIsNone(fuzz.get("search_units", "absent"))
+        self.assertIn("fuzz-pdf/short (pdf): search extent unknown (missing or inconsistent INITED and DONE counters)", report["gaps"])
+        self.assertIn("INITED=7 DONE=unknown search=unknown runtime=", text)
+
+    def test_artifact_or_nonzero_exit_still_fails(self):
+        for exit_code, artifact in [(0, True), (77, False)]:
+            with self.subTest(exit_code=exit_code, artifact=artifact):
+                code, report, _ = self.run_fuzz("#7\tINITED cov: 100\n#1519\tDONE cov: 100\n", exit_code, artifact)
+                self.assertEqual((code, report["overall"], report["executed"][0]["result"]), (1, "failed", "failed"))
+                self.assertEqual(bool(report["executed"][0]["fuzz"]["artifacts"]), artifact)
+
+
 class TestRepositoryPlan(unittest.TestCase):
     def test_backend_source_triggers_pdf_short_and_invalidates_its_inputs(self):
         plan = testctl.Plan(ROOT / "docs" / "testplan.json")
