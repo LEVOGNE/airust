@@ -54,7 +54,7 @@ For `BIN WEG <duration>` sessions run `full`, then `nightly --budget-minutes <re
 - A missing or damaged status file preserves the damaged copy and reuses nothing, so the broad quick suite runs.
 - Missing tools (nightly, Miri, a pinned toolchain) are reported as **unavailable** gaps; the run fails.
 - A test area that executes zero tests is a failure (filter/target mismatch guard).
-- Bounded fuzzing reports "no crash found within the search budget", never correctness. Cumulative fuzz seconds are recorded per target and per fingerprint.
+- Bounded fuzzing reports "no crash found within the search budget", never correctness. A short fuzz run is credited as a search only if its area log shows a final execution count above the count at `INITED`; equal counts mean corpus replay only, and counters that cannot be verified mean an unverified search. The control prints the same text in both cases. The short PDF area (`fuzz-pdf/short`, nominally 60 s) is a corpus replay, because loading its seeds takes longer than its budget; PDF search is recorded under the deep configuration. Cumulative fuzz seconds are recorded per target and per fingerprint.
 
 ## Run status and logs
 
