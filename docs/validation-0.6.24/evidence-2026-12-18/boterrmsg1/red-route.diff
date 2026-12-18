@@ -1,0 +1,24 @@
+--- src/web/bots/routes.rs	2026-12-18 15:06:19.038011482 +0100
++++ <repo>/local-lab/opt-BOTERRMSG1/rot-route/src/web/bots/routes.rs	2026-12-18 15:08:01.668998759 +0100
+@@ -1,5 +1,4 @@
+ use super::models::BotConfig;
+-use super::scheduler::BotScheduler;
+ use super::vectordb::VectorDB;
+ use crate::web::state::SharedState;
+ use axum::extract::{Path, State};
+@@ -144,14 +143,9 @@
+     Path(id): Path<i64>,
+ ) -> Result<Json<Vec<super::models::BotRun>>, (StatusCode, String)> {
+     let s = state.read().await;
+-    let mut runs =
++    let runs =
+         s.db.get_bot_runs(id)
+             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+-    for run in &mut runs {
+-        if let Some(error) = &mut run.error_msg {
+-            *error = BotScheduler::run_error_diagnostic(error);
+-        }
+-    }
+     Ok(Json(runs))
+ }
+ 

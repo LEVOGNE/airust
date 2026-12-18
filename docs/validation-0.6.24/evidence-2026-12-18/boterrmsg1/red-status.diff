@@ -1,0 +1,11 @@
+--- src/web/bots/scheduler.rs	2026-12-18 15:07:58.834692226 +0100
++++ <repo>/local-lab/opt-BOTERRMSG1/rot-status/src/web/bots/scheduler.rs	2026-12-18 15:08:01.669148899 +0100
+@@ -158,7 +158,7 @@
+                     .get(..3)
+                     .and_then(|code| StatusCode::from_bytes(code).ok());
+                 if let Some(status) = status.filter(|status| {
+-                    status_text == status.as_str() || status_text == status.to_string()
++                    status_text == status.as_str() || status_text.starts_with(&status.to_string())
+                 }) {
+                     return format!("{HTTP_CONTEXT} ({})", status.as_str());
+                 }

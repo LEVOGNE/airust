@@ -1,0 +1,11 @@
+--- src/web/bots/scheduler.rs	2026-12-18 15:07:58.834692226 +0100
++++ <repo>/local-lab/opt-BOTERRMSG1/rot-scheduler/src/web/bots/scheduler.rs	2026-12-18 15:08:01.668579326 +0100
+@@ -80,7 +80,7 @@
+                 Ok(RunOutcome::Stopped(found, added)) => {
+                     ("error", found, added, Some("Stopped by request".to_owned()))
+                 }
+-                Err(error) => ("error", 0, 0, Some(Self::run_error_diagnostic(&error))),
++                Err(error) => ("error", 0, 0, Some(error)),
+             };
+             if let Err(error) =
+                 db.finish_bot_run_checked(run_id, status, found, added, run_error.as_deref())

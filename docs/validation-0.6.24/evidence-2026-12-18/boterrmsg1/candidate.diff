@@ -1,0 +1,285 @@
+diff --git a/src/web/bots/routes.rs b/src/web/bots/routes.rs
+index 0c25597..123c74b 100644
+--- a/src/web/bots/routes.rs
++++ b/src/web/bots/routes.rs
+@@ -1,4 +1,5 @@
+ use super::models::BotConfig;
++use super::scheduler::BotScheduler;
+ use super::vectordb::VectorDB;
+ use crate::web::state::SharedState;
+ use axum::extract::{Path, State};
+@@ -143,9 +144,14 @@ pub async fn get_bot_runs(
+     Path(id): Path<i64>,
+ ) -> Result<Json<Vec<super::models::BotRun>>, (StatusCode, String)> {
+     let s = state.read().await;
+-    let runs =
++    let mut runs =
+         s.db.get_bot_runs(id)
+             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
++    for run in &mut runs {
++        if let Some(error) = &mut run.error_msg {
++            *error = BotScheduler::run_error_diagnostic(error);
++        }
++    }
+     Ok(Json(runs))
+ }
+ 
+diff --git a/src/web/bots/scheduler.rs b/src/web/bots/scheduler.rs
+index 6fd9ddc..a881707 100644
+--- a/src/web/bots/scheduler.rs
++++ b/src/web/bots/scheduler.rs
+@@ -1,3 +1,4 @@
++use axum::http::StatusCode;
+ use std::collections::HashMap;
+ use std::future::Future;
+ use std::io::Write;
+@@ -79,14 +80,14 @@ impl BotScheduler {
+                 Ok(RunOutcome::Stopped(found, added)) => {
+                     ("error", found, added, Some("Stopped by request".to_owned()))
+                 }
+-                Err(error) => ("error", 0, 0, Some(error)),
++                Err(error) => ("error", 0, 0, Some(Self::run_error_diagnostic(&error))),
+             };
+             if let Err(error) =
+                 db.finish_bot_run_checked(run_id, status, found, added, run_error.as_deref())
+             {
+-                let run_detail = run_error.as_deref().map_or_else(String::new, |error| {
+-                    format!(", run error: {}", Self::run_error_diagnostic(error))
+-                });
++                let run_detail = run_error
++                    .as_deref()
++                    .map_or_else(String::new, |error| format!(", run error: {error}"));
+                 let _ = writeln!(
+                     std::io::stderr(),
+                     "Bot {bot_id} run {run_id} could not record status {status}: {}{run_detail}",
+@@ -110,8 +111,9 @@ impl BotScheduler {
+         }
+     }
+ 
+-    fn run_error_diagnostic(error: &str) -> String {
++    pub(super) fn run_error_diagnostic(error: &str) -> String {
+         const MAX_CHARS: usize = 128;
++        const HTTP_CONTEXT: &str = "Crawler requires a successful response; redirects are disabled";
+         const FIXED_MESSAGES: &[&str] = &[
+             "Crawler depth is limited to 5",
+             "Crawler URL must be an absolute HTTP or HTTPS URL",
+@@ -126,18 +128,19 @@ impl BotScheduler {
+             "Crawler response exceeds 2 MiB",
+             "Content empty after cleaning (likely binary data)",
+             "Stopped by request",
++            "Task error: bot work did not complete",
+         ];
+         const ERROR_CONTEXTS: &[&str] = &[
+             "DNS lookup failed",
+             "Client error",
+             "Fetch error",
+             "Read error",
+-            "Crawler requires a successful response; redirects are disabled",
+             "Task error",
+             "Unknown bot type",
+             "Lock error",
+             "Query error",
+             "Row error",
++            "Hash check error",
+             "Insert raw data error",
+             "Approve error",
+             "Insert approved data error",
+@@ -145,6 +148,23 @@ impl BotScheduler {
+             "Pair rollback error",
+             "Pair commit error",
+         ];
++        if let Some(suffix) = error.strip_prefix(HTTP_CONTEXT) {
++            if let Some(status_text) = suffix
++                .strip_prefix(" (")
++                .and_then(|text| text.strip_suffix(')'))
++            {
++                let status = status_text
++                    .as_bytes()
++                    .get(..3)
++                    .and_then(|code| StatusCode::from_bytes(code).ok());
++                if let Some(status) = status.filter(|status| {
++                    status_text == status.as_str() || status_text == status.to_string()
++                }) {
++                    return format!("{HTTP_CONTEXT} ({})", status.as_str());
++                }
++            }
++            return "details omitted".to_owned();
++        }
+         let message = if FIXED_MESSAGES.contains(&error) {
+             error
+         } else {
+@@ -152,9 +172,9 @@ impl BotScheduler {
+                 .iter()
+                 .copied()
+                 .find(|context| {
+-                    error
+-                        .strip_prefix(context)
+-                        .is_some_and(|suffix| suffix.starts_with(": ") || suffix.starts_with(" ("))
++                    error.strip_prefix(context).is_some_and(|suffix| {
++                        suffix.is_empty() || suffix.starts_with(": ") || suffix.starts_with(" (")
++                    })
+                 })
+                 .unwrap_or("details omitted")
+         };
+@@ -352,6 +372,86 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn bot_error_diagnostic_accepts_only_exact_http_statuses() {
++        let context = "Crawler requires a successful response; redirects are disabled";
++        for (input, expected) in [
++            ("404 Not Found", "404"),
++            ("403 Forbidden", "403"),
++            ("500 Internal Server Error", "500"),
++            ("599 <unknown status code>", "599"),
++            ("404", "404"),
++        ] {
++            let safe = BotScheduler::run_error_diagnostic(&format!("{context} ({input})"));
++            assert_eq!(safe, format!("{context} ({expected})"));
++            assert_eq!(BotScheduler::run_error_diagnostic(&safe), safe);
++        }
++        for input in ["099", "4040", "é04", "404 Not Found extra", "404 ", "404 X"] {
++            let safe = BotScheduler::run_error_diagnostic(&format!("{context} ({input})"));
++            assert_eq!(safe, "details omitted", "{input}");
++            assert_eq!(BotScheduler::run_error_diagnostic(&safe), safe);
++        }
++        assert_eq!(
++            BotScheduler::run_error_diagnostic(&format!("{context} (404) extra")),
++            "details omitted"
++        );
++    }
++
++    #[tokio::test]
++    async fn bot_scheduler_persists_only_safe_run_errors() {
++        let db = Arc::new(Database::open(":memory:").unwrap());
++        let scheduler = BotScheduler::new(db.clone());
++        let processor = db
++            .create_bot("Processor", "processor", &BotConfig::default())
++            .unwrap();
++        let source = db.create_bot_run(processor).unwrap();
++        db.insert_raw_data(source, None, None, "First. Second.", "seed")
++            .unwrap();
++        db.conn
++            .lock()
++            .unwrap()
++            .execute_batch(
++                "CREATE TEMP TRIGGER fail_approve BEFORE UPDATE ON raw_data
++                 BEGIN SELECT RAISE(ABORT, '/private/fixture.sqlite'); END;",
++            )
++            .unwrap();
++        run(&scheduler, processor).await;
++        assert_run(
++            &db.get_bot_runs(processor).unwrap()[0],
++            2,
++            "error",
++            (0, 0),
++            Some("Approve error"),
++        );
++        scheduler
++            .start_run(processor, || {
++                Ok(|_, _| async {
++                    Err("Fetch error: https://example.invalid/path?secret=fixture".into())
++                })
++            })
++            .await
++            .unwrap();
++        wait_for_bot(&scheduler, processor).await;
++        assert_run(
++            &db.get_bot_runs(processor).unwrap()[0],
++            3,
++            "error",
++            (0, 0),
++            Some("Fetch error"),
++        );
++        let unknown = db
++            .create_bot("Unknown", "<fixture>", &BotConfig::default())
++            .unwrap();
++        run(&scheduler, unknown).await;
++        assert_run(
++            &db.get_bot_runs(unknown).unwrap()[0],
++            4,
++            "error",
++            (0, 0),
++            Some("Unknown bot type"),
++        );
++    }
++
+     #[test]
+     fn older_supervisor_cannot_remove_a_successor() {
+         let (stop, _receiver) = watch::channel(false);
+diff --git a/src/web/mod.rs b/src/web/mod.rs
+index de8c7c4..1cbaf0a 100644
+--- a/src/web/mod.rs
++++ b/src/web/mod.rs
+@@ -483,6 +483,70 @@ mod router_tests {
+         router_response(app, request.body(Body::empty()).unwrap()).await
+     }
+ 
++    #[tokio::test]
++    async fn bot_runs_project_legacy_errors_without_rewriting_rows() {
++        use bots::models::BotConfig;
++
++        let (_directory, state) = state::AppState::for_tests(&["example"]);
++        let db = state.read().await.db.clone();
++        let bot = db
++            .create_bot("Crawler", "crawler", &BotConfig::default())
++            .unwrap();
++        let cases = [
++            (Some("Fetch error: https://example.invalid/path?secret=fixture"), Some("Fetch error")),
++            (Some("Hash check error: /private/fixture.sqlite"), Some("Hash check error")),
++            (Some("<fixture>"), Some("details omitted")),
++            (Some("Stopped by request"), Some("Stopped by request")),
++            (Some("Task error: bot work did not complete"), Some("Task error: bot work did not complete")),
++            (
++                Some("Crawler requires a successful response; redirects are disabled (404 Not Found)"),
++                Some("Crawler requires a successful response; redirects are disabled (404)"),
++            ),
++            (None, None),
++        ];
++        for (raw, _) in cases {
++            let run = db.create_bot_run(bot).unwrap();
++            db.finish_bot_run(
++                run,
++                if raw.is_some() { "error" } else { "success" },
++                7,
++                3,
++                raw,
++            )
++            .unwrap();
++        }
++        let runs = db.get_bot_runs(bot).unwrap();
++        let mut expected = serde_json::to_value(runs).unwrap();
++        for (run, (raw, safe)) in expected
++            .as_array_mut()
++            .unwrap()
++            .iter_mut()
++            .zip(cases.into_iter().rev())
++        {
++            assert_eq!(run["error_msg"], serde_json::json!(raw));
++            run["error_msg"] = serde_json::json!(safe);
++        }
++        let request = Request::get(format!("/api/bots/{bot}/runs"))
++            .header(header::HOST, "localhost:7070")
++            .body(Body::empty())
++            .unwrap();
++        let response = router_response(protected_router(state, None), request).await;
++        assert_eq!(response.status(), StatusCode::OK);
++        let body = to_bytes(response.into_body(), 4096).await.unwrap();
++        assert_eq!(
++            serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
++            expected
++        );
++        for (run, (raw, _)) in db
++            .get_bot_runs(bot)
++            .unwrap()
++            .iter()
++            .zip(cases.into_iter().rev())
++        {
++            assert_eq!(run.error_msg.as_deref(), raw);
++        }
++    }
++
+     fn protected_router(state: SharedState, token: Option<&str>) -> axum::Router {
+         let security = security::SecurityConfig::new(
+             "127.0.0.1".parse().unwrap(),

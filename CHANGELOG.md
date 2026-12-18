@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.24 — unreleased
+
+In preparation; details in the [validation record](docs/validation-0.6.24/README.md).
+
+- **Web terminal bots: run errors are stored and served without raw details (`bots`).** The error text of a failed bot run in `bot_runs.error_msg` and in `GET /api/bots/:id/runs` could contain raw details such as a fetched URL with its query. Newly stored runs and the HTTP answer now carry a fixed text, a known context such as `Fetch error`, or `details omitted`; a failed HTTP status stays visible as its number. Rows stored by earlier versions are unchanged on disk and are served without their details. The raw text of new runs is no longer stored.
+
 ## 0.6.23 — unreleased
 
 Content frozen; details in the [validation record](docs/validation-0.6.23/README.md).
