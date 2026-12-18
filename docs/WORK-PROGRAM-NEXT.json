@@ -1398,7 +1398,7 @@
       "priority": "P3",
       "category": 2,
       "name": "Three unsafe hits in the PDF backend outside the Miri groups",
-      "status": "read_and_set_aside",
+      "status": "named_boundary_not_scheduled",
       "source": "Read-only comparison by the analysis agent on 9181252 (2026-12-13), no build or Miri run; the feature binding was re-read by the lead developer.",
       "findings": [
         "document.rs: the only hit is an unsafe block inside a #[cfg(test)] unit test; the backend has [lib] test = false, so the test does not run. The productive extraction is covered by the backend regression tests and the PDF fuzz target.",
@@ -1411,7 +1411,14 @@
       "optional": "Teach the detector #[cfg(test)] so that the document.rs hit is named as test-only; low priority.",
       "documented": "docs/SUPPORT.md and docs/PDF-MAINTENANCE.md say that the two features contain unsafe code no check executes and that AIRust neither uses nor supports them (2026-12-13).",
       "open": "The backend's own README says that tests are maintained for the default configuration but does not name the unchecked unsafe code of the two features. It is part of the backend crate 0.3.6, whose content is checked and waits for publication; the sentence goes into the next backend version.",
-      "also_corrected": "docs/PDF-MAINTENANCE.md still named the pin 0.3.5; the crate pins 0.3.6 since 0.6.12. Corrected on work-0.6.21 only; the documents of 0.6.12 to 0.6.20 keep the old sentence."
+      "also_corrected": "docs/PDF-MAINTENANCE.md still named the pin 0.3.5; the crate pins 0.3.6 since 0.6.12. Corrected on work-0.6.21 only; the documents of 0.6.12 to 0.6.20 keep the old sentence.",
+      "decision_2026-12-18": "PDFMIRI1: named boundary, not scheduled. The three reported files are test-only (document.rs) or behind the unsupported backend features c-api and rendering. Reopen only if one of these features enters the support scope; then a separate backend Miri group with its own manifest, an explicit feature and proof that the named tests ran. Decided by the lead developer in the review thread after a reading check on 251a6da; no code change, no new Miri group, the 22 release keys stay.",
+      "reading_check_2026-12-18": [
+        "document.rs: the only unsafe block stands in a test module whose unit-test target is disabled in the backend and which would need c-api; no executed product path.",
+        "ffi.rs: Rust bodies with extern \"C\" (raw pointers, out parameters, releases), only with c-api. Checkable under Miri in principle through direct Rust calls; whether that runs with the pinned nightly is unchecked. Real foreign-language callers and dynamic linking would stay outside even then.",
+        "rendering/text_rasterizer.rs: no FFI; CachedFace extends two borrowed font references to 'static and promises Send/Sync, only with rendering. A targeted test on the real CachedFace would be the most rewarding first step if rendering is ever supported."
+      ],
+      "notes": "The gap message of the test control stays as it is: a more exact message would be a controller change without a gain in checking and would let every stored success lapse again. Assigning a file to a Miri group is no evidence of coverage: only tests that ran under Miri and reached the unsafe code are."
     },
     {
       "id": "CTLFOCUS1",
