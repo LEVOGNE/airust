@@ -1,0 +1,1853 @@
+
+$ cargo test --workspace --all-features --locked
+   Compiling smallvec v1.16.5
+   Compiling libc v0.2.191
+   Compiling log v0.4.35
+   Compiling serde_core v1.0.229
+   Compiling bytes v1.12.1
+   Compiling typenum v1.20.1
+   Compiling pin-project-lite v0.2.19
+   Compiling futures-core v0.3.34
+   Compiling zerocopy v0.8.63
+   Compiling stable_deref_trait v1.2.1
+   Compiling futures-sink v0.3.34
+   Compiling futures-channel v0.3.34
+   Compiling slab v0.4.12
+   Compiling parking_lot_core v0.9.12
+   Compiling futures-io v0.3.34
+   Compiling parking_lot v0.12.5
+   Compiling futures-task v0.3.34
+   Compiling futures-util v0.3.34
+   Compiling zerofrom v0.1.8
+   Compiling serde v1.0.229
+   Compiling yoke v0.8.4
+   Compiling indexmap v2.14.2
+   Compiling errno v0.3.15
+   Compiling signal-hook-registry v1.4.8
+   Compiling mio v1.2.5
+   Compiling socket2 v0.6.5
+   Compiling http v1.5.0
+   Compiling tokio v1.54.1
+   Compiling zerovec v0.11.9
+   Compiling serde_json v1.0.154
+   Compiling hybrid-array v0.4.15
+   Compiling rand_core v0.10.1
+   Compiling crossbeam-utils v0.8.23
+   Compiling tracing-core v0.1.36
+   Compiling simd-adler32 v0.3.10
+   Compiling tracing v0.1.44
+   Compiling crossbeam-epoch v0.9.21
+   Compiling getrandom v0.4.3
+   Compiling thiserror v2.0.21
+   Compiling crossbeam-deque v0.8.8
+   Compiling getrandom v0.3.4
+   Compiling tinystr v0.8.5
+   Compiling ppv-lite86 v0.2.21
+   Compiling adler2 v2.0.1
+   Compiling writeable v0.6.4
+   Compiling utf_types v1.0.0
+   Compiling either v1.19.0
+   Compiling litemap v0.8.3
+   Compiling utf8_iter v1.1.0
+   Compiling rayon-core v1.13.0
+   Compiling generic-array v0.14.7
+   Compiling icu_locale_core v2.4.0
+   Compiling crc32fast v1.5.5
+   Compiling httparse v1.10.1
+   Compiling crypto-common v0.2.2
+   Compiling zerotrie v0.2.5
+   Compiling potential_utf v0.1.6
+   Compiling http-body v1.1.0
+   Compiling bytemuck v1.25.2
+   Compiling phf v0.14.0
+   Compiling icu_collections v2.4.0
+   Compiling tokio-util v0.7.20
+   Compiling icu_provider v2.4.0
+   Compiling rayon v1.12.0
+   Compiling miniz_oxide v0.9.1
+   Compiling new_debug_unreachable v1.0.6
+   Compiling zlib-rs v0.6.8
+   Compiling tower-service v0.3.3
+   Compiling byteorder v1.5.0
+   Compiling cpufeatures v0.3.1
+   Compiling thiserror v1.0.69
+   Compiling icu_normalizer_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling crypto-common v0.1.7
+   Compiling block-buffer v0.10.4
+   Compiling getrandom v0.2.17
+   Compiling arrayvec v0.7.8
+   Compiling atomic-waker v1.1.2
+   Compiling ryu v1.0.23
+   Compiling utf8parse v0.2.2
+   Compiling foreign-types-shared v0.1.1
+   Compiling precomputed-hash v0.1.1
+   Compiling simdutf8 v0.1.5
+   Compiling core_detect v1.0.0
+   Compiling try-lock v0.2.5
+   Compiling encoding_rs v0.8.44
+   Compiling want v0.3.2
+   Compiling foreign-types v0.3.2
+   Compiling anstyle-parse v1.0.0
+   Compiling h2 v0.4.20
+   Compiling rand_core v0.6.4
+   Compiling ref-cast v1.0.27
+   Compiling zeroize v1.9.1
+   Compiling digest v0.10.7
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling ahash v0.8.12
+   Compiling font-types v0.11.3
+   Compiling openssl-sys v0.9.118
+   Compiling form_urlencoded v1.2.3
+   Compiling block-padding v0.4.2
+   Compiling block-buffer v0.12.1
+   Compiling sync_wrapper v1.0.2
+   Compiling base64 v0.23.1
+   Compiling jiff-core v0.1.8
+   Compiling flate2 v1.1.11
+   Compiling const-oid v0.10.3
+   Compiling colorchoice v1.0.5
+   Compiling tower-layer v0.3.3
+   Compiling anstyle v1.0.14
+   Compiling anstyle-query v1.1.5
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling httpdate v1.0.3
+   Compiling anstream v1.0.0
+   Compiling jiff v0.2.46
+   Compiling hyper v1.12.0
+   Compiling digest v0.11.3
+   Compiling openssl v0.10.82
+   Compiling inout v0.2.6
+   Compiling read-fonts v0.39.2
+   Compiling idna_adapter v1.2.2
+   Compiling rand_chacha v0.3.1
+   Compiling string_cache v0.11.0
+   Compiling polycool v0.4.0
+   Compiling http-body-util v0.1.5
+   Compiling env_filter v2.0.0
+   Compiling rand_core v0.9.5
+   Compiling ipnet v2.12.2
+   Compiling iana-time-zone v0.1.65
+   Compiling minimal-lexical v0.2.1
+   Compiling zune-core v0.5.3
+   Compiling bumpalo v3.20.4
+   Compiling rawpointer v0.2.1
+   Compiling alloc-no-stdlib v3.0.0
+   Compiling mime v0.3.18
+   Compiling openssl-probe v0.2.2
+   Compiling dtoa v1.0.11
+   Compiling rustc-hash v2.1.3
+   Compiling same-file v1.0.6
+   Compiling dtoa-short v0.3.5
+   Compiling native-tls v0.2.18
+   Compiling walkdir v2.5.0
+   Compiling alloc-stdlib v0.3.0
+   Compiling matrixmultiply v0.3.11
+   Compiling zopfli v0.8.4
+   Compiling zune-jpeg v0.5.15
+   Compiling nom v7.1.3
+   Compiling hyper-util v0.1.21
+   Compiling chrono v0.4.45
+   Compiling rand_chacha v0.9.0
+   Compiling env_logger v0.11.11
+   Compiling kurbo v0.13.1
+   Compiling web_atoms v0.3.0
+   Compiling rand v0.8.8
+   Compiling idna v1.1.0
+   Compiling cipher v0.5.2
+   Compiling constant_time_eq v0.6.1
+   Compiling onig_sys v69.9.3
+   Compiling tower v0.5.3
+   Compiling sha1 v0.10.7
+   Compiling tendril v0.5.1
+   Compiling itertools v0.14.0
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling half v2.7.1
+   Compiling castaway v0.2.4
+   Compiling unicode-segmentation v1.13.3
+   Compiling utf-8 v0.7.6
+   Compiling foldhash v0.1.5
+   Compiling weezl v0.1.12
+   Compiling debug_unsafe v0.1.4
+   Compiling pxfm v0.1.30
+   Compiling quick-error v2.0.1
+   Compiling base64 v0.13.1
+   Compiling static_assertions v1.1.0
+   Compiling typed-path v0.13.0
+   Compiling fax v0.2.7
+   Compiling tempfile v3.27.0
+   Compiling tiff v0.11.3
+   Compiling spm_precompiled v0.1.4
+   Compiling compact_str v0.9.1
+   Compiling zip v9.6.0
+   Compiling rayon-cond v0.4.0
+   Compiling atoi_simd v0.18.1
+   Compiling hashbrown v0.15.5
+   Compiling tungstenite v0.24.0
+   Compiling moxcms v0.8.1
+   Compiling macro_rules_attribute v0.2.3
+   Compiling monostate v0.1.18
+   Compiling derive_more v2.1.1
+   Compiling cssparser v0.38.0
+   Compiling png v0.18.1
+   Compiling markup5ever v0.40.0
+   Compiling sysctl v0.6.0
+   Compiling onig v6.5.3
+   Compiling nix v0.30.1
+   Compiling url v2.5.9
+   Compiling derive_builder v0.20.2
+   Compiling write-fonts v0.48.1
+   Compiling skrifa v0.42.1
+   Compiling rand v0.9.5
+   Compiling slotmap v1.1.1
+   Compiling esaxx-rs v0.1.10
+   Compiling anyhow v1.0.104
+   Compiling ndarray v0.17.2
+   Compiling tokio-native-tls v0.3.1
+   Compiling ort-sys v2.0.0-rc.15
+   Compiling brotli-decompressor v6.3.2
+   Compiling sha2 v0.11.1
+   Compiling serde_urlencoded v0.7.1
+   Compiling chacha20 v0.10.2
+   Compiling uuid v1.29.2
+   Compiling futures-executor v0.3.34
+   Compiling dary_heap v0.3.9
+   Compiling quick-xml v0.42.0
+   Compiling hashbrown v0.16.1
+   Compiling cpu-time v1.0.0
+   Compiling num_cpus v1.17.0
+   Compiling servo_arc v0.5.0
+   Compiling combine v4.6.9
+   Compiling unicode-normalization-alignments v0.1.12
+   Compiling libloading v0.9.1
+   Compiling cpubits v0.1.1
+   Compiling dyn-clone v1.0.20
+   Compiling unicode-width v0.2.3
+   Compiling fast-float2 v0.2.4
+   Compiling lazy_static v1.5.1
+   Compiling daachorse v3.0.3
+   Compiling spin v0.9.9
+   Compiling unicode-properties v0.1.5
+   Compiling unicode-bidi v0.3.18
+   Compiling unicode_categories v0.1.1
+   Compiling byteorder-lite v0.1.0
+   Compiling base64 v0.22.1
+   Compiling image v0.25.10
+   Compiling stringprep v0.1.5
+   Compiling tokenizers v0.23.2
+   Compiling multer v3.1.0
+   Compiling office_oxide v0.1.17
+   Compiling mmap-rs v0.7.0
+   Compiling anndists v0.1.5
+   Compiling getopts v0.2.24
+   Compiling schemars v1.2.3
+   Compiling aes v0.9.4
+   Compiling ort v2.0.0-rc.15
+   Compiling axum-core v0.4.5
+   Compiling selectors v0.41.0
+   Compiling safetensors v0.8.0
+   Compiling subsetter v0.2.6
+   Compiling brotli v9.1.3
+   Compiling futures v0.3.34
+   Compiling rand v0.10.4
+   Compiling hyper-tls v0.6.0
+   Compiling taffy v0.14.0
+   Compiling tower-http v0.6.11
+   Compiling html5ever v0.40.1
+   Compiling libsqlite3-sys v0.40.0
+   Compiling tokio-tungstenite v0.24.0
+   Compiling cbc v0.2.1
+   Compiling md-5 v0.11.0
+   Compiling rustls-pki-types v1.16.0
+   Compiling jpeg-decoder v0.3.2
+   Compiling cobs v0.3.0
+   Compiling serde_path_to_error v0.1.20
+   Compiling hashlink v0.12.2
+   Compiling nom v8.0.0
+   Compiling matchit v0.7.3
+   Compiling airust v0.6.12 (<repo>/local-lab/wt-0.6.24)
+   Compiling fallible-iterator v0.3.0
+   Compiling qcms v0.3.0
+   Compiling fallible-streaming-iterator v0.1.9
+   Compiling unicode-linebreak v0.1.5
+   Compiling weezl v0.2.1
+   Compiling ego-tree v0.11.1
+   Compiling ttf-parser v0.25.1
+   Compiling fixedbitset v0.5.7
+   Compiling fax v0.3.0
+   Compiling petgraph v0.8.3
+   Compiling scraper v0.29.0
+   Compiling rusqlite v0.43.0
+   Compiling axum v0.7.9
+   Compiling postcard v1.1.3
+   Compiling reqwest v0.12.28
+   Compiling hnsw_rs v0.3.5
+   Compiling rmcp v3.11.0
+   Compiling fastembed v7.7.1
+   Compiling sha2 v0.10.9
+   Compiling rust-stemmers v1.2.0
+   Compiling fluent-uri v0.4.1
+   Compiling referencing v0.62.0
+   Compiling jsonschema-value v0.62.0
+   Compiling airust-pdf-backend v0.3.6 (<repo>/local-lab/wt-0.6.24/crates/airust-pdf-backend)
+   Compiling strum v0.28.0
+   Compiling email_address v0.2.10
+   Compiling jsonschema v0.62.0
+    Finished `test` profile [unoptimized] target(s) in 1m 31s
+     Running unittests src/lib.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/2d998c508301047d/out/airust-2d998c508301047d)
+
+running 387 tests
+test agent::tests::test_legacy_conversion ... ok
+test agent::tests::test_legacy_conversion_default_weight ... ok
+test agent::tests::test_levenshtein_one_empty ... ok
+test agent::tests::test_levenshtein_identical ... ok
+test agent::tests::test_jaccard_empty ... ok
+test agent::tests::test_levenshtein_single_deletion ... ok
+test agent::tests::test_levenshtein_empty_both ... ok
+test agent::tests::test_jaccard_disjoint ... ok
+test agent::tests::test_jaccard_identical ... ok
+test agent::tests::test_jaccard_partial ... ok
+test agent::tests::test_jaccard_order_independent ... ok
+test agent::tests::test_levenshtein_single_insertion ... ok
+test agent::tests::test_levenshtein_symmetric ... ok
+test agent::tests::test_levenshtein_unicode ... ok
+test agent::tests::test_ngrams_empty_text ... ok
+test agent::tests::test_ngrams_n_zero ... ok
+test agent::tests::test_ngrams_n_greater_than_len ... ok
+test agent::tests::test_ngrams_basic ... ok
+test agent::tests::test_ngrams_n_equals_len ... ok
+test agent::tests::test_normalize_text_lowercase ... ok
+test agent::tests::test_ngrams_unicode ... ok
+test agent::tests::test_normalize_text_trim ... ok
+test agent::tests::test_prediction_result_from_response_format ... ok
+test agent::tests::test_normalize_text_nfkd ... ok
+test agent::tests::test_prediction_result_into_response_format ... ok
+test agent::tests::test_remove_stopwords_english ... ok
+test agent::tests::test_remove_stopwords_all_stopwords ... ok
+test agent::tests::test_remove_stopwords_german ... ok
+test agent::tests::test_remove_stopwords_unknown_lang_defaults_to_english ... ok
+test agent::tests::test_response_format_default ... ok
+test agent::tests::test_remove_stopwords_german_variants ... ok
+test agent::tests::test_response_format_conversion ... ok
+test agent::tests::test_response_format_display_json ... ok
+test agent::tests::test_response_format_display_markdown ... ok
+test agent::tests::test_response_format_display_text ... ok
+test agent::tests::test_response_format_from_str ... ok
+test agent::tests::test_response_format_from_string ... ok
+test agent::tests::test_response_format_markdown_into_string ... ok
+test agent::tests::test_tokenize_empty ... ok
+test agent::tests::test_tokenize_extra_whitespace ... ok
+test agent::tests::test_tokenize_numbers_preserved ... ok
+test agent::tests::test_tokenize_only_punctuation ... ok
+test agent::tests::test_text_utils ... ok
+test agent::tests::test_unique_terms_all_same ... ok
+test agent::tests::test_tokenize_unicode ... ok
+test agent::tests::test_unique_terms_empty ... ok
+test context_agent::tests::test_append_delegates_to_base ... ok
+test context_agent::tests::test_add_text_context ... ok
+test context_agent::tests::test_clear_context ... ok
+test context_agent::tests::test_context_modifies_input ... ok
+test context_agent::tests::test_fifo_eviction ... ok
+test context_agent::tests::test_format_custom ... ok
+test context_agent::tests::test_format_list ... ok
+test context_agent::tests::test_context_agent_with_tfidf ... ok
+test context_agent::tests::test_format_multiple_items ... ok
+test context_agent::tests::test_format_qa_pairs ... ok
+test context_agent::tests::test_format_sentence ... ok
+test context_agent::tests::test_max_context_items_zero ... ok
+test context_agent::tests::test_no_context_passthrough ... ok
+test context_agent::tests::test_train_delegates_to_base ... ok
+test index::optimization_tests::bm25_and_unknown_queries_allocate_no_norm_cache ... ok
+test index::optimization_tests::batched_norm_reader_releases_before_misses_at_boundaries_and_on_drop ... ok
+test index::identifier_tests::identifiers_keep_original_unicode_and_control_bytes ... ok
+test index::optimization_tests::derived_storage_shares_normalized_words_and_identifiers ... ok
+test index::optimization_tests::query_weight_collisions_recompute_instead_of_reusing_another_word ... ok
+test index::optimization_tests::query_weight_scratch_waits_for_completed_cold_work ... ok
+test index::optimization_tests::remove_then_replace_in_sister_preserves_groups_postings_and_scores ... ok
+test index::optimization_tests::borrowed_query_word_guard_matches_independent_normalization ... ok
+test index::optimization_tests::document_cursor_checks_before_gap_seek_and_recovers_after_interruption ... ok
+test index::optimization_tests::posting_frequency_cursor_keeps_exact_counts_and_equal_id_fallback ... ok
+test index::optimization_tests::paired_postings_can_interrupt_every_visit_including_overlap_and_tails ... ok
+test index::optimization_tests::paired_postings_match_independent_union_with_shared_and_equal_ids ... ok
+test index::optimization_tests::norm_hints_do_not_retain_identifier_allocations ... ok
+test index::optimization_tests::busy_norm_hint_never_blocks_a_query ... ok
+test index::optimization_tests::single_posting_collection_checks_every_candidate_before_filtering ... ok
+test execution::counter_tests::concurrent_counters_saturate_without_wrapping_or_losing_early_values ... ok
+test index::optimization_tests::poisoned_norm_hint_falls_back_to_exact_computation ... ok
+test index::optimization_tests::discarded_removals_clean_groups_and_preserve_the_sister ... ok
+test index::optimization_tests::posting_frequency_cursor_checks_cancellation_before_seeking_over_a_gap ... ok
+test ann::tests::topology_shares_original_vector_buffers_and_rebuild_drops_stale_points ... ok
+test index::optimization_tests::warm_and_interrupted_norms_do_not_allocate_query_weights ... ok
+test index::optimization_tests::warm_norm_reader_does_not_block_cold_norms_and_hints_recover ... ok
+test index::optimization_tests::metadata_only_changes_reuse_norms_and_invalid_updates_leave_them_valid ... ok
+test index::optimization_tests::paired_posting_collection_rejects_partial_results_before_filtering ... ok
+test input::tests::allocation_lengths_and_failures_keep_resource_errors_distinct ... ok
+test index::sharing_tests::copies_share_immutable_payloads_and_detach_only_modified_bindings ... ok
+test input::tests::exact_limit_empty_and_oversized_inputs ... ok
+test index::optimization_tests::borrowed_query_search_preserves_checkpoints_and_rejects_partial_results ... ok
+test input::tests::follows_regular_symlinks_but_rejects_devices ... ok
+test input::tests::json_data_diagnostics_are_bounded_utf8_and_preserve_positions_and_categories ... ok
+test knowledge::tests::snapshots_keep_values_across_every_mutator ... ok
+test knowledge::tests::test_add_example ... ok
+test knowledge::tests::failed_or_empty_changes_preserve_shared_snapshots ... ok
+test knowledge::tests::test_add_multiple_examples ... ok
+test index::optimization_tests::document_cursor_matches_independent_lookup_for_ordered_ids_and_gaps ... ok
+test index::token_batch_tests::aggregated_terms_reuse_vocabulary_without_mutating_retained_readers ... ok
+test index::wide_scoring_tests::sparse_wide_scoring_stops_on_checkpoint_without_publishing_results ... ok
+test index::token_batch_tests::empty_and_single_tokens_do_not_reserve_for_the_entire_text ... ok
+test knowledge::tests::test_from_embedded ... ok
+test knowledge::tests::test_get_examples_order ... ok
+test index::sharing_tests::duplicate_sets_detach_without_leaking_removal_to_old_views ... ok
+test index::token_batch_tests::aggregated_prefix_preserves_total_count_and_sorted_unicode_frequencies ... ok
+test knowledge::tests::test_load_invalid_json ... ok
+test knowledge::tests::test_merge_both_populated ... ok
+test knowledge::tests::test_merge_empty_into_populated ... ok
+test knowledge::tests::test_load_legacy_format ... ok
+test knowledge::tests::test_merge_into_empty ... ok
+test knowledge::tests::test_merge_preserves_order ... ok
+test knowledge::tests::test_default_creates_empty ... ok
+test knowledge::tests::test_new_creates_empty ... ok
+test knowledge::tests::test_remove_invalid_index ... ok
+test knowledge::tests::test_remove_valid_index ... ok
+test match_agent::tests::test_append_preserves_existing ... ok
+test knowledge::tests::test_save_no_path ... ok
+test match_agent::tests::test_can_answer_false ... ok
+test match_agent::tests::test_can_answer_true ... ok
+test match_agent::tests::test_confidence_match ... ok
+test match_agent::tests::test_confidence_no_match ... ok
+test match_agent::tests::test_default_strategy_is_fuzzy ... ok
+test learned_ranking::tests::stable_math_and_gradient_match_finite_differences ... ok
+test match_agent::tests::test_exact_basic_match ... ok
+test match_agent::tests::test_exact_calculate_confidence_empty ... ok
+test index::optimization_tests::repeated_query_search_preserves_checkpoints_and_rejects_partial_results ... ok
+test match_agent::tests::test_exact_calculate_confidence_match ... ok
+test match_agent::tests::test_exact_calculate_confidence_no_match ... ok
+test match_agent::tests::test_exact_case_insensitive ... ok
+test match_agent::tests::test_exact_empty_string ... ok
+test match_agent::tests::test_exact_empty_training ... ok
+test match_agent::tests::test_exact_first_match_wins ... ok
+test match_agent::tests::exact_order_uses_training_position_even_when_later_weights_are_higher ... ok
+test match_agent::tests::test_exact_json_response ... ok
+test match_agent::tests::test_exact_markdown_response ... ok
+test match_agent::tests::test_exact_no_match_fallback ... ok
+test match_agent::tests::test_exact_predict_top_n ... ok
+test match_agent::tests::test_exact_unicode_input ... ok
+test match_agent::tests::test_exact_whitespace_sensitivity ... ok
+test match_agent::tests::test_fuzzy_best_match_selection ... ok
+test match_agent::tests::test_fuzzy_calculate_confidence_close ... ok
+test index::identifier_tests::retained_views_keep_long_identifiers_after_removal_and_clear ... ok
+test match_agent::tests::test_fuzzy_calculate_confidence_exact ... ok
+test index::token_batch_tests::prefix_stops_at_limit_and_leaves_the_entire_streaming_tail ... ok
+test index::optimization_tests::concurrent_cold_norm_initialization_keeps_exact_scores ... ok
+test match_agent::tests::test_fuzzy_calculate_confidence_no_match ... ok
+test match_agent::tests::test_fuzzy_case_insensitive ... ok
+test match_agent::tests::test_fuzzy_close_match ... ok
+test match_agent::tests::test_fuzzy_custom_options ... ok
+test match_agent::tests::test_fuzzy_default_options ... ok
+test match_agent::tests::test_fuzzy_exact_input ... ok
+test match_agent::tests::test_fuzzy_max_distance_constraint ... ok
+test match_agent::tests::test_fuzzy_predict_top_n ... ok
+test match_agent::tests::test_fuzzy_threshold_rejection ... ok
+test match_agent::tests::test_new_exact_constructor ... ok
+test match_agent::tests::test_predict_top_n_empty ... ok
+test match_agent::tests::test_predict_top_n_zero ... ok
+test match_agent::tests::test_train_replaces_all_data ... ok
+test match_agent::tests::test_train_single_appends ... ok
+test match_agent::tests::test_with_strategy ... ok
+test matching::bounded_tests::asymmetric_multibyte_distance_respects_the_cap_in_both_orders ... ok
+test matching::bounded_tests::distance_threshold_preserves_floating_point_boundaries ... ok
+test mcp::progress::tests::first_heartbeat_is_deferred_and_ready_work_needs_no_timer_wakeup ... ok
+test mcp::progress::tests::expired_request_wins_over_an_already_ready_notification ... ok
+test mcp::progress::tests::request_and_session_cancellation_interrupt_notification_delivery ... ok
+test index::token_match_tests::token_match_explanations_survive_changes_and_json_roundtrips ... ok
+test index::optimization_tests::interrupted_norm_computation_never_publishes_a_partial_value ... ok
+test match_agent::tests::test_new_fuzzy_constructor ... ok
+test match_agent::tests::test_add_example_appends ... ok
+test mcp::response_tests::checked_payload_matches_independent_encoded_byte_boundaries ... ok
+test index::optimization_tests::winner_terms_reject_partial_explanations_at_inspection_checkpoint ... ok
+test matching::bounded_tests::controlled_distance_checks_inside_a_long_row ... ok
+test mcp::search_backend_tests::configured_backend_late_cancellation_is_not_a_partial_success ... ok
+test index::optimization_tests::winner_terms_match_independent_sorted_intersection_across_query_widths ... ok
+test mcp::shutdown_tests::final_reply_work_keeps_admission_and_shutdown_until_cancelled_work_returns ... ok
+test mcp::transport::worker_tests::closed_session_rejects_late_work_without_reserving_global_permits ... ok
+test mcp::transport::worker_tests::shutdown_waits_for_starting_work_and_dropped_reservations_release_both_resources ... ok
+test mcp::search_backend_tests::configured_backend_cannot_publish_unknown_ids_or_forged_source_text ... ok
+test mcp::shutdown_tests::shutdown_does_not_wait_for_other_server_clones_worker_permits ... ok
+test mcp::transport::worker_tests::panicking_worker_releases_its_permit_and_tracking_token ... ok
+test mcp::response_tests::checked_reply_still_bounds_escaped_duplicate_and_envelope ... ok
+test mcp::search_backend_tests::matching_backend_keeps_registered_source_and_earlier_clone_default ... ok
+test mcp::transport::worker_tests::shutdown_waits_for_the_blocking_closure_after_its_handler_has_gone ... ok
+test pdf_loader::page_tree::tests::cycles_duplicates_and_generation_aliases_do_not_count_twice ... ok
+test mcp::response_tests::final_reply_checks_reject_late_cancellation_and_preserve_budget_errors ... ok
+test pdf_loader::page_tree::tests::deeply_nested_input_stops_without_recursing ... ok
+test pdf_loader::page_tree::tests::every_declared_count_is_compared_with_actual_leaves ... ok
+test pdf_loader::page_tree::tests::exact_reference_depth_and_page_limits_apply_to_actual_structure ... ok
+test mcp::progress::tests::short_deadline_interrupts_a_stalled_send_and_session_remains_usable ... ok
+test mcp::response_tests::checked_reply_preserves_legacy_wire_bytes_and_rechecks_changed_budget ... ok
+test pdf_loader::page_tree::tests::indirect_counts_are_checked_and_bounded ... ok
+test pdf_loader::page_tree::tests::invalid_count_types_and_negative_values_fail ... ok
+test pdf_loader::page_tree::tests::excessive_width_is_rejected_before_scheduling_children ... ok
+test pdf_loader::page_tree::tests::invalid_or_missing_tree_nodes_never_become_empty_branches ... ok
+test pdf_loader::page_tree::tests::mixed_empty_and_nonflat_branches_are_counted_by_type ... ok
+test pdf_loader::page_tree::tests::root_total_cannot_hide_inconsistent_subtree_counts ... ok
+test pdf_loader::tests::chunk_limits_count_utf8_bytes_instead_of_unicode_scalars ... ok
+test pdf_loader::tests::char_budgets_match_string_budgets_without_consuming_failed_reservations ... ok
+test memory::conflict_index_tests::snapshot_writers_match_owned_wire_bytes_with_supersession_and_floats ... ok
+test index::execution_tests::cancellation_inside_shared_candidate_build_returns_no_partial_results ... ok
+test index::optimization_tests::warm_norms_survive_retained_clones_and_reused_ids_without_stale_values ... ok
+test pdf_loader::tests::combined_cleaning_preserves_composition_order_and_numeric_boundaries ... ok
+test pdf_loader::tests::dehyphenation_preserves_numeric_ranges_and_paragraph_boundaries ... ok
+test pdf_loader::tests::every_chunk_is_a_contiguous_excerpt_of_the_cleaned_page ... ok
+test pdf_loader::tests::cleaning_expands_all_latin_presentation_ligatures ... ok
+test pdf_loader::tests::latin_ligature_cleaning_does_not_apply_general_compatibility_folding ... ok
+test pdf_loader::tests::dehyphenation_handles_chained_splits_and_unicode_composition ... ok
+test pdf_loader::tests::long_unicode_segments_are_bounded_and_keep_the_tail ... ok
+test pdf_loader::tests::page_number_removal_keeps_internal_numeric_data_and_can_be_disabled ... ok
+test pdf_loader::tests::sentence_and_paragraph_segmentation_preserves_source_text ... ok
+test pdf_loader::tests::cleaned_pages_and_chunked_examples_preserve_whitespace_boundaries ... ok
+test pdf_loader::document_lifetime_tests::preview_releases_parser_before_training_examples ... ok
+test pdf_loader::document_lifetime_tests::parser_is_released_before_training_examples ... ok
+test pdf_loader::tests::test_clean_text_control_chars ... ok
+test pdf_loader::tests::test_clean_text_ligatures ... ok
+test pdf_loader::tests::test_clean_text_dehyphenation ... ok
+test pdf_loader::tests::test_garbage_detection_binary ... ok
+test pdf_loader::tests::test_clean_text_page_numbers ... ok
+test pdf_loader::tests::test_garbage_detection_clean_text ... ok
+test pdf_loader::tests::test_garbage_detection_mixed ... ok
+test pdf_loader::tests::test_garbage_detection_private_use_area ... ok
+test pdf_loader::tests::test_improved_sentence_split ... ok
+test pdf_loader::tests::test_clean_text_whitespace ... ok
+test pdf_loader::tests::test_paragraph_chunking ... ok
+test pdf_loader::tests::test_no_clean_config ... ok
+test pdf_loader::tests::test_split_into_sentences_basic ... ok
+test pdf_loader::tests::test_split_text_into_chunks ... ok
+test pdf_loader::tests::unexpected_parser_unwind_remains_an_import_error ... ok
+test persistence::pretty_write_tests::pretty_flush_error_discards_staged_bytes_and_preserves_old_target ... ok
+test index::optimization_tests::repeated_query_guard_matches_independent_normalization ... ok
+test persistence::tests::crash_writer_child ... ignored, launched only by the parent crash-recovery test
+test pdf_loader::tests::punctuation_dense_parenthesized_text_preserves_all_content ... ok
+test pdf_loader::tests::whitespace_heavy_overlap_preserves_budgeted_output ... ok
+test reranking::local::tests::invalid_threads_and_missing_files_return_errors_without_downloads ... ok
+test reranking::local::tests::malformed_native_outputs_remain_protocol_errors_instead_of_enabling_fallback ... ok
+test reranking::local::tests::model_source_modes_preserve_recipe_framing ... ok
+test reranking::process::protocol::tests::diagnostic_formatting_stops_at_its_budget ... ok
+test reranking::process::protocol::tests::diagnostics_and_protocol_shape_are_bounded_and_strict ... ok
+test reranking::process::protocol::tests::framing_bounds_partial_and_oversized_streams_without_consuming_the_next_frame ... ok
+test input::tests::streams_exact_bytes_and_propagates_consumer_errors ... ok
+test model_assets::tests::verified_snapshot_streams_exact_bytes_and_cleans_up_on_success_and_failure ... ok
+test reranking::process::protocol::tests::mutated_frames_remain_finite_and_wire_scores_preserve_raw_bits ... ok
+test index::optimization_tests::sparse_vocabulary_shrinks_without_changing_retained_readers ... ok
+test index::optimization_tests::large_ordered_document_lookup_keeps_ties_filters_scores_and_partial_result_rejection ... ok
+test reranking::process::tests::a_locally_rejected_request_keeps_a_healthy_worker_in_the_pool ... ok
+test matching::bounded_tests::bounded_distance_agrees_with_full_unicode_distance ... ok
+test reranking::process::tests::collected_elsewhere_inner ... ignored, runs only inside a_pool_replaces_an_idle_worker_that_was_collected_elsewhere
+test index::optimization_tests::empty_vocabulary_releases_its_hash_allocation_after_removal ... ok
+test reranking::process::tests::a_lease_stays_failed_after_a_later_locally_rejected_request ... ok
+test pdf_loader::page_tree::tests::varied_nested_branches_keep_independent_subtree_totals ... ok
+test mcp::progress::tests::actual_delivery_error_and_transport_stall_remain_distinct_from_deadline ... ok
+test pdf_loader::tests::dehyphenation_long_chains_keep_all_letters_and_can_be_disabled ... ok
+test matching::bounded_tests::controlled_distance_matches_independent_unicode_oracle ... ok
+test reranking::process::tests::a_pool_replaces_an_idle_worker_that_was_collected_elsewhere ... ok
+test reranking::process::tests::startup_identity_and_invalid_configuration_do_not_publish_a_model ... ok
+test reranking::process::tests::the_private_snapshot_directory_is_accessible_to_its_owner_only ... ok
+test reranking::process::validation_tests::input_limits_reject_expansion_before_worker_work ... ok
+test reranking::process::validation_tests::timeout_bounds_are_checked_without_launching_processes ... ok
+test reranking::process::tests::sender_preserves_exact_frames_and_advances_id_only_for_submitted_requests ... ok
+test retrieval::budget_tests::counting_and_retained_json_enforce_exact_escaped_utf8_byte_budgets ... ok
+test retrieval::budget_tests::serialization_errors_are_not_accepted_as_valid_small_outputs ... ok
+test semantic::local::tests::oversized_or_nonregular_assets_fail_before_native_initialization ... ok
+test index::token_match_tests::token_top_k_preserves_full_comparison_scores_and_unicode_explanations ... ok
+test semantic::stored_norm_tests::norms_are_lazy_concurrent_and_bound_to_the_stored_values ... ok
+test snapshots::tests::generation_exhaustion_does_not_replace_the_current_snapshot ... ok
+test snapshots::tests::poisoned_publication_state_fails_closed ... ok
+test text::chunk_tests::delimiter_at_last_allowed_byte_or_one_later ... ok
+test text::identifier_tests::labels_are_bounded_in_bytes_and_reject_blank_or_control_text ... ok
+test text::identifier_tests::sha256_accepts_only_sixty_four_lowercase_hex_digits ... ok
+test tfidf_agent::tests::test_append_preserves_existing ... ok
+test tfidf_agent::tests::test_bm25_b_zero_no_length_norm ... ok
+test tfidf_agent::tests::test_bm25_custom_params ... ok
+test tfidf_agent::tests::test_bm25_default_params ... ok
+test tfidf_agent::tests::test_calculate_confidence_empty_query ... ok
+test tfidf_agent::tests::test_calculate_confidence_empty_training ... ok
+test tfidf_agent::tests::test_calculate_confidence_match ... ok
+test tfidf_agent::tests::test_calculate_confidence_no_match ... ok
+test tfidf_agent::tests::test_case_insensitive ... ok
+test tfidf_agent::tests::test_default_trait ... ok
+test tfidf_agent::tests::test_empty_query ... ok
+test tfidf_agent::tests::test_empty_training ... ok
+test tfidf_agent::tests::test_exact_query ... ok
+test tfidf_agent::tests::test_no_match ... ok
+test tfidf_agent::tests::test_partial_query ... ok
+test tfidf_agent::tests::test_predict_top_n ... ok
+test tfidf_agent::tests::test_predict_top_n_empty ... ok
+test tfidf_agent::tests::test_predict_top_n_limits_results ... ok
+test tfidf_agent::tests::test_predict_top_n_no_match ... ok
+test tfidf_agent::tests::test_predict_top_n_zero ... ok
+test tfidf_agent::tests::test_punctuation_handling ... ok
+test tfidf_agent::tests::test_single_document ... ok
+test tfidf_agent::tests::test_single_term ... ok
+test tfidf_agent::tests::test_stopwords_in_query ... ok
+test tfidf_agent::tests::test_train_replaces_data ... ok
+test tfidf_agent::tests::test_train_single_appends ... ok
+test tfidf_agent::tests::test_weight_affects_ranking ... ok
+test tfidf_agent::tests::test_zero_weight_suppresses ... ok
+test tfidf_agent::trained_response_tests::empty_inputs_keep_response_positions_across_train_and_append ... ok
+test web::bots::crawler::tests::crawl_error_fixture ... ok
+test reranking::process::tests::worker_environment_is_reduced_and_verified_runtime_copies_are_loaded ... ok
+test reranking::process::tests::an_idle_worker_that_exited_is_replaced_before_it_is_handed_out ... ok
+test reranking::process::tests::blocked_initialization_is_cancelled_and_its_private_directory_is_removed ... ok
+test web::bots::processor::pair_tests::competing_processor_claims_publish_only_the_winners_pairs_and_counts ... ok
+test model_assets::tests::asset_sizes_and_checksums_are_checked_without_native_model_loading ... ok
+test mcp::response_tests::knowledge_file_import_preserves_accepted_entries_and_search_bytes ... ok
+test web::bots::processor::pair_tests::processed_pair_keeps_legacy_hash_with_colons_in_both_fields ... ok
+test web::bots::processor::pair_tests::processed_unicode_answer_keeps_the_pair_and_approves_the_source ... ok
+test web::bots::processor::pair_tests::processor_claim_keeps_a_manual_rejection_after_reading_the_source ... ok
+test web::bots::processor::pair_tests::processor_claim_single_run_oracle ... ok
+test web::bots::processor::pair_tests::processor_stop_source_latency ... ignored, manual stop latency observation
+test web::bots::processor::pair_tests::second_approved_failure_preserves_only_complete_pairs_and_restart_state ... ok
+test web::bots::processor::pair_tests::truncation_preserves_complete_characters_and_sentence_priority ... ok
+test web::bots::processor::pair_tests::truncation_preserves_existing_boundaries ... ok
+test retrieval::excerpts::tests::sweep_matches_exhaustive_windows_with_nested_spans_and_variable_graphemes ... ok
+test web::bots::processor::pair_tests::descending_pages_exclude_new_pending_rows_and_preserve_ids_and_deduplication ... ok
+test index::optimization_tests::borrowed_query_search_matches_sorted_scores_filters_and_boundaries ... ok
+test web::bots::processor::pair_tests::unreadable_later_page_precedes_any_status_change ... ok
+test web::bots::scheduler::tests::bot_error_diagnostic_accepts_only_exact_http_statuses ... ok
+test web::bots::processor::pair_tests::processor_keeps_the_binary_threshold_and_cleans_accepted_text ... ok
+test pdf_loader::tests::monotonic_trim_windows_match_unicode_string_trimming ... ok
+test input::tests::rejects_growth_shrink_and_non_files ... ok
+test reranking::process::tests::a_healthy_idle_worker_is_preferred_and_exited_ones_free_their_slots ... ok
+test web::bots::scheduler::tests::finish_failure_fixture ... ok
+test web::bots::scheduler::tests::older_supervisor_cannot_remove_a_successor ... ok
+test web::bots::scheduler::tests::bot_scheduler_persists_only_safe_run_errors ... ok
+test web::bots::scheduler::tests::finish_bot_run_rejects_an_update_to_a_missing_row ... ok
+test web::bots::scheduler::tests::panic_in_bot_work_is_recorded_and_releases_the_run ... ok
+test web::bots::scheduler::tests::stopped_processor_finishes_the_claimed_source_before_restart ... ok
+test web::bots::crawler::tests::stopped_crawler_drops_a_pending_fetch_and_records_the_stored_page ... ok
+test reranking::process::tests::malformed_mismatched_and_nonfinite_worker_outputs_fail_closed_and_stop_the_worker ... ok
+test web::bots::scheduler::tests::bot_finish_failure_releases_handle_when_stderr_is_closed ... ok
+test web::bots::scheduler::tests::bot_finish_failure_reports_stderr_once_and_allows_restart ... ok
+test web::console::serialization_tests::console_frames_match_json_value_field_order_and_escaping ... ok
+test web::bots::vectordb::tests::rebuilt_scores_and_rank_order_match_for_repeated_and_unique_terms ... ok
+test web::bots::vectordb::ranked_source_tests::ranked_hits_match_individual_reads_including_missing_and_invalid_sources ... ok
+test reranking::process::tests::graceful_drop_reaps_worker_preserves_originals_and_removes_only_private_snapshots ... ok
+test web::bots::crawler::tests::crawler_logs_page_failure_without_url_and_continues ... ok
+test mcp::response_tests::knowledge_file_import_preserves_error_precedence ... ok
+test reranking::process::tests::explicit_recreation_after_crashes_reuses_the_parent_without_retaining_workers_or_copies ... ok
+test web::bots::crawler::tests::follows_the_first_hundred_matching_links_from_the_stored_response ... ok
+test persistence::create_new_tests::exclusive_publication_preserves_existing_bytes_and_cleans_staging ... ok
+test persistence::tests::interrupted_stream_keeps_previous_file_and_removes_temporary_output ... ok
+test knowledge::tests::test_save_load_roundtrip ... ok
+test web::routes::security_tests::field_limits_reject_oversized_values_and_counts_before_storage ... ok
+test web::routes::security_tests::ordinary_queries_cannot_change_interface_settings ... ok
+test persistence::create_new_tests::concurrent_exclusive_writers_publish_exactly_one_complete_file ... ok
+test web::routes::security_tests::file_paths_reject_traversal_hidden_names_and_existing_symlink_ancestors ... ok
+test web::routes::security_tests::training_requests_validate_weights_and_bounds_before_mutation ... ok
+test web::routes::security_tests::the_table_listing_hides_only_sqlite_internal_tables ... ok
+test reranking::process::tests::pool_bounds_live_workers_rejects_overflow_and_replaces_failed_workers ... ok
+test index::optimization_tests::repeated_query_search_matches_sorted_scores_filters_and_boundaries ... ok
+test cache::tests::rehashed_invalid_vectors_are_rejected_before_originals_are_consumed ... ok
+test knowledge::tests::bounded_load_retains_format_errors_and_original_bytes ... ok
+test semantic::stored_norm_tests::cache_import_reuses_the_validated_norm_while_export_leaves_it_cold ... ok
+test index::token_match_tests::token_ties_keep_id_order_and_character_scores_for_long_text ... ok
+test web::routes::security_tests::workspace_knowledge_files_are_bounded_and_must_be_regular_files ... ok
+test web::routes::security_tests::workspace_saves_stay_loadable_and_keep_the_old_file_above_the_limit ... ok
+test persistence::tests::an_unreadable_parent_directory_fails_before_the_original_is_replaced ... ok
+test web::router_tests::the_interface_fallback_answers_only_get_and_head ... ok
+test persistence::tests::killing_a_writer_before_rename_preserves_the_published_snapshot ... ok
+test web::router_tests::terminal_status_checks_bearer_without_creating_a_chat ... ok
+test web::routes::settings_transaction_tests::settings_chat_save_error_is_plaintext_and_rolls_back ... ok
+test reranking::process::tests::timeout_and_noncooperative_exit_are_reaped_without_affecting_the_parent ... ok
+test memory::conflict_index_tests::indexed_conflicts_match_the_metadata_reference_through_random_sequences ... ok
+test pdf_loader::tests::generated_chunk_cases_preserve_content_and_character_limits ... ok
+test web::vectordb::tests::sparse_search_matches_the_dense_reference_bit_for_bit ... ok
+test web::routes::small_list_tests::whole_page_matches_collect_then_slice ... ok
+test web::routes::settings_transaction_tests::settings_chat_success_response_keeps_exact_json ... ok
+test web::routes::persistence_tests::pdf_upload_keeps_document_order_metadata_and_atomic_publication ... ok
+test web::bots::routes::add_to_kb_tests::stale_approval_and_restart_preserve_a_single_complete_example ... ok
+test web::routes::tatoeba_tests::tatoeba_upload_keeps_column_and_error_order ... ok
+test web::routes::persistence_tests::a_failed_knowledge_write_changes_nothing ... ok
+test web::routes::small_settings_tests::chat_updates_each_active_context_and_preserves_wire_answers ... ok
+test cache::tests::cache_decode_and_prepare_preserve_error_order_and_originals ... ok
+test web::routes::settings_transaction_tests::settings_requests_publish_every_change_or_none_after_reopen ... ok
+test web::routes::persistence_tests::a_failed_reload_keeps_the_deleted_row_and_the_knowledge ... ok
+test web::bots::routes::add_to_kb_tests::a_failed_store_rolls_back_the_mark_of_that_item ... ok
+test cache::tests::valid_checksums_do_not_bypass_structure_counts_identity_or_analysis_checks ... ok
+test web::db::bot_mark_repair_tests::earlier_bot_marks_are_reset_exactly_once ... ok
+test web::routes::small_settings_tests::chat_pair_survives_reopen_or_rolls_back_both_messages_and_timestamp ... ok
+test web::routes::persistence_tests::every_route_sequence_matches_a_rebuild_and_a_restart ... ok
+test web::bots::vectordb::tests::a_failed_rebuild_keeps_the_previous_vectors ... ok
+test web::bots::routes::add_to_kb_tests::a_failed_mark_leaves_the_item_out_and_retrains_on_the_kept_knowledge ... ok
+test web::router_tests::bot_runs_project_legacy_errors_without_rewriting_rows ... ok
+test web::bots::vectordb::tests::rebuilds_store_the_same_rows_under_the_same_ids ... ok
+test web::routes::small_settings_tests::prefix_answers_chat_and_persistent_colors ... ok
+test web::router_tests::write_routes_enforce_origin_and_fetch_site_without_partial_changes ... ok
+test web::routes::vector_route_tests::search_and_insert_without_stored_vectors_match_the_full_rows ... ok
+test web::routes::delete_transaction_tests::delete_routes_commit_whole_operations_and_rollback_the_last_step ... ok
+test web::bots::vectordb::tests::one_transaction_stores_the_rows_of_the_row_by_row_rebuild ... ok
+
+test result: ok. 384 passed; 0 failed; 3 ignored; 0 measured; 0 filtered out; finished in 46.12s
+
+     Running unittests src/bin/airust.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/5f09b62293156a5b/out/airust-5f09b62293156a5b)
+
+running 1 test
+test server_record_tests::opened_server_state_cannot_grow_past_its_read_budget ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/airust-mcp.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/aab34dd171517fa2/out/airust_mcp-aab34dd171517fa2)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/airust-model-worker.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/c042c21b0bd942cc/out/airust_model_worker-c042c21b0bd942cc)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/merge_kb.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/e6867224737a5680/out/merge_kb-e6867224737a5680)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/pdf2kb.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/80b73adab8d291ef/out/pdf2kb-80b73adab8d291ef)
+
+running 7 tests
+test tests::console_previews_escape_controls_without_changing_readable_unicode ... ok
+test tests::previews_do_not_split_utf8_characters ... ok
+test worker::tests::diagnostic_failure_stops_and_reaps_the_owned_child ... ok
+test worker::tests::result_reader_checks_bytes_and_knowledge_before_returning ... ok
+test worker::tests::diagnostic_capture_has_an_exact_bound ... ok
+test worker::tests::nonzero_worker_exit_is_preserved_for_the_parent ... ok
+test worker::tests::timeout_stops_and_reaps_the_owned_child ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/adaptive.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/041329442529380c/out/adaptive-041329442529380c)
+
+running 13 tests
+test quote_queries_require_positional_capability_instead_of_silently_dropping_phrase_semantics ... ok
+test preflight_errors_are_technical_errors_and_never_no_answer_results ... ok
+test routing_callback_cancellation_does_not_call_the_policy_or_provider ... ok
+test registration_and_policy_outputs_are_bounded_and_must_name_an_existing_backend ... ok
+test source_failures_do_not_silently_try_another_backend ... ok
+test model_free_long_query_works_without_loading_or_requiring_a_model ... ok
+test zero_limits_and_early_assessment_caps_never_invoke_source_preflight ... ok
+test short_and_long_routes_use_only_explicitly_registered_backends ... ok
+test context_and_budget_options_reach_the_selected_source_unchanged ... ok
+test real_lexical_recipe_scores_json_and_assessment_remain_original ... ok
+test quoted_default_route_keeps_phrase_filtering_and_original_spans ... ok
+test boxed_and_borrowed_adaptive_sources_forward_preflight_before_analyzer_selection ... ok
+test stateful_policy_is_called_once_and_the_frozen_analyzer_matches_the_executed_route ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/ann.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/86d60857bb993c31/out/ann-86d60857bb993c31)
+
+running 10 tests
+test validated_parameters_cannot_reach_upstream_exit_or_bad_beam_paths ... ok
+test invalid_updates_and_failed_batches_leave_overlay_and_source_state_unchanged ... ok
+test scoped_queries_use_exact_authorized_candidates_even_when_unscoped_top_k_is_hidden ... ok
+test complete_small_candidate_windows_preserve_exact_scores_ties_and_thresholds ... ok
+test empty_queries_and_zero_limits_have_explicit_provider_behavior ... ok
+test stale_policy_large_windows_and_small_corpora_report_exact_fallbacks ... ok
+test pinned_serial_builds_and_identical_vectors_have_stable_small_corpus_ordering ... ok
+test fallback_counts_scores_and_reports_match_exact_search ... ok
+test insert_replace_delete_reinsert_and_rebuild_never_return_stale_vectors ... ok
+test narrow_large_index_search_includes_new_best_and_excludes_replaced_deleted_base_points ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.69s
+
+     Running tests/assessment.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/607edd859108ea3a/out/assessment-607edd859108ea3a)
+
+running 18 tests
+test fake_claimed_terms_do_not_replace_actual_excerpt_evidence ... ok
+test limits_fail_before_source_work_and_configuration_is_checked ... ok
+test explicit_fallback_is_undetermined_including_an_empty_fallback ... ok
+test access_scope_and_empty_text_budgets_cannot_turn_into_sufficient_evidence ... ok
+test coverage_is_per_excerpt_and_never_unions_unrelated_documents ... ok
+test exact_partial_and_absent_evidence_have_explicit_verdicts ... ok
+test source_errors_and_invalid_numeric_evidence_stay_errors ... ok
+test zero_limit_is_not_requested_and_never_calls_a_source ... ok
+test rerank_gates_keep_original_scores_and_refuse_fallback_or_wrong_recipes ... ok
+test stopwords_repetitions_and_no_informative_terms_are_explicit ... ok
+test score_and_lexical_policy_requires_both_criteria_in_the_same_hit ... ok
+test disabled_or_removed_policy_preserves_original_json_and_ranking ... ok
+test german_word_forms_and_compatibility_composition_use_the_source_analyzer ... ok
+test uncalibrated_semantic_hybrid_and_custom_scores_are_undetermined ... ok
+test score_gates_are_recipe_and_scale_bound_and_threshold_equality_is_inclusive ... ok
+test only_delivered_text_is_assessed_and_relevant_excerpts_can_restore_coverage ... ok
+test seeded_coverage_agrees_with_an_independent_set_reference ... ok
+test json_tail_removal_reassesses_only_retained_hits_and_never_keeps_stale_acceptance ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/build_ranking.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/255ae75829831902/out/build_ranking-255ae75829831902)
+
+running 3 tests
+test deferred_explanations_keep_all_ties_and_ignore_unknown_query_terms ... ok
+test prepared_bm25_matches_full_scan_score_bits_with_extreme_parameters_and_scopes ... ok
+test sorted_token_prefix_and_streaming_tail_preserve_counts_unicode_and_updates ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
+
+     Running tests/cache.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/91c651dffd3f9b2b/out/cache-91c651dffd3f9b2b)
+
+running 11 tests
+test cache_files_are_private_and_symlinks_are_rejected_for_reads_and_writes ... ok
+test interrupted_temporary_files_are_ignored_and_nonregular_destinations_are_rejected ... ok
+test misses_and_identity_text_or_metadata_changes_retain_original_ownership_for_rebuild ... ok
+test explicit_limits_apply_to_save_load_and_declared_header_lengths ... ok
+test empty_indexes_punctuation_only_entries_and_invalid_originals_are_explicit ... ok
+test corruption_truncation_trailing_bytes_bad_magic_and_versions_fail_without_source_consumption ... ok
+test semantic_cache_retains_vector_bits_scores_and_model_identity_without_inference ... ok
+test updated_and_deleted_entries_can_be_resaved_as_a_new_derived_snapshot ... ok
+test lexical_restart_preserves_exact_search_matching_duplicates_relations_and_original_metadata ... ok
+test semantic_wire_image_after_replacement_and_removal ... ok
+test repeated_mutations_and_restart_match_a_fresh_authoritative_rebuild ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.36s
+
+     Running tests/citations.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/166b987988908d9d/out/citations-166b987988908d9d)
+
+running 11 tests
+test encoded_decoded_byte_and_count_limits_are_enforced_on_every_boundary ... ok
+test overlapping_and_repeated_quotes_require_an_explicit_valid_span ... ok
+test ids_and_spans_fail_closed_without_silent_normalization ... ok
+test duplicates_and_mixed_invalid_references_stay_visible ... ok
+test id_existence_and_abstention_never_claim_quote_or_truth_verification ... ok
+test strict_answer_json_rejects_missing_duplicate_unknown_and_wrong_typed_fields ... ok
+test verified_entry_span_projects_only_into_its_retained_document_revision ... ok
+test scopes_old_views_and_output_truncation_define_the_allowed_registry ... ok
+test malformed_model_output_cannot_mutate_the_retained_response ... ok
+test every_unicode_substring_agrees_with_an_independent_overlapping_occurrence_oracle ... ok
+test unique_quotes_resolve_to_original_bytes_after_prefix_truncation ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/c615948327801e1a/out/cli-c615948327801e1a)
+
+running 11 tests
+test stop_rejects_symlinked_runtime_state ... ok
+test args_os_airust_rejects_non_utf8_text ... ok
+test cli_reports_version_and_rejects_invalid_ports_before_starting ... ok
+test query_text_is_not_parsed_as_server_options ... ok
+test web_startup_rejects_invalid_security_configuration_before_creating_runtime_state ... ok
+test stop_rejects_unrelated_processes_even_if_state_identity_matches ... ok
+test merge_can_explicitly_export_embedded_knowledge_without_a_source_directory ... ok
+test args_os_merge_preserves_non_utf8_paths_and_rejects_non_utf8_options ... ok
+test args_os_airust_loads_and_saves_non_utf8_paths ... ok
+test merge_is_repeatable_and_never_reads_its_destination_as_a_source ... ok
+test server_stop::stop_signals_the_running_web_server_and_removes_its_record ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
+
+     Running tests/compatibility.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/c85d0c084004bd6a/out/compatibility-c85d0c084004bd6a)
+
+running 5 tests
+test fuzzy_threshold_counts_unicode_characters_instead_of_bytes ... ok
+test invalid_bm25_parameters_and_weights_do_not_produce_nan_results ... ok
+test trained_answer_text_does_not_determine_match_confidence ... ok
+test confidence_and_provenance_are_consistent_through_adapters ... ok
+test mixed_old_and_new_training_json_keeps_metadata ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/context_engine.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/04497a474009047a/out/context_engine-04497a474009047a)
+
+running 18 tests
+test graph_predicate_filters_start_and_hidden_bridges_before_queueing ... ok
+test denied_empty_and_zero_budgets_do_not_call_providers ... ok
+test duplicate_content_retains_ids_metadata_and_respects_the_source_node_budget ... ok
+test global_and_ranker_scopes_intersect_and_excluded_entries_are_not_graph_bridges ... ok
+test processed_missing_ids_scope_and_original_ranks_are_visible ... ok
+test selection_keeps_seen_without_dedup_and_uses_graph_seeds_only_for_expansion ... ok
+test excerpt_uses_the_first_matching_word_even_when_its_term_sorts_later ... ok
+test semantic_mode_uses_existing_provider_contract_and_exposes_rank_and_score ... ok
+test hybrid_fallback_is_visible_but_invalid_vectors_still_fail ... ok
+test search_seeds_have_priority_and_graph_neighbors_preserve_path_evidence ... ok
+test skipped_multibyte_candidate_does_not_consume_node_budget_and_ids_stream_lazily ... ok
+test empty_bundle_preserves_every_field_and_does_not_open_inputs ... ok
+test total_graph_visit_budget_is_shared_across_seeds_and_relation_filters_survive ... ok
+test three_rankers_receive_the_intersected_scope_before_selecting_hits ... ok
+test serialization_contains_only_selected_excerpts_and_is_deterministic ... ok
+test excerpt_distinguishes_terms_that_are_prefixes_of_each_other ... ok
+test text_budget_counts_only_borrowed_utf8_excerpts_and_never_merges_shared_prefixes ... ok
+test query_excerpts_find_deep_terms_and_keep_original_byte_offsets ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/context_intersection.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/6455dec9bb2a6137/out/context_intersection-6455dec9bb2a6137)
+
+running 2 tests
+test intersecting_filters_never_turns_an_empty_intersection_into_all_ids ... ok
+test metadata_intersection_combines_constraints_and_conflicts_fail_closed ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/controlled_matching.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/4ab1ac471036a4e4/out/controlled_matching-4ab1ac471036a4e4)
+
+running 3 tests
+test cancellation_and_deadlines_cover_matching_and_relations ... ok
+test observer_cancellation_stops_candidate_ranking ... ok
+test controlled_matching_preserves_all_scores_and_explanations ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/core.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/38918c4e217e7e34/out/core-38918c4e217e7e34)
+
+running 30 tests
+test context_filters_ids_and_exact_metadata_without_changing_scores ... ok
+test bm25_agrees_with_hand_calculated_reference ... ok
+test comparison_is_symmetric_and_lexical ... ok
+test engine_and_context_are_send_and_sync ... ok
+test configuration_rejects_nan_infinity_and_invalid_ranges ... ok
+test any_candidates_follow_current_postings_after_replacement_and_removal ... ok
+test import_validates_ids_and_preserves_metadata ... ok
+test duplicate_groups_follow_unicode_normalization_and_updates ... ok
+test invalid_replacement_leaves_previous_data_intact ... ok
+test emoji_only_entries_can_match_without_producing_invalid_search_scores ... ok
+test matching_exposes_independent_character_and_token_evidence ... ok
+test empty_and_unknown_queries_return_no_results ... ok
+test relations_are_explained_proposals_and_never_invent_logical_types ... ok
+test metadata_floats_survive_a_snapshot_round_trip_bit_for_bit ... ok
+test mutation_removes_stale_postings_and_updates_statistics ... ok
+test tfidf_is_cosine_similarity_with_smoothed_idf ... ok
+test unicode_normalization_keeps_accents_and_punctuation ... ok
+test ties_and_limits_are_deterministic ... ok
+test tokenizer_preserves_identifiers_and_separates_punctuation ... ok
+test ascii_normalization_matches_general_unicode_reference_and_whitespace ... ok
+test single_known_term_keeps_scores_ties_scopes_and_limits_on_small_indices ... ok
+test bounded_rankings_preserve_full_order_and_large_limits_do_not_preallocate ... ok
+test match_candidate_pruning_agrees_with_full_pairwise_comparison ... ok
+test frequencies_reuse_normalized_keys_without_losing_repetitions_or_unicode ... ok
+test incremental_updates_equal_a_fresh_index_for_both_rankers ... ok
+test merged_and_wide_postings_preserve_complete_scoped_candidate_sets ... ok
+test fuzzy_and_token_matches_keep_complete_similarity_evidence_after_length_pruning ... ok
+test relations_match_an_independent_set_reference_for_scores_terms_ties_and_limits ... ok
+test wide_sparse_scores_match_full_scan_bits_for_both_rankers_and_cache_states ... ok
+test unicode_normalization_matches_full_nfkc_reference_around_every_ascii_space_boundary ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 23.99s
+
+     Running tests/core_optimization.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/2efbab1c84e6b9d8/out/core_optimization-2efbab1c84e6b9d8)
+
+running 4 tests
+test interning_preserves_original_unicode_ids_duplicates_and_roundtrip_bytes ... ok
+test cached_readers_and_diverging_clones_keep_their_own_statistics ... ok
+test warm_norms_follow_document_count_frequencies_deletion_and_clear ... ok
+test concurrent_first_and_warm_queries_have_identical_score_bits ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/disk_index.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/864dbb055cba4eaa/out/disk_index-864dbb055cba4eaa)
+
+running 16 tests
+test crash_writer_child ... ok
+test cancelled_and_expired_operations_do_not_publish_changes ... ok
+test index_size_limits_rollback_an_entire_batch ... ok
+test query_syntax_is_data_and_unicode_text_is_preserved ... ok
+test independent_connections_use_generation_fencing ... ok
+test scan_and_output_limits_fail_explicitly ... ok
+test stale_writers_and_failing_batches_never_partially_commit ... ok
+test scoped_results_are_filtered_before_top_k_and_retrieval_preserves_original_text ... ok
+
+running 1 test
+test unrelated_database_and_namespace_are_rejected_without_rewriting_data ... ok
+test bounded_export_pages_preserve_records_and_reject_mixed_generations ... ok
+test logical_fts_damage_is_detected ... ok
+test durable_search_updates_delete_and_reopen_keep_one_revision ... ok
+test state_byte_limit_is_enforced_for_revision_and_count_reads ... ok
+test abrupt_writer_exit_recovers_without_exposing_uncommitted_rows ... ok
+test borrowed_batch_staging_keeps_rows_errors_and_rollbacks ... ok
+test seeded_batches_match_authoritative_membership_after_every_reopen ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.67s
+
+     Running tests/documents.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/28c04f6ba79f2619/out/documents-28c04f6ba79f2619)
+
+running 28 tests
+test a_reader_that_reports_more_bytes_than_its_buffer_is_an_error_not_a_panic ... ok
+test entries_detect_id_text_and_location_mutation_before_projecting_excerpts ... ok
+test page_lookup_matches_span_lookup_for_empty_and_multibyte_pages ... ok
+test independent_python_format_v1_fixture_matches_runtime_revision_and_passage_id ... ok
+test framing_and_page_labels_are_part_of_revision_identity ... ok
+test repeated_text_keeps_each_occurrence_and_parent_relative_offsets ... ok
+test pages_preserve_physical_gaps_blank_pages_and_explicit_separator_offsets ... ok
+test json_limits_include_escape_expansion_and_exact_encoded_boundaries ... ok
+test malformed_page_partitions_and_tampered_page_numbers_fail ... ok
+test every_unicode_boundary_slices_exact_snapshot_and_split_characters_fail ... ok
+test invalid_order_and_limits_reject_before_a_candidate_is_published ... ok
+test failed_json_export_never_touches_retained_knowledge_or_locations ... ok
+test restore_applies_decoded_source_text_and_page_budgets ... ok
+test standard_source_sha256_and_bounded_streaming_agree ... ok
+test provenance_records_identified_snapshot_positions_and_survives_json ... ok
+test source_recipe_text_and_coordinate_changes_each_invalidate_old_positions ... ok
+test empty_snapshots_have_valid_empty_ranges_but_no_searchable_entries ... ok
+test zero_limits_invalid_identities_and_exact_identity_limits_are_checked ... ok
+test snapshot_and_passage_json_roundtrip_revalidate_identity_ranges_and_pages ... ok
+test same_basename_distinct_ids_keep_distinct_entries_and_references ... ok
+test shared_clones_and_threaded_readers_keep_old_revisions_unchanged ... ok
+test tampered_and_stale_passage_json_is_validated_against_the_actual_snapshot ... ok
+test corrupt_snapshot_fields_versions_and_unknown_fields_are_never_trusted ... ok
+test staged_document_replacement_uses_existing_dataset_cas_and_retains_old_readers ... ok
+test retrieval_original_entry_spans_project_into_the_identified_document ... ok
+test cleanup_changes_require_a_different_snapshot_not_an_invented_original_mapping ... ok
+test interrupted_partial_and_failed_readers_never_return_partial_fingerprints ... ok
+test bounded_manifest_mutations_never_change_a_successful_restored_revision ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/evidence_count_import.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/5243932e9c073add/out/evidence_count_import-5243932e9c073add)
+
+running 3 tests
+test evidence_count_oracle_checks_null_proofs_before_checksum ... ok
+test evidence_count_oracle_preserves_error_precedence ... ok
+test evidence_count_oracle_preserves_export_and_fingerprint_at_limit ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
+
+     Running tests/evidence_freshness.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/90fbd8ff71e17073/out/evidence_freshness-90fbd8ff71e17073)
+
+running 9 tests
+test capture_replays_proof_and_rejects_mismatched_views ... ok
+test interruption_is_an_error_without_partial_freshness_success ... ok
+test deletion_and_scope_revocation_are_distinct_and_scoped_checks_stop_early ... ok
+test altered_fact_and_rule_content_are_detected ... ok
+test changed_sources_invalidate_dependent_proposals_without_mutation ... ok
+test roundtrip_and_unrelated_generation_change_preserve_valid_dependencies ... ok
+test receipt_and_ledger_match_fixtures_from_0_6_13 ... ok
+test receipt_envelope_has_the_same_byte_limit_for_capture_export_and_import ... ok
+test tampered_unknown_duplicate_and_oversized_receipts_fail ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/evidence_selection.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/10bdd4e4197e0846/out/evidence_selection-10bdd4e4197e0846)
+
+running 16 tests
+test a_complete_paragraph_replaces_the_surrounding_keyword_window ... ok
+test leading_context_retains_the_prefix_only_when_query_coverage_is_preserved ... ok
+test compaction_preserves_original_window_terms_and_every_retained_phrase_hint ... ok
+test leading_context_preserves_explicit_phrase_locations_and_last_builder_wins ... ok
+test leading_context_retains_qualifications_when_the_complete_entry_fits ... ok
+test paragraph_scoring_prefers_distinct_terms_then_occurrences_and_earliest_ties ... ok
+test phrase_evidence_crossing_paragraphs_is_not_destroyed_by_compaction ... ok
+test scope_and_small_output_budget_remain_enforced_after_refill ... ok
+test exact_text_deduplication_keeps_negation_and_word_order_distinctions ... ok
+test skipped_duplicates_do_not_spend_delivered_text_budget ... ok
+test distinct_delivery_refills_from_bm25_candidates_and_retains_original_source_ranks ... ok
+test opting_out_restores_identical_legacy_json_and_empty_work_is_explicit ... ok
+test an_oversized_paragraph_falls_back_to_the_original_grapheme_safe_window ... ok
+test unicode_crlf_and_small_budgets_preserve_original_highlight_ranges ... ok
+test leading_context_matches_an_independent_utf8_window_coverage_oracle ... ok
+test paragraph_sweep_matches_an_independent_exhaustive_block_oracle ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/excerpts.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/a91aaaad6de68a85/out/excerpts-a91aaaad6de68a85)
+
+running 24 tests
+test analysis_query_match_and_normalization_budgets_fail_explicitly ... ok
+test bounded_highlights_keep_the_full_window_and_disclose_omissions ... ok
+test ascii_controls_crlf_original_spans_and_exact_analysis_limits_are_preserved ... ok
+test complete_phrase_evidence_has_priority_over_a_broader_word_cluster ... ok
+test invalid_options_and_relative_positions_are_checked ... ok
+test compatibility_expansion_combining_marks_and_apostrophes_keep_source_coordinates ... ok
+test highlight_omissions_also_mark_the_complete_response_truncated ... ok
+test compatibility_jamo_composes_across_original_graphemes_like_the_core_analyzer ... ok
+test mixed_ascii_and_unicode_graphemes_keep_expansions_and_original_highlights ... ok
+test malformed_phrase_hints_are_errors_and_do_not_become_fake_matches ... ok
+test nested_phrase_keeps_its_end_after_later_term_highlights ... ok
+test missing_lexical_evidence_and_too_wide_matches_have_distinct_fallbacks ... ok
+test matches_at_document_edges_use_available_context_without_splitting_words_as_evidence ... ok
+test distinct_terms_beat_repetitions_and_equal_windows_are_deterministic ... ok
+test semantic_paraphrases_without_word_overlap_report_no_lexical_localization ... ok
+test relevant_and_reset_prefix_modes_preserve_old_json_and_shared_text_budgets ... ok
+test scope_excludes_large_denied_records_before_excerpt_analysis ... ok
+test reranking_sees_full_records_and_excerpt_details_follow_its_new_order ... ok
+test late_hits_replace_an_unrelated_prefix_and_preserve_exact_original_bytes ... ok
+test german_stems_and_analyzer_configuration_survive_borrowed_dynamic_sources ... ok
+test flags_zwj_crlf_and_large_graphemes_are_never_split ... ok
+test json_output_tail_removal_keeps_hit_and_excerpt_details_aligned ... ok
+test legacy_excerpt_terms_agree_with_core_normalization_on_compositional_unicode ... ok
+test seeded_mixed_unicode_excerpts_and_highlights_always_round_trip ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/execution.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/0e54c800c2ce6e23/out/execution-0e54c800c2ce6e23)
+
+running 11 tests
+test cancellation_during_custom_source_overrides_fallback_and_errors ... ok
+test cancellation_during_reranking_does_not_keep_original_order ... ok
+test combined_controls_preserve_both_signals_without_cancelling_parents ... ok
+test retrieval_never_calls_a_source_if_already_cancelled ... ok
+test provider_cancellation_between_snapshot_batches_does_not_publish_or_fallback ... ok
+test hybrid_provider_cancellation_is_typed_and_never_lexical_fallback ... ok
+test cancelled_preparation_and_publication_leave_the_old_revision_intact ... ok
+test request_control_does_not_erase_existing_reranking_control ... ok
+test controlled_phrase_search_keeps_german_evidence ... ok
+test cancellation_is_shared_one_way_and_first_signal_wins ... ok
+test controlled_core_search_preserves_ranking_and_rejects_cancelled_zero_limits ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/feedback.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/ea7408512760dee4/out/feedback-ea7408512760dee4)
+
+running 10 tests
+test duplicate_update_retract_preserve_revision_and_exact_document_version ... ok
+test scope_filter_precedes_feedback_provider_and_retraction_restores_order ... ok
+test recipe_tracks_profile_options_and_base_and_errors_leave_no_partial_adjustments ... ok
+test ledger_export_preserves_event_order_unicode_and_exact_byte_limit ... ok
+test smoothed_bias_is_inspectable_bounded_and_scoped ... ok
+test limits_and_revision_exhaustion_are_atomic ... ok
+test evidence_lists_only_matching_ids_after_replace_retract_and_reload ... ok
+test namespace_fingerprint_and_strict_roundtrip ... ok
+test batch_validation_precedes_scoring_and_preserves_the_first_error ... ok
+test seeded_updates_match_independent_full_scan ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/feedback_count_import.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/7fc3bdc6fce9ca02/out/feedback_count_import-7fc3bdc6fce9ca02)
+
+running 5 tests
+test feedback_count_oracle_preserves_envelope_errors ... ok
+test feedback_count_oracle_rejects_an_escaped_duplicate_field ... ok
+test feedback_count_oracle_preserves_error_precedence ... ok
+test feedback_count_oracle_preserves_reordered_fields_and_array_arity ... ok
+test feedback_count_oracle_preserves_export_and_fingerprint_at_limit ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fuzz_seeds.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/83cf2fd34aa93512/out/fuzz_seeds-83cf2fd34aa93512)
+
+running 3 tests
+test text_query_mode_checks_overlaps_unicode_and_mixed_operators ... ok
+test cache_seeds_cover_replacement_and_all_three_damage_modes ... ok
+test versioned_lexical_seeds_match_the_manifest_and_replay ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.20s
+
+     Running tests/fuzz_seeds_mcp.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/7cddf7e165d4b7cc/out/fuzz_seeds_mcp-7cddf7e165d4b7cc)
+
+running 2 tests
+test mcp_sessions_keep_reply_ids_limits_and_knowledge ... ok
+test raw_mcp_frames_preserve_the_next_ping ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/fuzz_seeds_pdf.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/b91591afc1128838/out/fuzz_seeds_pdf-b91591afc1128838)
+
+running 1 test
+test versioned_pdf_seeds_match_the_manifest_and_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 37.96s
+
+     Running tests/graph.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/5c496367b0e166b0/out/graph-5c496367b0e166b0)
+
+running 12 tests
+test allowlists_and_relation_filters_cannot_use_hidden_bridges ... ok
+test mixed_cycles_self_loops_parallel_edges_and_type_selection_are_correct ... ok
+test directed_undirected_parallel_and_self_neighbors_preserve_evidence ... ok
+test empty_graph_ids_missing_nodes_and_empty_budgets_are_explicit ... ok
+test traversal_deduplicates_parallel_targets_and_cycles_without_losing_budget ... ok
+test remove_node_only_forgets_incident_relation_ids ... ok
+test breadth_first_provides_shortest_hops_while_depth_first_keeps_first_discovery ... ok
+test breadth_and_depth_orders_budgets_and_parent_paths_are_deterministic ... ok
+test retargeting_removal_and_failed_replacements_keep_maps_consistent ... ok
+test mixed_cycle_detection_matches_exhaustive_small_graph_reference ... ok
+test repeated_node_and_edge_updates_match_public_source_relationships ... ok
+test long_chains_and_high_degree_nodes_remain_iterative_and_bounded ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/hybrid.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/17901e9498665cd7/out/hybrid-17901e9498665cd7)
+
+running 13 tests
+test fusion_matches_hand_calculated_component_ranks_and_deduplicates_ids ... ok
+test integrity_failures_never_become_a_provider_fallback ... ok
+test equal_fused_scores_have_stable_id_order ... ok
+test cosine_cutoff_and_candidate_budget_change_only_the_configured_evidence ... ok
+test filters_apply_before_each_component_and_before_result_limit ... ok
+test configuration_rejects_nonfinite_or_incoherent_settings_and_handles_extreme_weights ... ok
+test zero_weights_skip_components_and_semantic_only_can_find_no_overlap ... ok
+test zero_limit_empty_index_and_empty_query_do_not_call_provider ... ok
+test provider_fallback_is_explicit_and_can_recover_a_semantic_only_configuration ... ok
+test weights_and_smoothing_can_change_the_top_result ... ok
+test filtered_fusion_equals_the_separately_filtered_arms ... ok
+test tfidf_and_bm25_configuration_are_preserved_in_component_evidence ... ok
+test large_candidate_sets_are_unique_scoped_and_match_full_reference_prefixes ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/incremental.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/77bd6da4e1d0c11b/out/incremental-77bd6da4e1d0c11b)
+
+running 7 tests
+test cancellation_from_incremental_analysis_discards_the_prepared_change ... ok
+test signed_zero_metadata_is_updated_in_every_projection_without_text_reanalysis ... ok
+test metadata_source_and_model_only_changes_reuse_analysis_and_keep_old_views ... ok
+test failed_changed_text_analysis_cannot_corrupt_a_published_projection ... ok
+test normalized_equal_original_changes_recompute_positions_instead_of_reusing_stale_spans ... ok
+test full_replacement_reconciles_removal_and_metadata_without_reanalyzing_unchanged_text ... ok
+test seeded_incremental_updates_match_complete_rebuilds_with_metadata_and_phrases ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.62s
+
+     Running tests/incremental_core.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/54c3bfe78c7faa23/out/incremental_core-54c3bfe78c7faa23)
+
+running 3 tests
+test invalid_replacements_never_use_the_metadata_fast_path ... ok
+test normalized_equal_text_updates_still_replace_the_original_bytes ... ok
+test metadata_shortcuts_preserve_number_representations_and_return_the_actual_previous_value ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/integration.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/1e964876fcf60604/out/integration-1e964876fcf60604)
+
+running 10 tests
+test test_confidence_agent_match_pipeline ... ok
+test test_context_fifo_live ... ok
+test test_confidence_agent_tfidf_pipeline ... ok
+test test_incremental_training_pipeline ... ok
+test test_kb_to_exact_match_pipeline ... ok
+test test_kb_tfidf_context_pipeline ... ok
+test test_kb_merge_train_multiple_agents ... ok
+test test_kb_to_fuzzy_match_pipeline ... ok
+test test_kb_to_tfidf_pipeline ... ok
+test test_save_load_train_predict_roundtrip ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/knowledge_snapshots.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/813124a394c9353a/out/knowledge_snapshots-813124a394c9353a)
+
+running 3 tests
+test training_restore_covers_legacy_json_unicode_and_malformed_inputs ... ok
+test retained_training_snapshots_and_bounded_restore_match_owned_values ... ok
+test saved_examples_match_pretty_json_and_preserve_destinations_on_errors ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/learned_ranking.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/7859a762bca22c79/out/learned_ranking-7859a762bca22c79)
+
+running 12 tests
+test limits_invalid_config_and_degenerate_training_are_rejected ... ok
+test lexical_features_are_bounded_with_unicode_and_original_inputs_unchanged ... ok
+test custom_schema_is_trainable_and_serialized_recipe_binds_features ... ok
+test direct_serde_import_enforces_constructor_and_model_invariants ... ok
+test direct_serde_roundtrip_preserves_valid_model_identity ... ok
+test grouped_holdout_is_disjoint_deterministic_and_measured ... ok
+test malformed_artifacts_unknown_fields_dimensions_and_extremes_are_rejected ... ok
+test bad_or_stateful_extractors_never_create_models ... ok
+test cancellation_deadline_and_progress_prevent_partial_training ... ok
+test deterministic_loss_falls_roundtrip_and_unseen_query_ranking ... ok
+test borrowed_features_preserve_bits_model_and_ranked_hits ... ok
+test digest_prefix_preserves_grouped_split_indices ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/lexical_coverage.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/ae6b05881d93c5af/out/lexical_coverage-ae6b05881d93c5af)
+
+running 8 tests
+test configuration_rejects_invalid_weights_and_documents_extreme_legal_weights ... ok
+test cancelled_work_returns_error_without_partial_evidence ... ok
+test blank_punctuation_and_preparation_limits_fail_closed_or_return_empty ... ok
+test broader_term_coverage_can_promote_a_passage_and_exact_ties_use_ids ... ok
+test scope_intersection_and_disjoint_scope_apply_before_analysis ... ok
+test response_keeps_source_spans_component_scores_and_has_no_last_query_state ... ok
+test coverage_counts_unique_prepared_terms_including_unknown_and_unicode_terms ... ok
+test coverage_components_match_independent_search_and_original_text_tokens ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/lexical_query.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/3dcf2313fbe2af0d/out/lexical_query-3dcf2313fbe2af0d)
+
+running 9 tests
+test cancelled_preparation_does_not_publish_partial_results ... ok
+test empty_filter_falls_back_and_punctuation_has_no_terms ... ok
+test identifier_split_boundaries_preserve_original_unicode_and_opaque_names ... ok
+test quoted_scoped_and_underscore_terms_keep_meaningful_function_word_names ... ok
+test source_reuse_has_no_stale_query_and_conflicting_scopes_return_nothing ... ok
+test literal_source_and_default_engine_keep_identical_json ... ok
+test query_preparation_is_explicit_and_preserves_original_identifiers_and_negation ... ok
+test source_scores_match_an_independent_explicit_query_and_keep_scope ... ok
+test every_budget_rejects_instead_of_silently_truncating ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/mcp.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/16c040c47a00541b/out/mcp-16c040c47a00541b)
+
+running 26 tests
+test startup_rejects_unsafe_limits_duplicate_ids_and_invalid_bindings ... ok
+test startup_counts_encoded_metadata_and_keeps_error_precedence ... ok
+test caller_schema_edits_do_not_change_the_server_or_another_instances_limits ... ok
+test final_reply_budget_reports_error_progress_and_allows_recovery ... ok
+test busy_and_duplicate_progress_tokens_do_not_queue_workers ... ok
+test malformed_fragmented_and_oversize_frames_do_not_poison_next_request ... ok
+test exact_revision_and_utf8_spans_are_verified_without_path_access ... ok
+test public_schema_bundle_and_pruned_tool_schemas_are_valid_and_bounded ... ok
+test advertised_output_contracts_reject_wrong_tools_and_nested_corruption ... ok
+test knowledge_file_import_preserves_multibyte_text_and_file_byte_limits ... ok
+test bound_sources_match_their_own_snapshot_for_search_and_matches ... ok
+test argument_injection_and_invalid_values_remain_bounded_errors ... ok
+test escaped_argument_bytes_enforce_exact_limits_and_allow_session_recovery ... ok
+test modern_discovery_requires_per_request_client_metadata ... ok
+test legacy_discovery_and_all_read_only_tools_work ... ok
+test cancellation_stops_actual_worker_keeps_health_available_and_suppresses_response ... ok
+test malicious_source_text_stays_data_and_missing_snapshots_stay_explicit ... ok
+test pending_request_limit_stops_session_and_its_worker ... ok
+test small_tools_keep_identical_payloads_and_start_completion_without_heartbeat_wait ... ok
+test message_and_raw_byte_floods_fail_closed ... ok
+test request_id_reuse_long_ids_and_session_count_close_connections ... ok
+test closing_one_connection_leaves_another_connections_worker_running ... ok
+test result_budget_includes_escaped_text_and_structured_duplicate ... ok
+test cancelled_requests_with_unsent_replies_still_count_as_pending ... ok
+test stalled_reader_cannot_keep_progress_workers_alive ... ok
+test deadline_is_absolute_progress_increases_and_disconnect_cancels ... ok
+
+test result: ok. 26 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/mcp_cli.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/4824c294f193cfec/out/mcp_cli-4824c294f193cfec)
+
+running 6 tests
+test hostile_startup_error_fields_cannot_inject_terminal_controls_or_unbounded_logs ... ok
+test bounded_startup_rejects_oversized_or_malformed_input_without_stdout ... ok
+test args_os_mcp_rejects_non_utf8_text_without_stdout ... ok
+test args_os_mcp_loads_non_utf8_knowledge_and_document_paths ... ok
+test actual_stdio_process_loads_knowledge_and_document_files_without_modifying_them ... ok
+test cli_rejects_missing_ambiguous_and_overflowing_options ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/memory.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/f016b9fb14e9b94f/out/memory-f016b9fb14e9b94f)
+
+running 22 tests
+test a_memory_store_can_be_shared_between_threads ... ok
+test m2_reject_stores_nothing_and_supersede_keeps_history ... ok
+test forgetting_the_superseding_record_clears_its_marker ... ok
+test the_default_snapshot_limit_admits_100000_memory4_records_and_refuses_150000 ... ignored, heavy: about 30 s in a debug build; run with --ignored in a heavy group
+test a_marker_moves_to_the_latest_record_written_later_that_conflicts ... ok
+test memory_snapshots_keep_metadata_floats_bit_for_bit ... ok
+test restoring_keeps_a_marker_whose_superseding_record_is_gone ... ok
+test m4_corrupted_or_oversized_snapshots_and_limits_are_rejected ... ok
+test retention_of_the_superseding_record_clears_its_marker ... ok
+test only_supersede_older_moves_a_marker ... ok
+test restore_requires_exact_live_ids_before_enforcing_record_limits ... ok
+test the_tracked_id_limit_rejects_a_new_record_until_forgotten_ids_are_purged ... ok
+test rewriting_the_superseding_record_keeps_a_marker_only_while_it_conflicts ... ok
+test snapshots_restore_under_the_limits_the_caller_declares ... ok
+test an_oversized_inner_snapshot_reports_the_snapshot_limit_not_a_version_error ... ok
+test fuzz_campaign_inputs_preserve_invariants ... ok
+test m2_seeded_conflicts_are_all_reported_without_false_positives ... ok
+test m4_random_operation_sequences_preserve_invariants_and_json_round_trips ... ok
+test m3_changed_and_removed_sources_are_all_detected_without_false_stale ... ok
+test snapshots_written_within_a_limit_equal_to_json_and_restore_under_that_limit ... ok
+test m1_retention_never_loses_records_silently_and_dry_run_changes_nothing ... ok
+test a_rolling_store_stays_bounded_when_forgotten_ids_are_purged ... ok
+
+test result: ok. 21 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.96s
+
+     Running tests/pdf.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/877819788a4f54e0/out/pdf-877819788a4f54e0)
+
+running 39 tests
+test bounded_pdf_limits_reject_zero_and_overflowing_configuration ... ok
+test invalid_pdf_configuration_is_reported_before_reading_a_file ... ok
+test bounded_extraction_rejects_nonregular_paths_before_reading ... ok
+test preview_conversion_rejects_missing_and_non_file_inputs_before_opening ... ok
+test actual_page_limits_apply_even_when_the_declared_count_is_smaller ... ok
+test bounded_memory_reader_rejects_bad_header_without_native_panic ... ok
+test cli_non_unicode_path_and_option_values_never_panic ... ok
+test preview_validates_arguments_before_io_and_accepts_empty_documents ... ok
+test malformed_unicode_header_returns_a_conversion_error_without_process_panic ... ok
+test chunk_budget_stops_high_overlap_before_expanding_a_whole_page ... ok
+test imported_pdf_keeps_internal_numbers_and_wrapped_ranges ... ok
+test failed_empty_import_preserves_the_previous_output_even_with_overwrite ... ok
+test unusable_pdf_inputs_fail_instead_of_creating_empty_knowledge ... ok
+test long_import_chunks_retain_original_line_breaks ... ok
+test bounded_pdf_file_and_page_limits_have_exact_boundaries ... ok
+test text_and_chunk_limits_apply_across_pages_and_overlap ... ok
+test supervised_settings_reject_invalid_limits_before_work ... ok
+test replacing_pdf_after_raw_preview_preserves_open_document ... ok
+test cli_limit_failures_preserve_existing_output_and_reject_overflow ... ok
+test declared_root_and_subtree_counts_cannot_hide_pages ... ok
+test preview_stops_at_usable_pages_and_preserves_physical_positions ... ok
+test actual_pdf_import_keeps_file_page_and_chunk_provenance ... ok
+test structural_limits_return_errors_instead_of_partial_knowledge ... ok
+test preview_enforces_whole_file_limits_and_visited_text_limits ... ok
+test exhausted_chunk_budgets_stop_before_extracting_later_pages ... ok
+test supervised_failures_never_replace_old_output ... ok
+test structural_limit_failures_preserve_output_in_direct_and_supervised_jobs ... ok
+test wrong_declared_counts_preserve_existing_output_in_all_cli_modes ... ok
+test exclusive_pdf_save_keeps_existing_output_and_roundtrips_complete_content ... ok
+test pdf_cli_rejects_bad_options_and_preserves_existing_files ... ok
+test cli_escapes_terminal_sequences_in_paths_without_changing_io_paths ... ok
+test verbose_preview_does_not_scan_the_document_before_chunk_failure ... ok
+test supervised_cli_handles_platform_path_bytes_without_panicking ... ok
+test closed_console_streams_do_not_panic_or_change_file_outcomes ... ok
+test supervised_cli_preserves_config_and_complete_output ... ok
+test verbose_cli_publishes_the_same_examples_and_preview ... ok
+test supervised_parent_rejects_oversized_result_before_publication ... ok
+test output_created_during_conversion_is_not_overwritten ... ok
+test supervised_output_created_during_work_keeps_its_owner ... ok
+
+test result: ok. 39 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.18s
+
+     Running tests/persistence.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/30d7d4dd82f56ae2/out/persistence-30d7d4dd82f56ae2)
+
+running 4 tests
+test loading_invalid_weights_returns_an_error ... ok
+test invalid_weights_are_rejected_before_replacing_existing_data ... ok
+test concurrent_saves_leave_complete_valid_json_and_no_temporary_files ... ok
+test save_rejects_symlinks_and_creates_private_files ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+     Running tests/progress.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/a8dd924f4cf75899/out/progress-a8dd924f4cf75899)
+
+running 14 tests
+test combined_controls_preserve_observers_without_duplicate_delivery ... ok
+test controls_preserve_their_original_thread_and_unwind_auto_traits ... ok
+test observer_can_cancel_before_the_source_is_invoked ... ok
+test events_validate_counts_and_expose_unknown_totals ... ok
+test panicking_observers_are_isolated_and_release_the_busy_flag ... ok
+test concurrent_notifications_drop_instead_of_blocking ... ok
+test reranking_reports_real_batch_counts_and_can_cancel_before_scoring ... ok
+test reentrant_notifications_are_dropped_without_recursion ... ok
+test observer_cancellation_before_commit_keeps_old_data ... ok
+test completed_response_survives_a_panicking_cancelling_completion_callback ... ok
+test publication_notifications_can_read_the_manager_and_cancel_after_commit ... ok
+test hybrid_progress_exposes_embedding_and_real_fusion_contributions ... ok
+test retrieval_reports_real_counts_and_finishes_only_after_success ... ok
+test observer_cancellation_stops_work_without_a_completed_query ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/provenance.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/7f34400acb1d93af/out/provenance-7f34400acb1d93af)
+
+running 20 tests
+test a_reference_checks_declared_positions_against_supplied_source_only ... ok
+test code_positions_use_one_based_lines_and_utf8_byte_columns_with_crlf ... ok
+test explicit_json_byte_limits_are_checked_before_parsing ... ok
+test identity_page_and_opaque_uri_revision_validation_is_consistent ... ok
+test conflicting_add_and_late_replacement_errors_leave_every_binding_unchanged ... ok
+test entry_merges_preserve_all_original_sources_and_missing_entries_add_nothing ... ok
+test merging_stores_is_atomic_even_when_an_earlier_new_source_precedes_a_conflict ... ok
+test minimal_and_missing_sources_never_invent_locations_or_truth ... ok
+test registered_sources_can_be_bound_without_cloning_and_unknown_bindings_fail_atomically ... ok
+test context_duplicate_sources_remain_distinct_missing_and_omitted_are_explicit ... ok
+test shared_sources_are_interned_and_multiple_references_have_stable_order ... ok
+test source_removal_pruning_replacement_and_clear_preserve_referential_integrity ... ok
+test selection_preserves_duplicate_sources_after_budget_and_skips_partial_utf8 ... ok
+test serde_cannot_bypass_span_position_page_or_reference_validation ... ok
+test text_spans_validate_exact_utf8_byte_boundaries_including_empty_positions ... ok
+test malformed_imports_duplicate_ids_and_dangling_bindings_are_rejected ... ok
+test context_never_extrapolates_external_source_offsets_from_knowledge_excerpts ... ok
+test versioned_json_and_generic_serde_round_trip_without_changing_source_definitions ... ok
+test span_endpoints_match_independent_positions_at_line_and_utf8_boundaries ... ok
+test mutation_sequence_matches_an_independent_binding_reference_and_round_trips ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/quality.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/6fee0018ef72abf3/out/quality-6fee0018ef72abf3)
+
+running 9 tests
+test duplicate_ids_bad_grades_and_empty_ids_cannot_inflate_results ... ok
+test cutoff_controls_the_denominator_and_ignores_ids_beyond_the_window ... ok
+test hand_calculated_graded_ranking_has_defined_precision_recall_rr_and_ndcg ... ok
+test missing_positive_judgments_are_undefined_and_empty_rankings_are_not_perfect ... ok
+test unjudged_results_need_an_explicit_policy_and_remain_visible_in_reports ... ok
+test macro_means_expose_defined_denominators_and_reject_mixed_configuration ... ok
+test ideal_grades_match_the_sorted_reference_bit_for_bit ... ok
+test all_small_permutations_keep_metrics_bounded_and_complete_recall ... ok
+test public_reference_literal_identifiers_have_manual_expected_top_hits ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/quality_context.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/e724a25aa1335f72/out/quality_context-e724a25aa1335f72)
+
+running 2 tests
+test exact_normalized_duplicates_share_text_but_keep_distinct_source_references ... ok
+test reference_context_preserves_authorized_evidence_without_excluded_graph_bridges ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/quality_gates.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/53a1029e78a84902/out/quality_gates-53a1029e78a84902)
+
+running 8 tests
+test changed_labels_queries_corpus_or_cutoffs_cannot_be_compared ... ok
+test malformed_runs_and_nonfinite_limits_are_rejected ... ok
+test a_mean_improvement_does_not_hide_a_query_regression ... ok
+test summary_accumulates_in_input_order_before_checking_duplicate_cases ... ok
+test undefined_metrics_and_unmeasured_resources_never_pass ... ok
+test identical_runs_pass_and_fingerprints_are_order_independent ... ok
+test resource_and_floor_limits_are_explicit ... ok
+test every_metric_detects_a_lost_relevant_document ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/rank_explanations.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/3c19673209931211/out/rank_explanations-3c19673209931211)
+
+running 6 tests
+test custom_component_api_checks_algebra_and_identity ... ok
+test feedback_explains_base_and_adjustment_without_claiming_hidden_features ... ok
+test duplicate_names_nonfinite_values_empty_and_oversize_inputs_fail ... ok
+test contributions_reproduce_real_scores_and_do_not_retain_raw_text ... ok
+test explained_scoring_extracts_each_document_exactly_once ... ok
+test output_budget_is_an_error_instead_of_a_partial_explanation ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/reasoning.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/9b41d68d826d35d5/out/reasoning-9b41d68d826d35d5)
+
+running 12 tests
+test absent_or_unregistered_sources_are_explicit_and_excluded ... ok
+test controlled_reasoning_reports_work_and_interruption_has_no_partial_success ... ok
+test hidden_bridge_never_enters_any_proof_or_output ... ok
+test every_derived_proof_has_registered_sources_and_real_base_facts ... ok
+test unsafe_rules_duplicates_and_invalid_limits_fail ... ok
+test explicit_negative_conflict_is_reported_without_explosion ... ok
+test each_proposal_uses_its_own_rule_fingerprint_in_each_inference ... ok
+test constants_and_repeated_variables_use_safe_unification ... ok
+test proofs_are_acyclic_complete_and_inputs_unchanged ... ok
+test round_join_and_proposal_limits_never_claim_complete_closure ... ok
+test json_budget_trims_only_tail_proofs_and_remains_valid ... ok
+test seeded_cyclic_graph_closure_matches_independent_bfs ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/reranking.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/81b95ae4a02430de/out/reranking-81b95ae4a02430de)
+
+running 23 tests
+test a_score_threshold_cannot_be_bypassed_by_an_unscored_fallback ... ok
+test all_selected_records_are_validated_before_any_inference_even_across_batches ... ok
+test batches_are_bounded_preserve_original_utf8_and_return_exactly_one_score_per_document ... ok
+test byte_limits_fail_before_provider_calls_without_silently_truncating_utf8 ... ok
+test duplicate_selected_ids_fail_before_inference_but_outside_scope_and_tail_are_not_scored ... ok
+test default_provider_failure_is_an_error_and_opt_in_fallback_has_no_invented_scores ... ok
+test candidate_cutoff_is_before_scoring_and_the_unscored_tail_is_never_returned ... ok
+test each_candidate_entry_is_captured_once_so_a_stateful_adapter_cannot_swap_text_after_scope_checks ... ok
+test empty_denied_and_zero_limit_work_never_call_the_provider ... ok
+test finite_thresholds_use_raw_scores_and_may_abstain_without_fabricating_relevance ... ok
+test empty_context_id_set_retains_the_existing_unrestricted_context_convention ... ok
+test later_batch_failure_discards_all_partial_scores_and_restores_the_scoped_original_prefix ... ok
+test invalid_options_and_queries_are_explicit_errors ... ok
+test non_finite_wrong_count_and_protocol_failures_never_trigger_a_fallback ... ok
+test provider_non_finite_batch_position_is_reported_as_the_original_input_rank ... ok
+test provider_recipe_is_checked_before_inference_and_after_every_success_or_error ... ok
+test scope_is_applied_before_the_cutoff_and_private_text_or_metadata_never_reaches_the_provider ... ok
+test lexical_results_retain_original_scores_terms_and_borrowed_metadata ... ok
+test scores_reorder_candidates_preserve_ties_and_borrow_the_original_records ... ok
+test signed_zero_ties_preserve_input_order_instead_of_reversing_by_float_bits ... ok
+test all_small_score_permutations_match_an_independent_order_and_input_remains_unchanged ... ok
+test semantic_and_hybrid_candidates_keep_component_evidence_and_assemble_context_without_index_changes ... ok
+test scoped_prefixes_cutoffs_and_batches_match_a_reference_across_seeded_cases ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/retrieval.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/21cd048be1626518/out/retrieval-21cd048be1626518)
+
+running 23 tests
+test invalid_options_and_id_budgets_are_explicit ... ok
+test borrowed_and_dynamic_sources_follow_the_same_pipeline ... ok
+test rerank_tests::provider_errors_remain_errors_by_default ... ok
+test rerank_tests::explicit_fallback_preserves_order_with_no_invented_scores ... ok
+test lexical_evidence_agrees_with_original_ranking_and_response_owns_only_selected_data ... ok
+test rerank_tests::reranking_keeps_source_evidence_and_separate_scores ... ok
+test rerank_tests::malformed_or_out_of_scope_source_never_reaches_scorer ... ok
+test duplicate_excerpt_preserves_exact_remaining_bytes_for_last_hit ... ok
+test scope_is_intersected_before_top_k_and_empty_intersection_remains_denied ... ok
+test zero_limit_skips_source_and_query_limits_fail_before_source ... ok
+test semantic_tests::deny_all_intersection_does_not_call_embedding_provider ... ok
+test scoped_text_options_keep_operator_budgets_and_empty_intersection_recipe ... ok
+test zero_text_budget_keeps_evidence_without_unbounded_text ... ok
+test semantic_tests::semantic_source_preserves_cosine_and_access_scope ... ok
+test utf8_excerpts_and_total_text_bytes_are_exact_and_metadata_is_explicit ... ok
+test scalar_metadata_obeys_the_encoded_byte_limit_at_every_root ... ok
+test collected_details_follow_accepted_hits_and_the_output_budget ... ok
+test malformed_custom_sources_are_rejected_before_output ... ok
+test metadata_depth_is_checked_before_serialization_and_clone ... ok
+test text_source_preserves_german_phrases_scope_and_original_spans ... ok
+test semantic_tests::hybrid_keeps_component_evidence_and_explicit_failure ... ok
+test seeded_utf8_and_json_budget_cases_never_exceed_configured_bytes ... ok
+test output_budget_counts_envelope_ids_escapes_and_evidence_without_partial_json ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/semantic.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/b73482b4b9bf2bd6/out/semantic-b73482b4b9bf2bd6)
+
+running 16 tests
+test batch_boundary_checks_empty_inputs_output_count_and_model_changes ... ok
+test equal_dimensions_do_not_make_different_model_recipes_compatible ... ok
+test context_and_id_ties_apply_before_top_k ... ok
+test cosine_is_robust_for_extreme_finite_values ... ok
+test batch_duplicate_precedes_validation_only_at_the_same_position ... ok
+test batches_are_atomic_across_provider_chunks_and_validate_before_inference ... ok
+test provider_preserves_input_text_and_query_document_purposes ... ok
+test spaces_reject_missing_identity_and_zero_dimensions ... ok
+test provider_failures_and_invalid_replacements_preserve_previous_state ... ok
+test semantic_index_reuses_entries_metadata_and_lexical_updates ... ok
+test thresholds_empty_queries_and_zero_limits_are_explicit ... ok
+test local_provider_requires_explicit_files_and_positive_threads ... ok
+test vectors_validate_dimensions_finite_values_and_nonzero_norm ... ok
+test converting_an_existing_index_preserves_lexical_scores_and_uses_batches ... ok
+test exact_ranking_matches_full_reference_for_all_limits ... ok
+test stored_norms_keep_score_bits_ties_thresholds_scopes_and_replacements ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/shared_index.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/8787f9d73c8b7552/out/shared_index-8787f9d73c8b7552)
+
+running 3 tests
+test retained_copies_preserve_records_metadata_duplicates_and_scores_after_changes ... ok
+test concurrent_copy_writers_do_not_change_their_base_or_siblings ... ok
+test multiple_retained_generations_match_independent_authoritative_records ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/snapshots.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/b62f585ab5eeff40/out/snapshots-b62f585ab5eeff40)
+
+running 22 tests
+test entry_encoded_source_vector_and_dimension_budgets_fail_without_inference ... ok
+test full_payload_capacity_and_identifier_limits_fail_early_without_partial_state ... ok
+test final_batch_capacity_is_independent_of_change_order ... ok
+test complete_authoritative_storage_reads_can_be_reconciled_without_forgetting_deletions ... ok
+test all_views_publish_together_and_older_readers_keep_a_complete_snapshot ... ok
+test exact_text_metadata_updates_reuse_vector_buffers_and_clear_unprovided_sources ... ok
+test failed_partial_embedding_batches_wrong_spaces_and_nonfinite_vectors_never_publish ... ok
+test full_reconciliation_removes_missing_records_and_is_not_limited_to_delta_batch_count ... ok
+test oversized_source_encoding_and_model_rebuild_budgets_fail_before_provider_work ... ok
+test source_locations_remain_coordinates_in_external_artifacts ... ok
+test positional_index_updates_and_analysis_failures_share_the_same_publication_boundary ... ok
+test source_stamps_advance_monotonically_and_model_rebuilds_keep_the_source_stamp ... ok
+test model_replacement_rebuilds_all_vectors_and_failure_keeps_the_previous_model ... ok
+test invalid_later_records_duplicate_ids_and_metadata_fail_before_inference ... ok
+test stale_and_cross_dataset_preparations_fail_and_manager_clones_share_state ... ok
+test panicking_external_providers_do_not_poison_the_publication_lock ... ok
+test slow_preparation_does_not_block_readers_or_allow_a_stale_publish ... ok
+test shared_reference_redefinition_requires_replacing_every_affected_binding ... ok
+test compact_retrieval_and_source_lookup_use_one_retained_snapshot ... ok
+test concurrent_writers_with_the_same_base_have_exactly_one_winner ... ok
+test readers_never_observe_mixed_text_vectors_and_sources_during_repeated_publication ... ok
+test seeded_reconciliation_matches_an_independent_record_and_source_map ... ok
+
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/stability.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/fd4ed740c6adf6f5/out/stability-fd4ed740c6adf6f5)
+
+running 4 tests
+test feedback_written_by_0230_retains_profile_and_votes ... ok
+test model_written_by_0230_retains_fingerprint_and_scoring ... ok
+test records_written_by_0230_keep_original_text_and_search_order ... ok
+test original_0230_disk_file_preserves_data_and_enforces_analysis_compatibility ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/stability_state.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/92b5884c6679a23f/out/stability_state-92b5884c6679a23f)
+
+running 1 test
+test seeded_mutations_keep_independent_records_caches_and_retained_clones_consistent ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.89s
+
+     Running tests/storage.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/04c01a04d89b8afa/out/storage-04c01a04d89b8afa)
+
+running 18 tests
+test revision_tokens_reject_invalid_or_cross_store_values ... ok
+test snapshot_loading_rejects_malformed_pages_and_writes_during_the_read ... ok
+test snapshot_rechecks_encoded_bytes_and_validation_order_for_foreign_pages ... ok
+test sqlite_tests::symlink_paths_are_rejected_without_modifying_the_target ... ok
+test invalid_configuration_and_cursors_are_rejected ... ok
+test metadata_depth_node_count_and_encoded_escaping_are_bounded ... ok
+test page_byte_budgets_never_skip_a_deferred_record ... ok
+test invalid_later_operations_duplicate_ids_and_limits_never_partially_commit ... ok
+test adapters_share_atomic_crud_revision_and_identity_contracts ... ok
+test single_record_too_large_for_a_page_and_snapshot_limits_are_errors ... ok
+test randomized_commits_match_an_independent_map_and_paged_snapshot ... ok
+test sqlite_tests::busy_timeout_beyond_the_sqlite_range_is_a_configuration_error ... ok
+test sqlite_tests::an_sql_failure_in_a_later_operation_rolls_back_earlier_rows_and_revision ... ok
+test sqlite_tests::concurrent_same_revision_writers_have_one_winner ... ok
+test sqlite_tests::exhausted_generations_never_mutate_and_identity_can_be_renewed ... ok
+test sqlite_tests::durable_namespaces_reopen_read_only_and_stale_connections_are_checked ... ok
+test sqlite_tests::statements_reused_within_a_batch_match_the_memory_store_and_roll_back_failures ... ok
+test sqlite_tests::unrelated_databases_newer_formats_and_bad_rows_are_never_silently_accepted ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.26s
+
+     Running tests/stress.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/1112a7d339a43d08/out/stress-1112a7d339a43d08)
+
+running 2 tests
+test shared_immutable_index_keeps_ranking_stable_across_concurrent_readers ... ok
+test long_seeded_mutation_workload_matches_authoritative_records_and_fresh_rebuilds ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s
+
+     Running tests/text_search.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/fc63293ec2ae1747/out/text_search-fc63293ec2ae1747)
+
+running 20 tests
+test analysis_limits_reject_expansion_and_token_counts_without_partial_output ... ok
+test invalid_user_constructed_spans_return_none_instead_of_panicking ... ok
+test compatibility_expansion_combining_marks_and_utf8_ranges_stay_in_original_coordinates ... ok
+test phrase_evidence_is_bounded_reports_truncation_and_keeps_overlaps ... ok
+test literal_backslashes_and_escaped_quotes_do_not_become_unclosed_phrases ... ok
+test tokenizer_choice_and_apostrophe_folding_are_explicit ... ok
+test unicode_words_preserve_apostrophes_decimals_and_original_spans ... ok
+test stemming_phrases_keep_original_text_instead_of_stems ... ok
+test failed_replacement_leaves_both_source_postings_and_positions_unchanged ... ok
+test malformed_quoted_queries_and_query_budgets_fail_explicitly ... ok
+test required_phrase_checks_order_adjacency_and_runs_before_top_k ... ok
+test shared_legacy_alphanumeric_scores_equal_engine_without_changing_default_analyzer ... ok
+test german_noun_forms_match_only_when_selected ... ok
+test advanced_results_can_be_reranked_without_copying_the_source ... ok
+test scope_precedes_top_k_and_excluded_phrase_matches_do_not_reenter ... ok
+test all_phrases_and_unquoted_term_operator_are_enforced ... ok
+test a_higher_scoring_nonphrase_or_excluded_entry_cannot_hide_the_valid_top_one ... ok
+test phrase_algorithm_agrees_with_independent_window_reference_for_seeded_sequences ... ok
+test seeded_unicode_sequences_never_produce_invalid_or_unbounded_original_spans ... ok
+test incremental_updates_equal_rebuilding_positions_and_rankings ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/time_budgets.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/080e4b87c8257722/out/time_budgets-080e4b87c8257722)
+
+running 8 tests
+test deadlines_are_optional_and_overflow_is_a_typed_error ... ok
+test cancellation_wins_when_both_conditions_are_set ... ok
+test inherited_and_combined_deadlines_can_only_get_shorter ... ok
+test expired_reranking_never_invokes_provider_or_fallback ... ok
+test zero_and_past_deadlines_fail_without_a_nanosecond_timing_assumption ... ok
+test expired_publication_leaves_the_dataset_revision_unchanged ... ok
+test deadline_control_preserves_completed_ranking ... ok
+test late_custom_source_return_is_deadline_error_instead_of_fallback ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/training_pipeline.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/2c395c19a596870e/out/training_pipeline-2c395c19a596870e)
+
+running 12 tests
+test ties_and_vote_margins_are_excluded ... ok
+test dataset_import_campaign_checks_seeds_and_error_order ... ok
+test curated_rows_keep_trusted_event_order_and_skip_rejected_pairs ... ok
+test promotion_checks_gate_model_identity_and_registry_revision ... ok
+test model_history_roundtrips_and_rollback_prevents_aba ... ok
+test duplicate_content_is_not_multiplied_and_conflicting_groups_fail ... ok
+test explicit_trust_is_required_and_unjudged_items_do_not_become_negatives ... ok
+test grouped_training_has_no_query_leakage_and_reports_dataset_identity ... ok
+test feedback_retraction_marks_dataset_stale_and_rebuild_removes_the_label ... ok
+test dataset_roundtrip_is_versioned_and_tampering_is_rejected ... ok
+test dataset_checksum_covers_exact_wire_data_before_validation ... ok
+test dataset_import_accepts_exactly_sixteen_mib_then_reports_budget ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/versioning.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/1f50fe5536f5dbcc/out/versioning-1f50fe5536f5dbcc)
+
+running 23 tests
+test comparisons_distinguish_text_metadata_and_entry_existence ... ok
+test default_revision_tracking_retains_no_text_history_and_preserves_source_json ... ok
+test change_labels_validate_unicode_controls_limits_and_optional_metadata ... ok
+test deleting_and_recreating_ids_preserves_tombstone_conflict_checks ... ok
+test global_history_quota_prunes_oldest_commits_and_never_invents_unrecorded_history ... ok
+test importing_an_engine_moves_original_text_and_shares_bulk_change_metadata ... ok
+test restores_create_new_revisions_for_live_and_deleted_states_with_distinct_metadata ... ok
+test the_safe_purge_horizon_is_none_until_something_lies_before_the_journal ... ok
+test stale_writes_and_invalid_inputs_leave_every_observable_state_unchanged ... ok
+test revision_exhaustion_is_checked_before_writes_and_numeric_boundaries_are_explicit ... ok
+test same_text_writes_refresh_search_metadata_and_record_every_revision ... ok
+test two_concurrent_callers_with_the_same_expected_revision_have_one_winner ... ok
+test source_ownership_history_and_tombstones_survive_versioned_json_and_generic_serde ... ok
+test a_tracked_id_limit_rejects_new_ids_and_changes_nothing ... ok
+test retained_index_keeps_entries_and_journal_across_replace_delete_and_restore ... ok
+test purging_deleted_heads_frees_their_ids_and_keeps_the_latest_change ... ok
+test purging_through_the_safe_horizon_keeps_a_deletion_at_the_start_of_the_journal ... ok
+test versioned_snapshots_keep_metadata_floats_bit_for_bit ... ok
+test snapshot_sequences_preserve_head_order_tombstones_and_float_bytes ... ok
+test malformed_snapshots_and_standalone_records_cannot_bypass_invariants ... ok
+test a_snapshot_written_within_its_limit_equals_to_json_and_one_byte_less_is_refused ... ok
+test repeated_changes_serialization_and_restores_match_an_independent_current_state_map ... ok
+test purging_through_the_safe_horizon_keeps_every_journal_view ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+     Running tests/web.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/9f087b55fa55ee34/out/web-9f087b55fa55ee34)
+
+running 7 tests
+test a_failed_initialization_leaves_the_database_unchanged ... ok
+test a_new_database_is_initialized_in_one_write_transaction ... ok
+test invalid_training_batches_cannot_partially_update_the_database ... ok
+test lookup_indexes_exist_only_for_newly_created_databases ... ok
+test scheduler_registers_tasks_before_they_can_finish ... ok
+test product_text_migration_updates_defaults_and_preserves_custom_translations ... ok
+test legacy_database_migration_keeps_rows_and_persists_metadata_after_restart ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
+
+     Running tests/web_security.rs (<lab>/own-0624/state-freeze/target/default/debug/build/airust/b5faccc9187f3e42/out/web_security-b5faccc9187f3e42)
+
+running 10 tests
+test administrative_apis_require_explicit_opt_in ... ok
+test enforced_policy_allows_only_same_origin_and_the_console_socket ... ok
+test crawler_rejects_private_addresses_and_unsafe_url_schemes ... ok
+test bearer_authentication_covers_api_and_websocket_without_query_string_secrets ... ok
+test host_origin_and_fetch_site_checks_reject_rebinding_and_browser_cross_site_access ... ok
+test remote_bind_requires_valid_authentication_configuration ... ok
+test interface_markup_has_no_inline_script_handler_or_style_blocked_by_the_policy ... ok
+test static_assets_are_served_with_their_types_and_unknown_files_are_not_found ... ok
+test nested_blob_inputs_are_rejected_by_web_origin_and_crawler_policies ... ok
+test patched_url_origin_does_not_recurse_through_nested_blob_schemes ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests airust
+
+running 46 tests
+test src/cache.rs - cache (line 21) - compile ... ok
+test src/reranking/process/mod.rs - reranking::process (line 22) - compile ... ok
+test src/reranking/process/mod.rs - reranking::process (line 49) - compile ... ok
+test src/reranking/local.rs - reranking::local (line 26) - compile ... ok
+test src/mcp.rs - mcp (line 43) - compile ... ok
+test src/feedback.rs - feedback (line 5) ... ok
+test src/documents.rs - documents (line 39) ... ok
+test src/index.rs - index (line 5) ... ok
+test src/documents.rs - documents (line 14) ... ok
+test src/learned_ranking.rs - learned_ranking (line 5) ... ok
+test src/execution.rs - execution (line 50) ... ok
+test src/semantic/local.rs - semantic::local (line 26) - compile ... ok
+test src/lib.rs - QuickstartExamples (line 77) ... ok
+test src/provenance.rs - provenance (line 5) ... ok
+test src/lib.rs - QuickstartExamples (line 31) ... ok
+test src/memory.rs - memory (line 87) ... ok
+test src/rank_explanations.rs - rank_explanations (line 17) ... ok
+test src/context_engine.rs - context_engine (line 5) ... ok
+test src/graph.rs - graph (line 7) ... ok
+test src/lib.rs - (line 36) ... ok
+test src/ann.rs - ann (line 17) ... ok
+test src/evidence_freshness.rs - evidence_freshness (line 19) ... ok
+test src/documents.rs - documents (line 67) ... ok
+test src/quality.rs - quality (line 17) ... ok
+test src/execution.rs - execution (line 5) ... ok
+test src/adaptive.rs - adaptive (line 5) ... ok
+test src/memory.rs - memory (line 5) ... ok
+test src/quality_gates.rs - quality_gates (line 5) ... ok
+test src/execution.rs - execution (line 70) ... ok
+test src/reasoning.rs - reasoning (line 5) ... ok
+test src/reranking.rs - reranking (line 22) ... ok
+test src/retrieval/excerpts.rs - retrieval::excerpts (line 5) ... ok
+test src/retrieval/assessment.rs - retrieval::assessment (line 5) ... ok
+test src/retrieval/coverage.rs - retrieval::coverage (line 5) ... ok
+test src/lib.rs - QuickstartExamples (line 51) ... ok
+test src/retrieval/citations.rs - retrieval::citations (line 53) ... ok
+test src/retrieval.rs - retrieval (line 5) ... ok
+test src/disk_index.rs - disk_index (line 45) ... ok
+test src/snapshots.rs - snapshots (line 7) ... ok
+test src/retrieval/query.rs - retrieval::query (line 13) ... ok
+test src/storage.rs - storage (line 7) ... ok
+test src/versioning.rs - versioning (line 23) ... ok
+test src/semantic.rs - semantic (line 12) ... ok
+test src/text_search.rs - text_search (line 10) ... ok
+test src/training_pipeline.rs - training_pipeline (line 31) ... ok
+test src/text_search.rs - text_search (line 70) ... ok
+
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.74s
+

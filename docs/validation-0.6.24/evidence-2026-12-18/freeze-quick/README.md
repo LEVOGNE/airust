@@ -1,0 +1,10 @@
+# Note on the freeze quick of 0.6.24
+
+Quick `20261218T180352Z-f39c8bec` of the lead developer on `ac50b30` of `work-0.6.24`, the head after the adoption of `BOTLOGURL1` (`92577da`); `ac50b30` adds documentation and the changelog only. It ran on 2026-12-18 from 19:03:52 to 19:24:20 with a fresh status folder, started at a host load of 1.9 and an IO pressure (full, avg60) of 3 % after the measuring driver of a neighbour project had not been visible for two minutes; the load read at the ten-minute checks was 3.3 and 2.6. Host paths are replaced; otherwise the files are unchanged. `run.sh.txt` is the script that ran.
+
+- `quick-wrapper.log`, `quick-f39c8bec.json`: exit code 0, `overall: passed`, 15 areas executed, none reused or skipped, no known failure, no termination entry. 279 default and 1,141 all-feature tests (4 ignored), 80 controller tests, 16 PDF backend tests, 106 tests of `concurrency/short`.
+- `controller-default.log`, `test-all-default.log` and the six `fuzz-<area>-short.log`, with `area-original-files.sha256` (checksums of the unchanged originals). In the all-feature log the 32 bot tests stand as passed, among them the three tests of `BOTERRMSG1` and `crawler_logs_page_failure_without_url_and_continues`; the helper `crawl_error_fixture` passes empty there and is no evidence by itself. The logs of the other seven non-fuzz areas lie in the local status folder only.
+- Marker values `INITED` → `DONE`: lexical 974 → 2,640, knowledge 7 → 13,106, memory 2 → 67,701, MCP 5 → 4,790, model worker 2 → 1,936,567, PDF 1,519 → 3,862 in 181.1 s including corpus loading. All six searched; each log holds exactly one marker pair and no artifact line. This is no correctness proof.
+- `gaps`: only the three known notes on unsafe code of the PDF backend without a Miri group.
+
+**Limits.** No deep check ran before the freeze, as decided: the content holds no unsafe code, no parser, decoder or import and no format change, and the 22 deep keys run fresh on the release commit. The same lead developer adopted the changes and ran this quick: no independent review.

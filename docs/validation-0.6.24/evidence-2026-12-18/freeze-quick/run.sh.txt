@@ -1,0 +1,15 @@
+#!/bin/bash
+set -u
+L=<repo>/local-lab
+O=$L/own-0624
+W=$L/wt-0.6.24
+. $L/host-tower/env.sh
+export CARGO_BUILD_JOBS=4
+cd $W || exit 9
+G=$O/logs-freeze
+mkdir $G || exit 8
+S=$O/state-freeze
+{ echo "invoking HEAD $(git rev-parse HEAD) clean $(git status --short | wc -l)"; sha256sum scripts/testctl.py docs/testplan.json; rustc -vV | head -2; cargo -V; date '+%F %T'; cat /proc/loadavg; grep full /proc/pressure/io; } > $G/quick-wrapper.log
+timeout --signal=INT 112m python3 -B scripts/testctl.py --state $S quick --candidate >> $G/quick-wrapper.log 2>&1; echo "exit $?" >> $G/quick-wrapper.log
+{ date '+%F %T'; cat /proc/loadavg; } >> $G/quick-wrapper.log
+touch $G/done
