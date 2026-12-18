@@ -491,6 +491,139 @@ class TestRunIdentity(unittest.TestCase):
         self.assertNotIn("invoking checkout HEAD differs from target commit", report["notes"])
 
 
+class TestExecutionTools(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.box = Sandbox(directory.name)
+        for name in ("probe-a", "probe-b"):
+            self.box.area(name, ["a/**"], {"default": Sandbox.config([self.box.counter(name)])})
+            self.box.areas[-1]["toolchain"] = "nightly"
+        self.box.area("fuzz-probe", ["a/**"], {
+            "deep": Sandbox.config([], deterministic=False, max_age_days=7, fuzz_seconds=1),
+        }, kind="fuzz", profiles=("full",))
+        self.box.areas[-1]["toolchain"] = "nightly"
+        self.box.areas[-1]["fuzz"] = {"target": "probe", "features": [], "seeds": None, "max_len": 8192}
+        self.box.commit()
+        self.controller = self.box.controller()
+        self.isolated = self.box.state / "worktrees" / "isolated"
+        self.probes = []
+
+    def run_with_tools(self, *, in_place=False, same_tools=False, profile="full"):
+        real_run = subprocess.run
+
+        def run(command, **kwargs):
+            if command[0] not in ("cargo", "rustc"):
+                return real_run(command, **kwargs)
+            cwd = kwargs["cwd"]
+            self.probes.append((cwd, tuple(command)))
+            label = "root" if same_tools or cwd == self.box.root else "target"
+            return subprocess.CompletedProcess(command, 0, stdout=self.tool_response(command, label))
+
+        def spawn(command, cwd, env, log, deadline):
+            if command[0] != "cargo":
+                log.write(b"#1 INITED cov: 1\n#2 DONE cov: 1\nstat::number_of_executed_units: 2\n")
+            return testctl.PASSED, 0
+
+        with mock.patch.object(subprocess, "run", side_effect=run), \
+             mock.patch.object(testctl.FuzzRunner, "spawn", side_effect=spawn), \
+             contextlib.redirect_stdout(io.StringIO()):
+            return self.controller.run_profile(profile, in_place=in_place)
+
+    @staticmethod
+    def tool_response(command, label):
+        if command[-1] == "sysroot":
+            return f"/{label}-sysroot"
+        return f"{command[0]} {label}"
+
+    def assert_tool_evidence(self, label):
+        entries = self.box.status()["entries"]
+        for area in self.controller.plan.areas:
+            config, = area.configs.values()
+            with self.subTest(key=config.key):
+                attempt = entries[config.key]["last_attempt"]
+                versions = {"nightly": {"rustc": f"rustc {label}", "cargo": f"cargo {label}"}}
+                env = {"fuzz_rustflags": testctl.FUZZ_RUSTFLAGS}
+                if area.kind != "fuzz":
+                    versions["python"] = testctl.platform.python_version()
+                    env = {name: os.environ.get(name) for name in testctl.PASSTHROUGH_ENV}
+                self.assertEqual(attempt["tools"], versions)
+                self.assertEqual(attempt["fingerprint"], testctl.Digest.data({
+                    "definition": config.definition(), "controller": self.controller.controller_digest,
+                    "inputs": {"a/input.txt": testctl.Digest.file(self.box.root / "a/input.txt")},
+                    "tools": versions, "env": env, "cargo_env": testctl.CARGO_ENV, "host": self.controller.plan.host,
+                }))
+
+    def test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot(self):
+        self.assertEqual(self.run_with_tools(in_place=False), 0)
+        self.assert_tool_evidence("target")
+        self.assertEqual(self.probes, [
+            (self.isolated, ("rustc", "+nightly", "-vV")),
+            (self.isolated, ("cargo", "+nightly", "-V")),
+            (self.isolated, ("rustc", "+nightly", "--print", "sysroot")),
+        ])
+
+    def test_in_place_tools_do_not_reuse_the_isolated_probe_cache(self):
+        self.assertEqual(self.run_with_tools(in_place=False), 0)
+        self.probes.clear()
+        self.assertEqual(self.run_with_tools(in_place=True), 0)
+        self.assert_tool_evidence("root")
+        self.assertEqual(self.probes, [
+            (self.box.root, ("rustc", "+nightly", "-vV")),
+            (self.box.root, ("cargo", "+nightly", "-V")),
+            (self.box.root, ("rustc", "+nightly", "--print", "sysroot")),
+        ])
+
+    def test_quick_probes_the_in_place_workspace(self):
+        self.assertEqual(self.run_with_tools(profile="quick"), 0)
+        entries = self.box.status()["entries"]
+        self.assertEqual(set(entries), {"probe-a/default", "probe-b/default"})
+        for entry in entries.values():
+            self.assertEqual(entry["last_attempt"]["tools"]["nightly"],
+                             {"rustc": "rustc root", "cargo": "cargo root"})
+        self.assertEqual(self.probes, [
+            (self.box.root, ("rustc", "+nightly", "-vV")),
+            (self.box.root, ("cargo", "+nightly", "-V")),
+        ])
+
+    def test_equal_tools_preserve_fingerprints_at_the_same_controller_digest(self):
+        self.assertEqual(self.run_with_tools(in_place=False, same_tools=True), 0)
+        self.assert_tool_evidence("root")
+        isolated = self.box.status()["entries"]
+        self.assertEqual(self.run_with_tools(in_place=True, same_tools=True), 0)
+        in_place = self.box.status()["entries"]
+        self.assertEqual(isolated.keys(), in_place.keys())
+        for key in in_place:
+            self.assertEqual(isolated[key]["last_attempt"]["fingerprint"],
+                             in_place[key]["last_attempt"]["fingerprint"])
+
+    def test_optional_identity_probes_report_unknown_on_oserror(self):
+        plan_dir = self.box.root.parent / "external"
+        plan_dir.mkdir()
+        plan_path = plan_dir / "plan.json"
+        plan_path.write_bytes(self.controller.plan.path.read_bytes())
+        self.controller = testctl.Controller(self.box.root, self.box.state, plan_path, clock=self.box.clock)
+        plan_path.unlink()
+        plan_dir.rmdir()
+
+        real_git = testctl.Workspace.git
+
+        def git(workspace, *args):
+            if workspace.root == self.controller.controller_path.parent:
+                raise FileNotFoundError("invoking checkout disappeared")
+            return real_git(workspace, *args)
+
+        with mock.patch.object(testctl.Workspace, "git", new=git):
+            self.assertEqual(self.run_with_tools(in_place=True), 0)
+        path, = (self.box.state / "runs").glob("*.json")
+        report = json.loads(path.read_text())
+        self.assertEqual(report["overall"], "passed")
+        self.assertEqual(report["invoking_checkout"], {"head": None, "clean": None, "controller_clean": None})
+        self.assertEqual(report["plan"]["path"], str(plan_path))
+        self.assertIsNone(report["plan"]["clean"])
+        self.assertIsNotNone(report["target_commit"])
+
+
 class TestNightlyFocus(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()

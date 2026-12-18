@@ -13,6 +13,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime, timedelta, timezone
+from functools import cached_property
 from pathlib import Path
 
 FORMAT_VERSION = 1
@@ -305,6 +306,10 @@ class Workspace:
         self.hashes = {}
         self.listing = None
 
+    @cached_property
+    def tools(self):
+        return Tools(self.root)
+
     def git(self, *args):
         return subprocess.run(["git", *args], cwd=self.root, capture_output=True, check=True).stdout
 
@@ -326,7 +331,7 @@ class Workspace:
     def head(self):
         try:
             return self.git("rev-parse", "HEAD").decode().strip()
-        except subprocess.CalledProcessError:
+        except (OSError, subprocess.CalledProcessError):
             return None
 
     def porcelain_status(self, *paths):
@@ -336,7 +341,7 @@ class Workspace:
         try:
             tracked = self.git("--literal-pathspecs", "ls-files", "-z", "--", name)
             return bool(tracked) and not self.porcelain_status(name)
-        except subprocess.CalledProcessError:
+        except (OSError, subprocess.CalledProcessError):
             return None
 
     def dirty(self):
@@ -465,13 +470,14 @@ class StatusStore:
 
 
 class Execution:
-    def __init__(self, config, fingerprint, manifest_id, versions, missing, workspace, reason):
+    def __init__(self, config, fingerprint, manifest_id, versions, missing, workspace, tools, reason):
         self.config = config
         self.fingerprint = fingerprint
         self.manifest_id = manifest_id
         self.versions = versions
         self.missing = missing
         self.workspace = workspace
+        self.tools = tools
         self.reason = reason
 
 
@@ -574,7 +580,7 @@ class FuzzRunner(CommandRunner):
                 return {"result": result, "exit_code": code, "commands": [build], "fuzz": {"stage": "build", "seed": seed}}
             runtime_env = dict(os.environ)
             runtime_env["ASAN_OPTIONS"] = "detect_leaks=0:abort_on_error=1:symbolize=1"
-            sysroot = self.controller.tools.sysroot("nightly")
+            sysroot = execution.tools.sysroot("nightly")
             if sys.platform == "darwin" and sysroot:
                 runtime_env["DYLD_LIBRARY_PATH"] = str(Path(sysroot) / "lib" / "rustlib" / plan.host / "lib")
             started = time.monotonic()
@@ -709,7 +715,6 @@ class Controller:
         self.doc_path = doc_path or self.root / "docs" / "TESTPLAN.md"
         self.plan = Plan(self.plan_path)
         self.clock = clock or Clock()
-        self.tools = Tools(self.root)
         self.run_id = self.clock.now().strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(4).hex()
         self.controller_path = Path(__file__).resolve()
         self.controller_digest = Digest.file(self.controller_path)
@@ -723,9 +728,10 @@ class Controller:
 
     def prepare(self, store, workspace, config, reason):
         manifest = workspace.manifest(config.area.inputs)
-        versions, missing = self.tools.versions(config.area, config)
+        tools = workspace.tools
+        versions, missing = tools.versions(config.area, config)
         fingerprint = self.fingerprint(config, manifest, versions)
-        return Execution(config, fingerprint, Digest.data(manifest), versions, missing, workspace, reason)
+        return Execution(config, fingerprint, Digest.data(manifest), versions, missing, workspace, tools, reason)
 
     def success_time(self, store, report, execution, now):
         entry = store.peek(execution.config.key)
@@ -1132,7 +1138,7 @@ class Controller:
             report.invoking_checkout["head"] = invoking_head
             try:
                 report.invoking_checkout["clean"] = not invoking.porcelain_status()
-            except subprocess.CalledProcessError:
+            except (OSError, subprocess.CalledProcessError):
                 pass
             report.invoking_checkout["controller_clean"] = invoking.file_clean(self.controller_path.name)
             report.plan["clean"] = Workspace(self.plan.path.parent, False).file_clean(self.plan.path.name)
