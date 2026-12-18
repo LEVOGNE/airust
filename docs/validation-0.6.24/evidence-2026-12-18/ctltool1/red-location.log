@@ -1,0 +1,86 @@
+scripts/testctl.py: OK
+tests/testctl_test.py: OK
+docs/testplan.json: OK
+docs/TESTPLAN.md: OK
+2026-12-18T15:37:35+01:00
+uv run --offline --no-project python -B tests/testctl_test.py TestExecutionTools.test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot
+FFFF
+======================================================================
+FAIL: test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot (__main__.TestExecutionTools.test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot) (key='probe-a/default')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLTOOL1/rot-location/tests/testctl_test.py", line 550, in assert_tool_evidence
+    self.assertEqual(attempt["tools"], versions)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'nightly': {'cargo': 'cargo root', 'rustc': 'rustc roo[19 chars]4.4'} != {'nightly': {'rustc': 'rustc target', 'cargo': 'cargo t[23 chars]4.4'}
+- {'nightly': {'cargo': 'cargo root', 'rustc': 'rustc root'}, 'python': '3.14.4'}
+?                               ^^                     ^^    --------------------
+
++ {'nightly': {'cargo': 'cargo target', 'rustc': 'rustc target'},
+?                              ++ ^^                    ++ ^^
+
++  'python': '3.14.4'}
+
+======================================================================
+FAIL: test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot (__main__.TestExecutionTools.test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot) (key='probe-b/default')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLTOOL1/rot-location/tests/testctl_test.py", line 550, in assert_tool_evidence
+    self.assertEqual(attempt["tools"], versions)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'nightly': {'cargo': 'cargo root', 'rustc': 'rustc roo[19 chars]4.4'} != {'nightly': {'rustc': 'rustc target', 'cargo': 'cargo t[23 chars]4.4'}
+- {'nightly': {'cargo': 'cargo root', 'rustc': 'rustc root'}, 'python': '3.14.4'}
+?                               ^^                     ^^    --------------------
+
++ {'nightly': {'cargo': 'cargo target', 'rustc': 'rustc target'},
+?                              ++ ^^                    ++ ^^
+
++  'python': '3.14.4'}
+
+======================================================================
+FAIL: test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot (__main__.TestExecutionTools.test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot) (key='fuzz-probe/deep')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLTOOL1/rot-location/tests/testctl_test.py", line 550, in assert_tool_evidence
+    self.assertEqual(attempt["tools"], versions)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'nightly': {'cargo': 'cargo root', 'rustc': 'rustc root'}} != {'nightly': {'rustc': 'rustc target', 'cargo': 'cargo target'}}
+- {'nightly': {'cargo': 'cargo root', 'rustc': 'rustc root'}}
+?                               ^^                     ^^
+
++ {'nightly': {'cargo': 'cargo target', 'rustc': 'rustc target'}}
+?                              ++ ^^                    ++ ^^
+
+
+======================================================================
+FAIL: test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot (__main__.TestExecutionTools.test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLTOOL1/rot-location/tests/testctl_test.py", line 560, in test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot
+    self.assertEqual(self.probes, [
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+        (self.isolated, ("rustc", "+nightly", "-vV")),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        (self.isolated, ("cargo", "+nightly", "-V")),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        (self.isolated, ("rustc", "+nightly", "--print", "sysroot")),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ])
+    ^^
+AssertionError: Lists differ: [(Pos[80 chars]6v11/repo'), ('rustc', '+nightly', '-vV')), (P[772 chars]t'))] != [(Pos[80 chars]6v11/state/worktrees/isolated'), ('rustc', '+n[322 chars]t'))]
+
+First differing element 0:
+(Posi[78 chars]y6v11/repo'), ('rustc', '+nightly', '-vV'))
+(Posi[78 chars]y6v11/state/worktrees/isolated'), ('rustc', '+nightly', '-vV'))
+
+First list contains 4 additional elements.
+First extra element 3:
+(PosixPath('<tmp>/<thread>/tmp7v_y6v11/repo'), ('cargo', '+nightly', '-V'))
+
+Diff is 1962 characters long. Set self.maxDiff to None to see it.
+
+----------------------------------------------------------------------
+Ran 1 test in 0.537s
+
+FAILED (failures=4)
+exit_code=1

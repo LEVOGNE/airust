@@ -1,0 +1,11 @@
+--- candidate/scripts/testctl.py
++++ rot-location/scripts/testctl.py
+@@ -728,7 +728,7 @@
+ 
+     def prepare(self, store, workspace, config, reason):
+         manifest = workspace.manifest(config.area.inputs)
+-        tools = workspace.tools
++        tools = Tools(self.root)
+         versions, missing = tools.versions(config.area, config)
+         fingerprint = self.fingerprint(config, manifest, versions)
+         return Execution(config, fingerprint, Digest.data(manifest), versions, missing, workspace, tools, reason)

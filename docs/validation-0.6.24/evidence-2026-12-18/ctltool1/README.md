@@ -1,0 +1,9 @@
+# Note on the CTLTOOL1 evidence
+
+`handover.de.md` is the analysis agent's hand-over with host paths replaced, otherwise unchanged; `original-files.sha256` lists the checksums of its local evidence folder (the SHA-256 of that list is `7af9f3fb468f945f0a877ff1411409994f7d1ab8830cbadcead574ef722f50d2`; the lead developer checked 31 of 31 in the review thread). Versioned from that folder, with host paths replaced: `candidate.diff`; the two red probes `red-location` (tools probed at the invoking place again: four failures) and `red-oserror` (`OSError` not caught: `FileNotFoundError`), each ending with exit code 1 in the intended test; `quick.log` with `quick-387ec943.json` (quick `20261218T143655Z-387ec943` on `1d3ec34`, fresh status, 15 areas executed, 80 controller tests); `host-load.log`; the six fuzz area logs (PDF 1,519 → 3,674; all six searched).
+
+**Exit code deviation (`exit-deviation.de.md`).** The wrapper records the controller's status directly after the call as `exit_code=0`, and the report says `overall: passed` without a termination entry. The analysis agent's session tool answered with exit 1 after an earlier wait call had been ended; the cause is not established. That value is not taken as the controller's status.
+
+Adoption: `1d3ec34` applied as `b07dbc6` on `work-0.6.24` after `BOTERRMSG1`; `scripts/testctl.py`, `tests/testctl_test.py`, `docs/testplan.json` and `docs/TESTPLAN.md` are byte-identical to the candidate. Neither candidate quick tested the combination of both changes; the quick on the common head is recorded in the validation record.
+
+**Limits.** Deep profiles and a real macOS run were outside this evidence. The host triple still comes from the plan or is detected when the plan loads. Reading, red probes and adoption were done by the same lead developer: no independent review.

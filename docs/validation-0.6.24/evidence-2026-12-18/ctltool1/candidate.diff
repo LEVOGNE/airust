@@ -1,0 +1,265 @@
+diff --git a/docs/TESTPLAN.md b/docs/TESTPLAN.md
+index 9303503..a82a6e0 100644
+--- a/docs/TESTPLAN.md
++++ b/docs/TESTPLAN.md
+@@ -49,6 +49,7 @@ For `BIN WEG <duration>` sessions run `full`, then `nightly --budget-minutes <re
+ ## Reuse and invalidation rules
+ 
+ - An area's fingerprint covers the plan definition of that area and configuration, the controller, the content hashes of every relevant input file (crate-level groups in the JSON, including tests, fixtures, examples, `build.rs`, `Cargo.toml`, `Cargo.lock`, toolchain files), the `rustc`/`cargo`/Miri/Python versions actually used, the host triple and relevant environment variables (`RUSTFLAGS`, `RUSTDOCFLAGS`, …). File names, timestamps or a global commit ID alone never decide reuse. Toolchain or dependency updates therefore invalidate the affected results automatically.
++- Rust tool versions and the fuzzing sysroot are probed from the execution workspace. The host triple still comes from the plan or is detected when the plan loads. If a directory-specific toolchain selects a different host, set the intended triple in the plan. Version probes do not capture Cargo overrides or build settings from local Cargo configuration, and the controller does not re-probe after toolchain changes during a run.
+ - Only deterministic checks are reused, and only when the last attempt is the last success with an identical fingerprint and its coverage is younger than the maximum age. Fuzzing, stress and the repeated concurrency suite are variation checks: they are never reused; they become due after their maximum age or on input change, and fuzz runs always use a new random seed while the per-target corpus in `.testctl/fuzz/corpus/` accumulates.
+ - A failed, incomplete or unavailable check is never green. Quick checks are re-executed every time until they pass. A deep check that failed on unchanged inputs is reported as **FAILING** (known failure) instead of burning the budget again; any relevant change makes it top priority.
+ - A missing status file starts with no reusable results. An unreadable or malformed status file is backed up and treated as empty. A missing or hash-invalid quick baseline manifest also triggers the conservative risk selection described above. Valid individual check results can still be reused under the ordinary rules.
+diff --git a/docs/testplan.json b/docs/testplan.json
+index eadace4..61712e7 100644
+--- a/docs/testplan.json
++++ b/docs/testplan.json
+@@ -121,7 +121,7 @@
+     {"id": "fuzz-memory", "purpose": "Fuzz: memory JSON snapshots and random store operation sequences.", "kind": "fuzz", "toolchain": "nightly", "profiles": ["nightly", "full"], "inputs": ["@toolchain", "@crate", "@web-free", "@fuzz"], "triggers": ["src/memory.rs", "src/versioning.rs", "tests/support/fuzz_memory.rs", "fuzz/**"], "fuzz": {"target": "memory", "features": ["memory"], "seeds": null, "max_len": 8192}, "configs": {"short": {"deterministic": false, "fuzz_seconds": 60, "timeout_seconds": 1800, "estimate_seconds": 240}, "deep": {"deterministic": false, "fuzz_seconds": 1200, "max_age_days": 7, "timeout_seconds": 3600, "estimate_seconds": 1440}}},
+     {"id": "fuzz-mcp", "purpose": "Fuzz: in-memory MCP sessions, response IDs, budgets and read-only knowledge.", "kind": "fuzz", "toolchain": "nightly", "profiles": ["nightly", "full"], "inputs": ["@toolchain", "@crate", "@web-free", "@fuzz"], "triggers": ["src/mcp.rs", "src/mcp/**", "tests/support/fuzz_mcp.rs", "tests/fuzz_seeds_mcp.rs", "tests/fixtures/fuzz-seeds/mcp/**", "fuzz/**"], "fuzz": {"target": "mcp", "features": ["mcp"], "seeds": "tests/fixtures/fuzz-seeds/mcp", "max_len": 4096}, "configs": {"short": {"deterministic": false, "fuzz_seconds": 60, "timeout_seconds": 1800, "estimate_seconds": 240}, "deep": {"deterministic": false, "fuzz_seconds": 600, "max_age_days": 7, "timeout_seconds": 3600, "estimate_seconds": 840}}},
+     {"id": "fuzz-model-worker", "purpose": "Fuzz: production worker framing, strict serde and diagnostic truncation.", "kind": "fuzz", "toolchain": "nightly", "profiles": ["nightly", "full"], "inputs": ["@toolchain", "src/reranking/process/protocol.rs", "@fuzz"], "triggers": ["src/reranking/process/protocol.rs", "fuzz/**"], "fuzz": {"target": "model_worker", "features": ["lexical"], "seeds": null, "max_len": 65536}, "configs": {"short": {"deterministic": false, "fuzz_seconds": 60, "timeout_seconds": 1800, "estimate_seconds": 180}, "deep": {"deterministic": false, "fuzz_seconds": 900, "max_age_days": 7, "timeout_seconds": 3600, "estimate_seconds": 1080}}},
+-    {"id": "fuzz-pdf", "purpose": "Fuzz: bounded PDF import and page tree.", "kind": "fuzz", "toolchain": "nightly", "profiles": ["nightly", "full"], "inputs": ["@toolchain", "@crate", "@web-free", "@backend", "@fuzz"], "triggers": ["src/pdf_loader.rs", "src/pdf_page_tree.rs", "crates/airust-pdf-backend/src/**", "tests/support/fuzz_pdf.rs", "tests/support/pdf_fixture.rs", "fuzz/**"], "fuzz": {"target": "pdf", "features": ["pdf"], "seeds": "tests/fixtures/fuzz-seeds/v0.5.2/pdf", "max_len": 1048576}, "configs": {"short": {"deterministic": false, "fuzz_seconds": 180, "timeout_seconds": 2400, "estimate_seconds": 300}, "deep": {"deterministic": false, "fuzz_seconds": 1500, "max_age_days": 7, "timeout_seconds": 4200, "estimate_seconds": 1800}}},
++    {"id": "fuzz-pdf", "purpose": "Fuzz: bounded PDF import and page tree.", "kind": "fuzz", "toolchain": "nightly", "profiles": ["nightly", "full"], "inputs": ["@toolchain", "@crate", "@web-free", "@backend", "@fuzz"], "triggers": ["src/pdf_loader.rs", "src/pdf_page_tree.rs", "crates/airust-pdf-backend/src/**", "tests/support/fuzz_pdf.rs", "tests/support/pdf_fixture.rs", "fuzz/**"], "fuzz": {"target": "pdf", "features": ["pdf"], "seeds": "tests/fixtures/fuzz-seeds/v0.5.2/pdf", "max_len": 1048576}, "configs": {"short": {"deterministic": false, "fuzz_seconds": 180, "timeout_seconds": 2400, "estimate_seconds": 450}, "deep": {"deterministic": false, "fuzz_seconds": 1500, "max_age_days": 7, "timeout_seconds": 4200, "estimate_seconds": 1800}}},
+     {
+       "id": "suite",
+       "purpose": "Complete existing CI suite (test.sh): examples, Python workflows, isolated feature checks, rustdoc and package boundary.",
+diff --git a/scripts/testctl.py b/scripts/testctl.py
+index 3d49386..d5bae44 100644
+--- a/scripts/testctl.py
++++ b/scripts/testctl.py
+@@ -13,6 +13,7 @@ import subprocess
+ import sys
+ import time
+ from datetime import datetime, timedelta, timezone
++from functools import cached_property
+ from pathlib import Path
+ 
+ FORMAT_VERSION = 1
+@@ -305,6 +306,10 @@ class Workspace:
+         self.hashes = {}
+         self.listing = None
+ 
++    @cached_property
++    def tools(self):
++        return Tools(self.root)
++
+     def git(self, *args):
+         return subprocess.run(["git", *args], cwd=self.root, capture_output=True, check=True).stdout
+ 
+@@ -326,7 +331,7 @@ class Workspace:
+     def head(self):
+         try:
+             return self.git("rev-parse", "HEAD").decode().strip()
+-        except subprocess.CalledProcessError:
++        except (OSError, subprocess.CalledProcessError):
+             return None
+ 
+     def porcelain_status(self, *paths):
+@@ -336,7 +341,7 @@ class Workspace:
+         try:
+             tracked = self.git("--literal-pathspecs", "ls-files", "-z", "--", name)
+             return bool(tracked) and not self.porcelain_status(name)
+-        except subprocess.CalledProcessError:
++        except (OSError, subprocess.CalledProcessError):
+             return None
+ 
+     def dirty(self):
+@@ -465,13 +470,14 @@ class StatusStore:
+ 
+ 
+ class Execution:
+-    def __init__(self, config, fingerprint, manifest_id, versions, missing, workspace, reason):
++    def __init__(self, config, fingerprint, manifest_id, versions, missing, workspace, tools, reason):
+         self.config = config
+         self.fingerprint = fingerprint
+         self.manifest_id = manifest_id
+         self.versions = versions
+         self.missing = missing
+         self.workspace = workspace
++        self.tools = tools
+         self.reason = reason
+ 
+ 
+@@ -574,7 +580,7 @@ class FuzzRunner(CommandRunner):
+                 return {"result": result, "exit_code": code, "commands": [build], "fuzz": {"stage": "build", "seed": seed}}
+             runtime_env = dict(os.environ)
+             runtime_env["ASAN_OPTIONS"] = "detect_leaks=0:abort_on_error=1:symbolize=1"
+-            sysroot = self.controller.tools.sysroot("nightly")
++            sysroot = execution.tools.sysroot("nightly")
+             if sys.platform == "darwin" and sysroot:
+                 runtime_env["DYLD_LIBRARY_PATH"] = str(Path(sysroot) / "lib" / "rustlib" / plan.host / "lib")
+             started = time.monotonic()
+@@ -709,7 +715,6 @@ class Controller:
+         self.doc_path = doc_path or self.root / "docs" / "TESTPLAN.md"
+         self.plan = Plan(self.plan_path)
+         self.clock = clock or Clock()
+-        self.tools = Tools(self.root)
+         self.run_id = self.clock.now().strftime("%Y%m%dT%H%M%SZ") + "-" + os.urandom(4).hex()
+         self.controller_path = Path(__file__).resolve()
+         self.controller_digest = Digest.file(self.controller_path)
+@@ -723,9 +728,10 @@ class Controller:
+ 
+     def prepare(self, store, workspace, config, reason):
+         manifest = workspace.manifest(config.area.inputs)
+-        versions, missing = self.tools.versions(config.area, config)
++        tools = workspace.tools
++        versions, missing = tools.versions(config.area, config)
+         fingerprint = self.fingerprint(config, manifest, versions)
+-        return Execution(config, fingerprint, Digest.data(manifest), versions, missing, workspace, reason)
++        return Execution(config, fingerprint, Digest.data(manifest), versions, missing, workspace, tools, reason)
+ 
+     def success_time(self, store, report, execution, now):
+         entry = store.peek(execution.config.key)
+@@ -1132,7 +1138,7 @@ class Controller:
+             report.invoking_checkout["head"] = invoking_head
+             try:
+                 report.invoking_checkout["clean"] = not invoking.porcelain_status()
+-            except subprocess.CalledProcessError:
++            except (OSError, subprocess.CalledProcessError):
+                 pass
+             report.invoking_checkout["controller_clean"] = invoking.file_clean(self.controller_path.name)
+             report.plan["clean"] = Workspace(self.plan.path.parent, False).file_clean(self.plan.path.name)
+diff --git a/tests/testctl_test.py b/tests/testctl_test.py
+index 68a4193..b7fdecf 100644
+--- a/tests/testctl_test.py
++++ b/tests/testctl_test.py
+@@ -491,6 +491,139 @@ class TestRunIdentity(unittest.TestCase):
+         self.assertNotIn("invoking checkout HEAD differs from target commit", report["notes"])
+ 
+ 
++class TestExecutionTools(unittest.TestCase):
++    def setUp(self):
++        directory = tempfile.TemporaryDirectory()
++        self.addCleanup(directory.cleanup)
++        self.box = Sandbox(directory.name)
++        for name in ("probe-a", "probe-b"):
++            self.box.area(name, ["a/**"], {"default": Sandbox.config([self.box.counter(name)])})
++            self.box.areas[-1]["toolchain"] = "nightly"
++        self.box.area("fuzz-probe", ["a/**"], {
++            "deep": Sandbox.config([], deterministic=False, max_age_days=7, fuzz_seconds=1),
++        }, kind="fuzz", profiles=("full",))
++        self.box.areas[-1]["toolchain"] = "nightly"
++        self.box.areas[-1]["fuzz"] = {"target": "probe", "features": [], "seeds": None, "max_len": 8192}
++        self.box.commit()
++        self.controller = self.box.controller()
++        self.isolated = self.box.state / "worktrees" / "isolated"
++        self.probes = []
++
++    def run_with_tools(self, *, in_place=False, same_tools=False, profile="full"):
++        real_run = subprocess.run
++
++        def run(command, **kwargs):
++            if command[0] not in ("cargo", "rustc"):
++                return real_run(command, **kwargs)
++            cwd = kwargs["cwd"]
++            self.probes.append((cwd, tuple(command)))
++            label = "root" if same_tools or cwd == self.box.root else "target"
++            return subprocess.CompletedProcess(command, 0, stdout=self.tool_response(command, label))
++
++        def spawn(command, cwd, env, log, deadline):
++            if command[0] != "cargo":
++                log.write(b"#1 INITED cov: 1\n#2 DONE cov: 1\nstat::number_of_executed_units: 2\n")
++            return testctl.PASSED, 0
++
++        with mock.patch.object(subprocess, "run", side_effect=run), \
++             mock.patch.object(testctl.FuzzRunner, "spawn", side_effect=spawn), \
++             contextlib.redirect_stdout(io.StringIO()):
++            return self.controller.run_profile(profile, in_place=in_place)
++
++    @staticmethod
++    def tool_response(command, label):
++        if command[-1] == "sysroot":
++            return f"/{label}-sysroot"
++        return f"{command[0]} {label}"
++
++    def assert_tool_evidence(self, label):
++        entries = self.box.status()["entries"]
++        for area in self.controller.plan.areas:
++            config, = area.configs.values()
++            with self.subTest(key=config.key):
++                attempt = entries[config.key]["last_attempt"]
++                versions = {"nightly": {"rustc": f"rustc {label}", "cargo": f"cargo {label}"}}
++                env = {"fuzz_rustflags": testctl.FUZZ_RUSTFLAGS}
++                if area.kind != "fuzz":
++                    versions["python"] = testctl.platform.python_version()
++                    env = {name: os.environ.get(name) for name in testctl.PASSTHROUGH_ENV}
++                self.assertEqual(attempt["tools"], versions)
++                self.assertEqual(attempt["fingerprint"], testctl.Digest.data({
++                    "definition": config.definition(), "controller": self.controller.controller_digest,
++                    "inputs": {"a/input.txt": testctl.Digest.file(self.box.root / "a/input.txt")},
++                    "tools": versions, "env": env, "cargo_env": testctl.CARGO_ENV, "host": self.controller.plan.host,
++                }))
++
++    def test_isolated_tools_drive_status_fingerprint_and_fuzz_sysroot(self):
++        self.assertEqual(self.run_with_tools(in_place=False), 0)
++        self.assert_tool_evidence("target")
++        self.assertEqual(self.probes, [
++            (self.isolated, ("rustc", "+nightly", "-vV")),
++            (self.isolated, ("cargo", "+nightly", "-V")),
++            (self.isolated, ("rustc", "+nightly", "--print", "sysroot")),
++        ])
++
++    def test_in_place_tools_do_not_reuse_the_isolated_probe_cache(self):
++        self.assertEqual(self.run_with_tools(in_place=False), 0)
++        self.probes.clear()
++        self.assertEqual(self.run_with_tools(in_place=True), 0)
++        self.assert_tool_evidence("root")
++        self.assertEqual(self.probes, [
++            (self.box.root, ("rustc", "+nightly", "-vV")),
++            (self.box.root, ("cargo", "+nightly", "-V")),
++            (self.box.root, ("rustc", "+nightly", "--print", "sysroot")),
++        ])
++
++    def test_quick_probes_the_in_place_workspace(self):
++        self.assertEqual(self.run_with_tools(profile="quick"), 0)
++        entries = self.box.status()["entries"]
++        self.assertEqual(set(entries), {"probe-a/default", "probe-b/default"})
++        for entry in entries.values():
++            self.assertEqual(entry["last_attempt"]["tools"]["nightly"],
++                             {"rustc": "rustc root", "cargo": "cargo root"})
++        self.assertEqual(self.probes, [
++            (self.box.root, ("rustc", "+nightly", "-vV")),
++            (self.box.root, ("cargo", "+nightly", "-V")),
++        ])
++
++    def test_equal_tools_preserve_fingerprints_at_the_same_controller_digest(self):
++        self.assertEqual(self.run_with_tools(in_place=False, same_tools=True), 0)
++        self.assert_tool_evidence("root")
++        isolated = self.box.status()["entries"]
++        self.assertEqual(self.run_with_tools(in_place=True, same_tools=True), 0)
++        in_place = self.box.status()["entries"]
++        self.assertEqual(isolated.keys(), in_place.keys())
++        for key in in_place:
++            self.assertEqual(isolated[key]["last_attempt"]["fingerprint"],
++                             in_place[key]["last_attempt"]["fingerprint"])
++
++    def test_optional_identity_probes_report_unknown_on_oserror(self):
++        plan_dir = self.box.root.parent / "external"
++        plan_dir.mkdir()
++        plan_path = plan_dir / "plan.json"
++        plan_path.write_bytes(self.controller.plan.path.read_bytes())
++        self.controller = testctl.Controller(self.box.root, self.box.state, plan_path, clock=self.box.clock)
++        plan_path.unlink()
++        plan_dir.rmdir()
++
++        real_git = testctl.Workspace.git
++
++        def git(workspace, *args):
++            if workspace.root == self.controller.controller_path.parent:
++                raise FileNotFoundError("invoking checkout disappeared")
++            return real_git(workspace, *args)
++
++        with mock.patch.object(testctl.Workspace, "git", new=git):
++            self.assertEqual(self.run_with_tools(in_place=True), 0)
++        path, = (self.box.state / "runs").glob("*.json")
++        report = json.loads(path.read_text())
++        self.assertEqual(report["overall"], "passed")
++        self.assertEqual(report["invoking_checkout"], {"head": None, "clean": None, "controller_clean": None})
++        self.assertEqual(report["plan"]["path"], str(plan_path))
++        self.assertIsNone(report["plan"]["clean"])
++        self.assertIsNotNone(report["target_commit"])
++
++
+ class TestNightlyFocus(unittest.TestCase):
+     def setUp(self):
+         self.directory = tempfile.TemporaryDirectory()

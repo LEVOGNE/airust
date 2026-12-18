@@ -1,0 +1,33 @@
+scripts/testctl.py: OK
+tests/testctl_test.py: OK
+docs/testplan.json: OK
+docs/TESTPLAN.md: OK
+2026-12-18T15:37:35+01:00
+uv run --offline --no-project python -B tests/testctl_test.py TestExecutionTools.test_optional_identity_probes_report_unknown_on_oserror
+E
+======================================================================
+ERROR: test_optional_identity_probes_report_unknown_on_oserror (__main__.TestExecutionTools.test_optional_identity_probes_report_unknown_on_oserror)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<repo>/local-lab/opt-CTLTOOL1/rot-oserror/tests/testctl_test.py", line 617, in test_optional_identity_probes_report_unknown_on_oserror
+    self.assertEqual(self.run_with_tools(in_place=True), 0)
+                     ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLTOOL1/rot-oserror/tests/testctl_test.py", line 531, in run_with_tools
+    return self.controller.run_profile(profile, in_place=in_place)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLTOOL1/rot-oserror/scripts/testctl.py", line 1126, in run_profile
+    report = self.run_locked_profile(profile, candidate, revision, in_place, budget_minutes, focus)
+  File "<repo>/local-lab/opt-CTLTOOL1/rot-oserror/scripts/testctl.py", line 1137, in run_locked_profile
+    invoking_head = invoking.head()
+  File "<repo>/local-lab/opt-CTLTOOL1/rot-oserror/scripts/testctl.py", line 333, in head
+    return self.git("rev-parse", "HEAD").decode().strip()
+           ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "<repo>/local-lab/opt-CTLTOOL1/rot-oserror/tests/testctl_test.py", line 613, in git
+    raise FileNotFoundError("invoking checkout disappeared")
+FileNotFoundError: invoking checkout disappeared
+
+----------------------------------------------------------------------
+Ran 1 test in 0.102s
+
+FAILED (errors=1)
+exit_code=1

@@ -1,0 +1,29 @@
+--- candidate/scripts/testctl.py
++++ rot-oserror/scripts/testctl.py
+@@ -331,7 +331,7 @@
+     def head(self):
+         try:
+             return self.git("rev-parse", "HEAD").decode().strip()
+-        except (OSError, subprocess.CalledProcessError):
++        except subprocess.CalledProcessError:
+             return None
+ 
+     def porcelain_status(self, *paths):
+@@ -341,7 +341,7 @@
+         try:
+             tracked = self.git("--literal-pathspecs", "ls-files", "-z", "--", name)
+             return bool(tracked) and not self.porcelain_status(name)
+-        except (OSError, subprocess.CalledProcessError):
++        except subprocess.CalledProcessError:
+             return None
+ 
+     def dirty(self):
+@@ -1138,7 +1138,7 @@
+             report.invoking_checkout["head"] = invoking_head
+             try:
+                 report.invoking_checkout["clean"] = not invoking.porcelain_status()
+-            except (OSError, subprocess.CalledProcessError):
++            except subprocess.CalledProcessError:
+                 pass
+             report.invoking_checkout["controller_clean"] = invoking.file_clean(self.controller_path.name)
+             report.plan["clean"] = Workspace(self.plan.path.parent, False).file_clean(self.plan.path.name)
