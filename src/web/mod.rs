@@ -483,6 +483,70 @@ mod router_tests {
         router_response(app, request.body(Body::empty()).unwrap()).await
     }
 
+    #[tokio::test]
+    async fn bot_runs_project_legacy_errors_without_rewriting_rows() {
+        use bots::models::BotConfig;
+
+        let (_directory, state) = state::AppState::for_tests(&["example"]);
+        let db = state.read().await.db.clone();
+        let bot = db
+            .create_bot("Crawler", "crawler", &BotConfig::default())
+            .unwrap();
+        let cases = [
+            (Some("Fetch error: https://example.invalid/path?secret=fixture"), Some("Fetch error")),
+            (Some("Hash check error: /private/fixture.sqlite"), Some("Hash check error")),
+            (Some("<fixture>"), Some("details omitted")),
+            (Some("Stopped by request"), Some("Stopped by request")),
+            (Some("Task error: bot work did not complete"), Some("Task error: bot work did not complete")),
+            (
+                Some("Crawler requires a successful response; redirects are disabled (404 Not Found)"),
+                Some("Crawler requires a successful response; redirects are disabled (404)"),
+            ),
+            (None, None),
+        ];
+        for (raw, _) in cases {
+            let run = db.create_bot_run(bot).unwrap();
+            db.finish_bot_run(
+                run,
+                if raw.is_some() { "error" } else { "success" },
+                7,
+                3,
+                raw,
+            )
+            .unwrap();
+        }
+        let runs = db.get_bot_runs(bot).unwrap();
+        let mut expected = serde_json::to_value(runs).unwrap();
+        for (run, (raw, safe)) in expected
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .zip(cases.into_iter().rev())
+        {
+            assert_eq!(run["error_msg"], serde_json::json!(raw));
+            run["error_msg"] = serde_json::json!(safe);
+        }
+        let request = Request::get(format!("/api/bots/{bot}/runs"))
+            .header(header::HOST, "localhost:7070")
+            .body(Body::empty())
+            .unwrap();
+        let response = router_response(protected_router(state, None), request).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), 4096).await.unwrap();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+            expected
+        );
+        for (run, (raw, _)) in db
+            .get_bot_runs(bot)
+            .unwrap()
+            .iter()
+            .zip(cases.into_iter().rev())
+        {
+            assert_eq!(run.error_msg.as_deref(), raw);
+        }
+    }
+
     fn protected_router(state: SharedState, token: Option<&str>) -> axum::Router {
         let security = security::SecurityConfig::new(
             "127.0.0.1".parse().unwrap(),

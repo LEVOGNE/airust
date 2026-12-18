@@ -1,4 +1,5 @@
 use super::models::BotConfig;
+use super::scheduler::BotScheduler;
 use super::vectordb::VectorDB;
 use crate::web::state::SharedState;
 use axum::extract::{Path, State};
@@ -143,9 +144,14 @@ pub async fn get_bot_runs(
     Path(id): Path<i64>,
 ) -> Result<Json<Vec<super::models::BotRun>>, (StatusCode, String)> {
     let s = state.read().await;
-    let runs =
+    let mut runs =
         s.db.get_bot_runs(id)
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
+    for run in &mut runs {
+        if let Some(error) = &mut run.error_msg {
+            *error = BotScheduler::run_error_diagnostic(error);
+        }
+    }
     Ok(Json(runs))
 }
 
