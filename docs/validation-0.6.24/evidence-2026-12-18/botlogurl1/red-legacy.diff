@@ -1,0 +1,35 @@
+--- candidate/src/web/bots/crawler.rs
++++ rot-legacy-final/src/web/bots/crawler.rs
+@@ -1,11 +1,9 @@
+ use sha2::{Digest, Sha256};
+ use std::future::Future;
+-use std::io::Write;
+ use std::sync::Arc;
+ use tokio::sync::watch;
+ 
+ use super::models::{BotConfig, RunOutcome};
+-use super::scheduler::BotScheduler;
+ use crate::web::db::Database;
+ 
+ pub struct CrawlerBot;
+@@ -123,11 +121,7 @@
+                             }
+                         }
+                         Err(e) => {
+-                            let _ = writeln!(
+-                                std::io::stderr(),
+-                                "Crawl error: {}",
+-                                BotScheduler::run_error_diagnostic(&e)
+-                            );
++                            eprintln!("Crawl error for {}: {}", url, e);
+                         }
+                     }
+                 }
+@@ -478,6 +472,7 @@
+ #[cfg(test)]
+ mod tests {
+     use super::*;
++    use crate::web::bots::scheduler::BotScheduler;
+     use std::cell::RefCell;
+     use std::process::{Command, Stdio};
+     use std::time::{Duration, Instant};

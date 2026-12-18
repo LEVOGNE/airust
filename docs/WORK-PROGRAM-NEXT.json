@@ -1595,11 +1595,12 @@
       "priority": "P3",
       "category": 2,
       "name": "Web terminal: the crawler writes the raw URL of a failed page to standard error",
-      "status": "candidate_assigned_to_the_analysis_agent",
+      "status": "adopted_for_0.6.24",
       "finding": "In the links mode the crawler writes one line per failed page with the raw URL and the raw error to standard error (src/web/bots/crawler.rs, the eprintln! in the Err arm of the page loop). Not changed by BOTERRMSG1.",
       "scope": "Bots in the web module of the library (feature web, alias bots) only.",
       "read_only_finding_2026-12-18": "By the analysis agent on 926f5eb, without a build: exactly one production place writes a raw URL or raw error text to standard output or error, crawler.rs:124. The URL can hold path, query and fragment, for a rejected URL also embedded credentials; the error text can repeat the URL. The other outputs below src/web/bots/ are IDs, classified texts or lie in tests. Not re-read by the lead developer beyond that line.",
-      "decision": "Only that line: 'Crawl error: <run_error_diagnostic(&e)>', one line per failed page, written with writeln! and its result discarded; no new type. A test with a URL holding a query, a red probe with the old line. Known limit: a reader of standard error no longer sees which page failed. Base: the head of work-0.6.24 after CTLTOOL1."
+      "decision": "Only that line: 'Crawl error: <run_error_diagnostic(&e)>', one line per failed page, written with writeln! and its result discarded; no new type. A test with a URL holding a query, a red probe with the old line. Known limit: a reader of standard error no longer sees which page failed. Base: the head of work-0.6.24 after CTLTOOL1.",
+      "adopted": "92577da on work-0.6.24 (from a5b6dbf of the analysis agent, src byte-identical; accepted by the lead developer in the review thread on 2026-12-18 after reading the diff and a red probe). Quick 20261218T152801Z-f3d41438 with a fresh status: exit 0, 15 areas. Limits: the closed-stderr branch is checked by reading only; the helper test crawl_error_fixture passes empty in an ordinary run. Evidence: docs/validation-0.6.24/evidence-2026-12-18/botlogurl1/. No independent review."
     },
     {
       "id": "FUZZPDFSHORT1",
