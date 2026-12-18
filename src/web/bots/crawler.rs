@@ -1,9 +1,11 @@
 use sha2::{Digest, Sha256};
 use std::future::Future;
+use std::io::Write;
 use std::sync::Arc;
 use tokio::sync::watch;
 
 use super::models::{BotConfig, RunOutcome};
+use super::scheduler::BotScheduler;
 use crate::web::db::Database;
 
 pub struct CrawlerBot;
@@ -121,7 +123,11 @@ impl CrawlerBot {
                             }
                         }
                         Err(e) => {
-                            eprintln!("Crawl error for {}: {}", url, e);
+                            let _ = writeln!(
+                                std::io::stderr(),
+                                "Crawl error: {}",
+                                BotScheduler::run_error_diagnostic(&e)
+                            );
                         }
                     }
                 }
@@ -472,8 +478,12 @@ async fn fetch_public_html(value: &str) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::web::bots::scheduler::BotScheduler;
     use std::cell::RefCell;
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+
+    const FAILED_URL: &str = "https://crawler.example/denied?token=private-crawl-query-fixture";
+    const CRAWL_ERROR_FIXTURE: &str = "AIRUST_CRAWL_ERROR_FIXTURE";
 
     tokio::task_local! {
         pub(super) static REQUESTS: RefCell<Vec<String>>;
@@ -493,6 +503,9 @@ mod tests {
             ),
             "/" => "<a href='/changed'></a>".to_owned(),
             "/first" | "/second" => "<a href='/too-deep'></a>".to_owned(),
+            "/with-failure" => format!("<a href='/after-failure'></a><a href='{FAILED_URL}'></a>"),
+            "/denied" => return Err(format!("Fetch error: fixture could not read {url}")),
+            "/after-failure" => String::new(),
             _ => return Err(format!("unexpected fixture request: {path}")),
         };
         Ok(format!("<html><title>Title {path}</title><body>Stored text for {path}<nav>{links}</nav></body></html>"))
@@ -535,6 +548,75 @@ mod tests {
                 format!("{:x}", Sha256::digest(content.as_bytes()))
             );
         }
+    }
+
+    #[test]
+    fn crawler_logs_page_failure_without_url_and_continues() {
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "web::bots::crawler::tests::crawl_error_fixture",
+                "--nocapture",
+            ])
+            .env(CRAWL_ERROR_FIXTURE, "1")
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let deadline = Instant::now() + Duration::from_secs(30);
+        loop {
+            match child.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                result => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    panic!("crawler error fixture did not finish: {result:?}");
+                }
+            }
+        }
+        let output = child.wait_with_output().unwrap();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{stderr}");
+        assert!(!stderr.contains(FAILED_URL), "{stderr}");
+        assert!(!stderr.contains("private-crawl-query-fixture"), "{stderr}");
+        assert_eq!(stderr, "Crawl error: Fetch error\n");
+    }
+
+    #[tokio::test]
+    async fn crawl_error_fixture() {
+        if std::env::var_os(CRAWL_ERROR_FIXTURE).is_none() {
+            return;
+        }
+        let db = Arc::new(Database::open(":memory:").unwrap());
+        let config = BotConfig {
+            url: "https://crawler.example/with-failure".to_owned(),
+            mode: "links_follow".to_owned(),
+            max_depth: 1,
+            rate_limit_ms: 100,
+            ..BotConfig::default()
+        };
+        let bot = db.create_bot("fixture", "crawler", &config).unwrap();
+        let run = db.create_bot_run(bot).unwrap();
+        REQUESTS
+            .scope(RefCell::default(), async {
+                assert_eq!(CrawlerBot::run(&config, &db, run).await.unwrap(), (2, 2));
+                REQUESTS.with(|requests| {
+                    assert_eq!(
+                        *requests.borrow(),
+                        ["/with-failure", "/denied", "/after-failure"]
+                    );
+                });
+            })
+            .await;
+        let pages = db.get_raw_data_by_run_id(run).unwrap();
+        assert_eq!(pages.len(), 2);
+        assert_eq!(
+            pages[1].url.as_deref(),
+            Some("https://crawler.example/after-failure")
+        );
     }
 
     #[tokio::test]
