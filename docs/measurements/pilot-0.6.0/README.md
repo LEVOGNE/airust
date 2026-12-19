@@ -40,7 +40,7 @@ All three profiles use the same immutable 41-document, 1127-passage workspace, t
 | hybrid | 28.525 / 30.354 | 98.43 | 93.66 | 1343.27 | 0.8750 |
 | hybrid_rerank | 495.332 / 981.886 | 2321.17 | 2594.97 | 1343.52 | 0.9167 |
 
-All predeclared latency/worker/service observation budgets pass, with zero source-span mismatches or loaded-collection leaks. Every timed sample, known-quote loss and per-split result is retained. Six delivered excerpts do not establish nDCG@10. All profiles returned candidates on all authored unsupported cases; that is a diagnostic, not an answer-error rate. The application generates no answers and does not infer answerability from nonempty hits.
+The host ran on battery power during this campaign (`host.power_observation` in [live-summary.json](live-summary.json): discharging, 35 %); whether power management affected the timings cannot be judged from the record. All predeclared latency/worker/service observation budgets pass, with zero source-span mismatches or loaded-collection leaks. Every timed sample, known-quote loss and per-split result is retained. Six delivered excerpts do not establish nDCG@10. All profiles returned candidates on all authored unsupported cases; that is a diagnostic, not an answer-error rate. The application generates no answers and does not infer answerability from nonempty hits.
 
 The actual BGE-M3 provider uses Ollama 0.40.17, 1024 dimensions and digest `7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab`. The new cache contains 1127 actual workspace IDs and 1102 unique texts; preparation is separately timed in the local sequence receipt. The native MiniLMv2 reranker uses the five pinned files at revision `1427fd652930e4ba29e8149678df786c240d8825`, ONNX Runtime 1.32.0 and two threads. Models/runtime are supplied explicitly and not downloaded by ordinary checks.
 
@@ -53,3 +53,9 @@ The three locally captured historical user-question replays remain explicitly un
 The historical [reference-v1 comparison](../reference-v1/README.md) keeps all nine configurations, including SQLite comparators and losses. The new live campaign adds complete request and separate service-memory observations; it does not establish AIRust superiority over SQLite or another engine.
 
 Raw worker reports, failed trials, stderr, samples, model/cache/lock/source hashes and build inputs remain under ignored `local-lab/pilot-0.6.0/`. Public summaries are versioned beside this file; numeric measurement JSON is deliberately excluded from the registry package. The [artifact manifest](artifact-manifest.json) identifies the retained evidence. Original knowledge/database and the separately maintained PDF backend are preserved.
+
+## Known limits
+
+- **Raw data not obtainable.** The raw samples, binaries, the vector cache and the hashes listed in [artifact-manifest.json](artifact-manifest.json) stayed under `local-lab/pilot-0.6.0/` on the former macOS host; they are not in the repository or the package. The summaries here cannot be checked against raw samples by a third party.
+- **Embedding identity.** BGE-M3 is identified by its Ollama digest; the obtainable name `bge-m3:latest` is a moving tag, so the same digest may no longer be served.
+- **Runtime identity.** The macOS ONNX Runtime 1.32.0 library of the reranking profile is recorded by its local path only; no checksum of that library is part of this record.
