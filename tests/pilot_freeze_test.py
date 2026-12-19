@@ -87,6 +87,26 @@ class SyntheticExport:
         return export, plan
 
 
+class FrozenDataset:
+    def __init__(self, directory):
+        self.directory = directory
+
+    def manifest(self):
+        return json.loads((self.directory / 'manifest.json').read_text())
+
+    def write_manifest(self, manifest):
+        (self.directory / 'manifest.json').write_bytes(pilot_dataset.encoded(manifest) + b'\n')
+
+    def replace(self, name, data):
+        (self.directory / name).write_bytes(data)
+        manifest = self.manifest()
+        manifest['artifacts'][name] = {'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data)}
+        self.write_manifest(manifest)
+
+    def anchor(self):
+        return hashlib.sha256((self.directory / 'manifest.json').read_bytes()).hexdigest()
+
+
 class PilotFreezeTests(unittest.TestCase):
     PINNED = {
         'manifest.json': '9424c3cea0a3463c5f6fac20914e43bcf38632237e524438e94780891b71a48f',
@@ -102,10 +122,77 @@ class PilotFreezeTests(unittest.TestCase):
         self.export, self.plan = SyntheticExport(self.root).build()
         self.frozen = self.root / 'frozen'
         pilot_dataset.freeze(self.export, self.plan, self.frozen)
+        self.dataset = FrozenDataset(self.frozen)
+
+    def check(self, anchor=None):
+        return pilot_dataset.FrozenCheck(self.frozen, anchor).run()
+
+    def refused(self, message, anchor=None):
+        with self.assertRaises(ValueError) as caught:
+            self.check(anchor)
+        self.assertEqual(str(caught.exception), message)
 
     def test_freeze_writes_the_bytes_pinned_before_the_rules_were_shared(self):
         actual = {name: hashlib.sha256((self.frozen / name).read_bytes()).hexdigest() for name in self.PINNED}
         self.assertEqual(actual, self.PINNED)
+
+    def test_untouched_dataset_passes_with_and_without_anchor(self):
+        unanchored = self.check()
+        self.assertFalse(unanchored['anchor_checked'])
+        self.assertEqual(unanchored['note'], pilot_dataset.FrozenCheck.UNANCHORED)
+        self.assertFalse(unanchored['quality_gate_passed'])
+        self.assertEqual((unanchored['cases'], unanchored['unsupported'], unanchored['splits']),
+                         (50, 10, {'development': 25, 'evaluation': 25}))
+        anchored = self.check(self.dataset.anchor())
+        self.assertTrue(anchored['anchor_checked'])
+        self.assertNotIn('note', anchored)
+        self.assertEqual(anchored['manifest_sha256'], self.dataset.anchor())
+
+    def test_1_unexpected_file_is_refused(self):
+        (self.frozen / 'extra.txt').write_text('x')
+        self.refused('frozen layout: unexpected or missing entry extra.txt')
+
+    def test_2_manifest_claiming_a_quality_result_is_refused(self):
+        manifest = self.dataset.manifest()
+        manifest['quality_gate_passed'] = True
+        self.dataset.write_manifest(manifest)
+        self.refused('a frozen dataset cannot certify a quality result')
+
+    def test_3_manifest_other_than_the_anchor_is_refused(self):
+        anchor = self.dataset.anchor()
+        manifest = self.dataset.manifest()
+        manifest['status'] = manifest['status'] + ' '
+        self.dataset.write_manifest(manifest)
+        self.refused('manifest differs from the published anchor', anchor)
+
+    def test_4_artifact_changed_without_its_manifest_entry_is_refused(self):
+        (self.frozen / 'plan.json').write_bytes((self.frozen / 'plan.json').read_bytes() + b' ')
+        self.refused('frozen artifact changed: plan.json')
+
+    def test_5_manifest_naming_another_workspace_is_refused(self):
+        manifest = self.dataset.manifest()
+        manifest['workspace']['passages'] += 1
+        self.dataset.write_manifest(manifest)
+        self.refused('frozen workspace identity')
+
+    def test_6_plan_below_the_quality_floor_is_refused(self):
+        plan = json.loads((self.frozen / 'plan.json').read_text())
+        plan['policy']['ndcg_at_10_minimum'] = .7
+        self.dataset.replace('plan.json', pilot_dataset.encoded(plan) + b'\n')
+        self.refused('quality floors')
+
+    def test_7_case_assignment_other_than_the_plan_is_refused(self):
+        rows = (self.frozen / 'cases.jsonl').read_bytes().splitlines()
+        first = json.loads(rows[0])
+        first['assignment']['family'] = 'family-1'
+        rows[0] = pilot_dataset.encoded(first)
+        self.dataset.replace('cases.jsonl', b''.join(row + b'\n' for row in rows))
+        self.refused('case assignment differs from plan')
+
+    def test_8_dataset_below_the_minimum_is_refused(self):
+        rows = (self.frozen / 'cases.jsonl').read_bytes().splitlines()
+        self.dataset.replace('cases.jsonl', b''.join(row + b'\n' for row in rows[1:]))
+        self.refused(pilot_dataset.FreezeRules.MINIMUM)
 
 
 if __name__ == '__main__':

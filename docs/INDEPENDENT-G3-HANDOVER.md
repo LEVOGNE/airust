@@ -54,7 +54,7 @@ The question author receives no list of possible questions and no questions from
 2. Hand over the export, the original captures and the validator output through the channel of condition 1. The public [report form](https://github.com/LEVOGNE/airust/issues/new?template=independent_validation.yml) describes the procedure only and holds no questions, quotes or documents.
 3. Record the origin check of every case (condition 4).
 4. Freeze with `scripts/pilot_dataset.py --freeze-plan PLAN --output NEW_DATASET EXPORT`.
-5. Before any candidate configuration runs, publish the SHA-256 of the frozen `manifest.json` in a signed Git tag or in the public validation issue, with its date.
+5. Before any candidate configuration runs, publish the SHA-256 of the frozen `manifest.json` in a signed Git tag or in the public validation issue, with its date. Before every evaluation, run `scripts/pilot_dataset.py --check-frozen NEW_DATASET --expect-manifest-sha256 <published hash>` and keep its output.
 6. A frozen dataset whose manifest hash was not published before the first candidate run does not count.
 
 ## What does not count

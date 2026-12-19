@@ -93,6 +93,8 @@ The plan has `schema_version: 1`, `dataset: "reference-v2"` (or a later new vers
 
 The completion manifest binds the plan/cases/workspace and explicitly leaves `quality_gate_passed: false`: freezing inputs is not executing an evaluation. Human provenance review remains a prerequisite outside the tool. The frozen assistant-authored reference-v1 corpus/results are unchanged. This version does not manufacture the missing genuine independently reviewed pilot dataset.
 
+`scripts/pilot_dataset.py --check-frozen NEW_DATASET [--expect-manifest-sha256 HEX]` checks a frozen directory without changing it: its layout, the manifest format and `quality_gate_passed: false`, the manifest against a published hash when one is given, every artifact against the manifest, the workspace identity, the plan rules, every case against workspace and plan, and the minimums and split rules of the freeze. The first violation stops the check with its message. Without `--expect-manifest-sha256` the report says that only internal consistency was checked: whoever replaces the data and the manifest together produces a consistent directory, so publish the manifest hash before the first candidate run and check against it.
+
 ## Explicit live profiles
 
 Lexical defaults require no service. To select a profile, append `--profile /absolute/path/config.json` to `query`, `serve` or `pilot capture`. Config paths for vectors/model/runtime are resolved relative to the config file. Loading/config validation never downloads assets or starts services. The config is schema one and rejects unknown fields. A lexical config is:

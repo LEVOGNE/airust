@@ -148,6 +148,51 @@ def validate_case(case, identity, documents):
             source_range(source, documents)
 
 
+class FreezeRules:
+    MINIMUM = 'at least 50 unique declared genuine independently reviewed questions, including unsupported cases, are required'
+
+    @staticmethod
+    def counts(eligible):
+        unique = len({c['request']['query'].casefold().strip() for c in eligible})
+        negatives = sum(c['review']['answerability'] == 'unsupported' for c in eligible)
+        return unique, negatives
+
+    @staticmethod
+    def minimum_met(unique, negatives):
+        return unique >= 50 and negatives > 0
+
+    @staticmethod
+    def plan(plan):
+        fields(plan, 'schema_version dataset provenance_reviewed_by assignments policy')
+        require(plan['schema_version'] == 1 and re.fullmatch('reference-v[2-9][0-9]*', plan['dataset']), 'new dataset version required')
+        label(plan['provenance_reviewed_by'], 128)
+        fields(plan['policy'], 'ndcg_at_10_minimum hit_at_6_minimum optional_ndcg_gain_minimum optional_hit_loss_maximum lexical_warm_p95_ms hybrid_warm_p95_ms rerank_warm_p95_ms worker_peak_rss_mib embedding_service_peak_rss_mib')
+        require(all(type(v) in {int, float} and math.isfinite(v) and v >= 0 for v in plan['policy'].values()), 'finite predeclared budgets required')
+        require(.75 <= plan['policy']['ndcg_at_10_minimum'] <= 1 and .80 <= plan['policy']['hit_at_6_minimum'] <= 1, 'quality floors')
+
+    @staticmethod
+    def split(plan, cases):
+        eligible = {c['request']['case_id']: c for c in cases if qualified(c)}
+        require(FreezeRules.counts(eligible.values())[0] == len(eligible), 'duplicate eligible questions must be resolved before freezing')
+        require(set(plan['assignments']) == set(eligible), 'assign every eligible case exactly once')
+        families = {}
+        documents = {}
+        for identifier, assignment in plan['assignments'].items():
+            fields(assignment, 'family split')
+            label(assignment['family'], 128)
+            split = assignment['split']
+            require(split in {'development', 'evaluation'}, 'unknown split')
+            for mapping, keys in [(families, [assignment['family']]), (documents, [s['document_id'] for s in eligible[identifier]['review']['relevant_sources']])]:
+                for key in keys:
+                    require(key not in mapping or mapping[key] == split, 'source/family leakage between splits')
+                    mapping[key] = split
+        for split in ['development', 'evaluation']:
+            selected = [eligible[key] for key, a in plan['assignments'].items() if a['split'] == split]
+            require(len(selected) >= 10 and any(c['review']['answerability'] == 'supported' for c in selected)
+                    and any(c['review']['answerability'] == 'unsupported' for c in selected), 'each split needs at least ten cases and both answerability labels')
+        return eligible
+
+
 def qualified(case):
     review = case['review']
     return (case['request']['origin'] == 'user_supplied' and review is not None
@@ -181,10 +226,9 @@ def validate(directory):
               'declared_live_and_independently_reviewed': sum(c['request']['origin'] == 'user_supplied' and human(c) for c in cases)}
     require(all(manifest[name] == count for name, count in counts.items()), 'declared counts differ')
     eligible = [c for c in cases if qualified(c)]
-    unique = len({c['request']['query'].casefold().strip() for c in eligible})
-    negatives = sum(c['review']['answerability'] == 'unsupported' for c in eligible)
+    unique, negatives = FreezeRules.counts(eligible)
     report = {**counts, 'eligible_settled_cases': len(eligible), 'unique_eligible_questions': unique,
-              'eligible_unsupported': negatives, 'input_minimum_met': unique >= 50 and negatives > 0,
+              'eligible_unsupported': negatives, 'input_minimum_met': FreezeRules.minimum_met(unique, negatives),
               'evaluation_ready': False, 'origin_assurance': ASSURANCE,
               'remaining': 'Independent provenance review, frozen source-family split/policy and measured quality/resource gates are required.'}
     return report, cases, manifest
@@ -192,32 +236,10 @@ def validate(directory):
 
 def freeze(directory, plan_path, output):
     report, cases, manifest = validate(directory)
-    require(report['input_minimum_met'], 'at least 50 unique declared genuine independently reviewed questions, including unsupported cases, are required')
+    require(report['input_minimum_met'], FreezeRules.MINIMUM)
     plan = parse(read(plan_path, 64 * 1024))
-    fields(plan, 'schema_version dataset provenance_reviewed_by assignments policy')
-    require(plan['schema_version'] == 1 and re.fullmatch('reference-v[2-9][0-9]*', plan['dataset']), 'new dataset version required')
-    label(plan['provenance_reviewed_by'], 128)
-    fields(plan['policy'], 'ndcg_at_10_minimum hit_at_6_minimum optional_ndcg_gain_minimum optional_hit_loss_maximum lexical_warm_p95_ms hybrid_warm_p95_ms rerank_warm_p95_ms worker_peak_rss_mib embedding_service_peak_rss_mib')
-    require(all(type(v) in {int, float} and math.isfinite(v) and v >= 0 for v in plan['policy'].values()), 'finite predeclared budgets required')
-    require(.75 <= plan['policy']['ndcg_at_10_minimum'] <= 1 and .80 <= plan['policy']['hit_at_6_minimum'] <= 1, 'quality floors')
-    eligible = {c['request']['case_id']: c for c in cases if qualified(c)}
-    require(report['unique_eligible_questions'] == len(eligible), 'duplicate eligible questions must be resolved before freezing')
-    require(set(plan['assignments']) == set(eligible), 'assign every eligible case exactly once')
-    families = {}
-    documents = {}
-    for identifier, assignment in plan['assignments'].items():
-        fields(assignment, 'family split')
-        label(assignment['family'], 128)
-        split = assignment['split']
-        require(split in {'development', 'evaluation'}, 'unknown split')
-        for mapping, keys in [(families, [assignment['family']]), (documents, [s['document_id'] for s in eligible[identifier]['review']['relevant_sources']])]:
-            for key in keys:
-                require(key not in mapping or mapping[key] == split, 'source/family leakage between splits')
-                mapping[key] = split
-    for split in ['development', 'evaluation']:
-        selected = [eligible[key] for key, a in plan['assignments'].items() if a['split'] == split]
-        require(len(selected) >= 10 and any(c['review']['answerability'] == 'supported' for c in selected)
-                and any(c['review']['answerability'] == 'unsupported' for c in selected), 'each split needs at least ten cases and both answerability labels')
+    FreezeRules.plan(plan)
+    eligible = FreezeRules.split(plan, cases)
     # Validate all inputs before reserving a new output. Publish completion last.
     output.mkdir(exist_ok=False)
     (output / 'workspace').mkdir()
@@ -234,12 +256,90 @@ def freeze(directory, plan_path, output):
     return receipt
 
 
+class FrozenCheck:
+    ARTIFACTS = {'workspace/workspace.json': 64 * 1024 * 1024, 'cases.jsonl': 32 * 1024 * 1024, 'plan.json': 64 * 1024}
+    UNANCHORED = 'Only internal consistency was checked; without the published manifest hash a replaced dataset and manifest cannot be detected.'
+
+    def __init__(self, directory, anchor=None):
+        self.directory = directory
+        self.anchor = anchor
+
+    def layout(self):
+        require(stat.S_ISDIR(self.directory.lstat().st_mode) and stat.S_ISDIR((self.directory / 'workspace').lstat().st_mode), 'frozen layout: non-symlink directories required')
+        present = sorted(str(path.relative_to(self.directory)) for path in self.directory.rglob('*') if not path.is_dir() or path.is_symlink())
+        expected = sorted(['manifest.json', *self.ARTIFACTS])
+        unexpected = [name for name in present if name not in expected] + [name for name in expected if name not in present]
+        require(not unexpected and sorted(p.name for p in self.directory.iterdir()) == ['cases.jsonl', 'manifest.json', 'plan.json', 'workspace'],
+                'frozen layout: unexpected or missing entry ' + (unexpected[0] if unexpected else 'directory'))
+
+    def manifest(self):
+        data = read(self.directory / 'manifest.json', 16 * 1024)
+        manifest = parse(data)
+        require(isinstance(manifest, dict) and manifest.get('format') == 'airust-pilot-evaluation-freeze-v1', 'freeze format')
+        require(manifest.get('quality_gate_passed') is False, 'a frozen dataset cannot certify a quality result')
+        if self.anchor is not None:
+            require(digest(data) == self.anchor, 'manifest differs from the published anchor')
+        return manifest, digest(data)
+
+    def artifacts(self, manifest):
+        require(isinstance(manifest.get('artifacts'), dict) and set(manifest['artifacts']) == set(self.ARTIFACTS), 'frozen artifact changed: artifact list')
+        contents = {}
+        for name, limit in self.ARTIFACTS.items():
+            data = read(self.directory / name, limit)
+            require(manifest['artifacts'][name] == {'sha256': digest(data), 'bytes': len(data)}, 'frozen artifact changed: ' + name)
+            contents[name] = data
+        return contents
+
+    def run(self):
+        self.layout()
+        manifest, manifest_sha256 = self.manifest()
+        contents = self.artifacts(manifest)
+        identity, documents = workspace(contents['workspace/workspace.json'])
+        require(identity == manifest.get('workspace'), 'frozen workspace identity')
+        plan = parse(contents['plan.json'])
+        FreezeRules.plan(plan)
+        rows = contents['cases.jsonl'].splitlines()
+        require(1 <= len(rows) <= 256 and all(0 < len(row) <= 128 * 1024 for row in rows), 'export count/row budget')
+        cases = []
+        for row in rows:
+            frozen = parse(row)
+            require(isinstance(frozen, dict) and 'assignment' in frozen, 'case assignment differs from plan')
+            assignment = frozen.pop('assignment')
+            validate_case(frozen, identity, documents)
+            require(qualified(frozen), 'frozen case is not eligible')
+            require(plan['assignments'].get(frozen['request']['case_id']) == assignment, 'case assignment differs from plan')
+            cases.append(frozen)
+        ids = [case['request']['case_id'] for case in cases]
+        require(ids == sorted(set(ids)), 'duplicate/unsorted case IDs')
+        unique, negatives = FreezeRules.counts(cases)
+        require(FreezeRules.minimum_met(unique, negatives), FreezeRules.MINIMUM)
+        FreezeRules.split(plan, cases)
+        splits = {name: sum(a['split'] == name for a in plan['assignments'].values()) for name in ['development', 'evaluation']}
+        report = {'manifest_sha256': manifest_sha256, 'anchor_checked': self.anchor is not None, 'dataset': plan['dataset'],
+                  'cases': len(cases), 'unsupported': negatives, 'splits': splits, 'quality_gate_passed': False,
+                  'origin_assurance': ASSURANCE}
+        if self.anchor is None:
+            report['note'] = self.UNANCHORED
+        return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('export', type=Path)
     parser.add_argument('--freeze-plan', type=Path)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--check-frozen', action='store_true')
+    parser.add_argument('--expect-manifest-sha256')
     args = parser.parse_args()
+    if args.check_frozen:
+        if args.freeze_plan or args.output:
+            parser.error('--check-frozen takes only the frozen directory and an optional --expect-manifest-sha256')
+        if args.expect_manifest_sha256 is not None and not re.fullmatch('[0-9a-f]{64}', args.expect_manifest_sha256):
+            parser.error('--expect-manifest-sha256 needs 64 lowercase hexadecimal digits')
+        print(json.dumps(FrozenCheck(args.export, args.expect_manifest_sha256).run(), indent=2, ensure_ascii=False, allow_nan=False))
+        return
+    if args.expect_manifest_sha256 is not None:
+        parser.error('--expect-manifest-sha256 requires --check-frozen')
     if bool(args.freeze_plan) != bool(args.output):
         parser.error('--freeze-plan and --output must be supplied together')
     result = freeze(args.export, args.freeze_plan, args.output) if args.freeze_plan else validate(args.export)[0]
