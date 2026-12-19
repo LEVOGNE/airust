@@ -29,6 +29,14 @@ Import accepts 1..256 visible, regular UTF-8 `.md` files, at most 4 MiB per file
 
 The output directory must be new. Complete JSON is published without replacing an existing workspace file. A write failure can leave the newly created directory without a usable workspace; choose another new path after resolving the error. Query work has a cooperative two-second deadline. Original documents are not rewritten.
 
+### Interrupted `build` or `pilot init`
+
+Interrupting `build` (Ctrl-C) leaves the new directory empty, with a temporary `.tmp…` file, or with a complete `workspace.json`; the source files and every earlier workspace stay unchanged. Load the directory to see whether it holds a usable workspace, or delete it and build into another new directory.
+
+An interrupted `pilot init` can leave a new pilot directory whose workspace loads but which lacks `cases/`, `reviewed/` or `mcp-client.json`. Delete that directory and initialize into a new path. How the other pilot commands treat such an incomplete directory has not been checked, so no repair is recommended.
+
+These states were observed on Linux, with the process stopped by a signal after each file-system call of `build` and `pilot init` ([lab record](validation-0.6.25/README.md#reference-application)). Not checked: a partially written `.tmp…` file, power loss and Windows. The directory is not synchronized after the final rename, so a power loss shortly after a successful `build` may lose the name `workspace.json`; this is derived from the code, not tested, and the example makes no durability promise beyond that.
+
 ## Measurable acceptance criteria
 
 The versioned policy is [reference-v1-policy.json](evaluation/reference-v1-policy.json). Its thresholds are fixed before running candidate retrieval configurations.

@@ -1,0 +1,150 @@
+start 2026-12-19 19:04:09 last 2.25 1.90 1.55
+openat im trockenlauf: 48, tmp-openat ist nr 48
+== mkdir (build) inject -e inject=mkdir:signal=SIGINT:when=1
+  exit 130 stdout 0 bytes
+  strace: 2131054 mkdir("<tmp>/runs/i-mkdir", 0777) = 0
+  strace: 2131054 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+  strace: 2131054 +++ killed by SIGINT +++
+  bestand:
+  query ohne workspace.json: exit 1, Error: Os { code: 2, kind: NotFound, message: "No such file or directory" } 
+  zweites build in denselben pfad: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== tmpopen (build) inject -e inject=openat:signal=SIGINT:when=48
+  exit 130 stdout 0 bytes
+  strace: 2131107 mkdir("<tmp>/runs/i-tmpopen", 0777) = 0
+  strace: 2131107 openat(AT_FDCWD, "<tmp>/runs/i-tmpopen/.tmpmzhbP6", O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC, 0600) = 3
+  strace: 2131107 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+  strace: 2131107 +++ killed by SIGINT +++
+  bestand:
+    f ./.tmpmzhbP6 0
+  query ohne workspace.json: exit 1, Error: Os { code: 2, kind: NotFound, message: "No such file or directory" } 
+  zweites build in denselben pfad: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== write (build) inject -e inject=write:signal=SIGINT:when=1
+  exit 130 stdout 0 bytes
+  strace: 2131160 openat(AT_FDCWD, "<tmp>/runs/i-write/.tmpeD0pQY", O_RDWR|O_CREAT|O_EXCL|O_CLOEXEC, 0600) = 3
+  strace: 2131160 write(3, "{\"payload_sha256\":\"8a53f1084234b"..., 424243) = 424243
+  strace: 2131160 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+  strace: 2131160 +++ killed by SIGINT +++
+  bestand:
+    f ./.tmpeD0pQY 424243
+  query ohne workspace.json: exit 1, Error: Os { code: 2, kind: NotFound, message: "No such file or directory" } 
+  zweites build in denselben pfad: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== fsync (build) inject -e inject=fsync:signal=SIGINT:when=1
+  exit 130 stdout 0 bytes
+  strace: 2131213 write(3, "{\"payload_sha256\":\"8a53f1084234b"..., 424243) = 424243
+  strace: 2131213 fsync(3)                        = 0
+  strace: 2131213 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+  strace: 2131213 +++ killed by SIGINT +++
+  bestand:
+    f ./.tmpzV8tVE 424243
+  query ohne workspace.json: exit 1, Error: Os { code: 2, kind: NotFound, message: "No such file or directory" } 
+  zweites build in denselben pfad: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== rename (build) inject -e inject=renameat2:signal=SIGINT:when=1
+  exit 130 stdout 0 bytes
+  strace: 2131266 fsync(3)                        = 0
+  strace: 2131266 renameat2(AT_FDCWD, "<tmp>/runs/i-rename/.tmp5EhgL2", AT_FDCWD, "<tmp>/…
+  strace: 2131266 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+  strace: 2131266 +++ killed by SIGINT +++
+  bestand:
+    f ./workspace.json 424243
+  query: exit 0, bytegleich zur Vergleichsausgabe
+  workspace.json sha256 22b639e8ebaea3b0 vergleich 22b639e8ebaea3b0
+  zweites build in denselben pfad: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== stdout (build) inject -e inject=write:signal=SIGINT:when=2
+  exit 130 stdout 159 bytes
+  strace: 2131323 renameat2(AT_FDCWD, "<tmp>/runs/i-stdout/.tmpeTzQWg", AT_FDCWD, "<tmp>/…
+  strace: 2131323 write(1, "{\"collection\":\"manuals\",\"documen"..., 159) = 159
+  strace: 2131323 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+  strace: 2131323 +++ killed by SIGINT +++
+  bestand:
+    f ./workspace.json 424243
+  query: exit 0, bytegleich zur Vergleichsausgabe
+  workspace.json sha256 22b639e8ebaea3b0 vergleich 22b639e8ebaea3b0
+  zweites build in denselben pfad: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== rename-einval (build) inject -e inject=renameat2:error=EINVAL
+  exit 0 stdout 166 bytes
+  strace: 2131380 linkat(AT_FDCWD, "<tmp>/runs/i-rename-einval/.tmprH9NSQ", AT_FDCWD, "<tmp>/…
+  strace: 2131380 unlinkat(AT_FDCWD, "<tmp>/runs/i-rename-einval/.tmprH9NSQ", 0) = 0
+  strace: 2131380 write(1, "{\"collection\":\"manuals\",\"documen"..., 166) = 166
+  strace: 2131380 +++ exited with 0 +++
+  bestand:
+    f ./workspace.json 424243
+  query: exit 0, bytegleich zur Vergleichsausgabe
+  workspace.json sha256 22b639e8ebaea3b0 vergleich 22b639e8ebaea3b0
+  zweites build in denselben pfad: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== link-einval (build) inject -e inject=renameat2:error=EINVAL -e inject=linkat:signal=SIGINT:when=1 -e inject=link:signal=SIGINT:when=1
+  exit 130 stdout 0 bytes
+  strace: 2131438 renameat2(AT_FDCWD, "<tmp>/runs/i-link-einval/.tmp2JmuxJ", AT_FDCWD, "<tmp>/…
+  strace: 2131438 linkat(AT_FDCWD, "<tmp>/runs/i-link-einval/.tmp2JmuxJ", AT_FDCWD, "<tmp>/…
+  strace: 2131438 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+  strace: 2131438 +++ killed by SIGINT +++
+  bestand:
+    f ./.tmp2JmuxJ 424243
+    f ./workspace.json 424243
+  query: exit 0, bytegleich zur Vergleichsausgabe
+  workspace.json sha256 22b639e8ebaea3b0 vergleich 22b639e8ebaea3b0
+  zweites build in denselben pfad: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== pilot-ws (pilot init) inject -e inject=renameat2:signal=SIGINT:when=1
+  exit 130 stdout 0 bytes
+  strace: 2131495 fsync(3)                        = 0
+  strace: 2131495 renameat2(AT_FDCWD, "<tmp>/runs/i-pilot-ws/workspace/.tmpuyZdQ3", AT_FDCWD, "<tmp>/…
+  strace: 2131495 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+  strace: 2131495 +++ killed by SIGINT +++
+  bestand:
+    d ./workspace 4096
+    f ./workspace/workspace.json 424243
+  query workspace: bytegleich
+  zweites pilot init: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== pilot-cases (pilot init) inject -e inject=mkdir:signal=SIGINT:when=3
+  exit 130 stdout 0 bytes
+  strace: 2131546 renameat2(AT_FDCWD, "<tmp>/runs/i-pilot-cases/workspace/.tmpbHiDpd", AT_FDCWD, "<tmp>/…
+  strace: 2131546 mkdir("<tmp>/runs/i-pilot-cases/cases", 0777) = 0
+  strace: 2131546 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+  strace: 2131546 +++ killed by SIGINT +++
+  bestand:
+    d ./cases 4096
+    d ./workspace 4096
+    f ./workspace/workspace.json 424243
+  query workspace: bytegleich
+  zweites pilot init: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== pilot-mcp (pilot init) inject -e inject=renameat2:signal=SIGINT:when=2
+  exit 130 stdout 0 bytes
+  strace: 2131597 fsync(3)                        = 0
+  strace: 2131597 renameat2(AT_FDCWD, "<tmp>/runs/i-pilot-mcp/.tmpZTWEyT", AT_FDCWD, "<tmp>/…
+  strace: 2131597 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+  strace: 2131597 +++ killed by SIGINT +++
+  bestand:
+    d ./cases 4096
+    d ./reviewed 4096
+    d ./workspace 4096
+    f ./mcp-client.json 343
+    f ./workspace/workspace.json 424243
+  query workspace: bytegleich
+  zweites pilot init: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+== timeout -s INT 0.02
+  exit 124 stdout 0 bytes
+  bestand:
+    ordner fehlt
+== timeout -s INT 0.05
+  exit 124 stdout 0 bytes
+  bestand:
+    ordner fehlt
+== timeout -s INT 0.1
+  exit 124 stdout 0 bytes
+  bestand:
+    ordner fehlt
+== timeout -s INT 0.2
+  exit 124 stdout 0 bytes
+  bestand:
+    ordner fehlt
+== timeout -s INT 0.4
+  exit 0 stdout 156 bytes
+  bestand:
+    f ./workspace.json 424243
+  query: exit 0, bytegleich zur Vergleichsausgabe
+  workspace.json sha256 22b639e8ebaea3b0 vergleich 22b639e8ebaea3b0
+  zweites build in denselben pfad: exit 1, Error: Os { code: 17, kind: AlreadyExists, message: "File exists" } 
+eingaben nachher:
+  abweichend 0
+vergleich-workspace nachher: 22b639e8ebaea3b038d229e1ceb9fb894d6c8816a494fe1ca7ba5dffb9e9901b
+vergleich-workspace vorher:  22b639e8ebaea3b038d229e1ceb9fb894d6c8816a494fe1ca7ba5dffb9e9901b
+ende 2026-12-19 19:04:17 last 2.21 1.90 1.55

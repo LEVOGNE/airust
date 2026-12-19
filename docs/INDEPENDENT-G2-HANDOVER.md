@@ -20,7 +20,7 @@ This page is for one independent participant. It is the procedure of gate G2 in 
 6. Change one source file, build a second workspace in another new directory, and check that the first workspace still returns its original evidence.
 7. Cause two failures: a malformed input file, and `build` into an existing directory. Afterwards check that the original files and the first workspace are unchanged.
 
-A cancellation or recovery path is not part of this attempt: the reference commands offer no cancellation control. Record it as not attempted.
+A cancellation or recovery path is not part of this attempt: the reference commands offer no cancellation control. Record it as not attempted. If you interrupt a command anyway, [Interrupted `build` or `pilot init`](REFERENCE-APPLICATION.md#interrupted-build-or-pilot-init) says what can remain.
 
 ## What you record
 
