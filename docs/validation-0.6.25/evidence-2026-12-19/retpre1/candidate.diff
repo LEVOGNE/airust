@@ -1,0 +1,181 @@
+diff --git a/src/memory.rs b/src/memory.rs
+index 0608577..874f06c 100644
+--- a/src/memory.rs
++++ b/src/memory.rs
+@@ -568,11 +568,27 @@ impl MemoryStore {
+             }
+         }
+         let kept_pinned = self.meta.values().filter(|meta| meta.pinned).count();
+-        if !dry_run {
++        if !dry_run && !removed.is_empty() {
++            let change = ChangeMetadata::default().with_reason("retention")?;
++            for (id, _) in &removed {
++                let head = self
++                    .index
++                    .version(id)
++                    .ok_or(MemoryError::InvalidData("retention head"))?;
++                if head.is_deleted() {
++                    return Err(VersionError::AlreadyDeleted(id.clone()).into());
++                }
++            }
++            let count = u64::try_from(removed.len()).map_err(|_| VersionError::Exhausted)?;
++            self.index
++                .sequence()
++                .checked_add(count)
++                .ok_or(VersionError::Exhausted)?;
++
+             let mut marked = BTreeSet::new();
+             let outcome = removed
+                 .iter()
+-                .try_for_each(|(id, _)| self.retire(id, &mut marked));
++                .try_for_each(|(id, _)| self.retire(id, change.clone(), &mut marked));
+             self.settle(marked);
+             outcome?;
+         }
+@@ -870,16 +886,18 @@ impl MemoryStore {
+         }
+     }
+ 
+-    fn retire(&mut self, id: &str, marked: &mut BTreeSet<String>) -> Result<(), MemoryError> {
++    fn retire(
++        &mut self,
++        id: &str,
++        change: ChangeMetadata,
++        marked: &mut BTreeSet<String>,
++    ) -> Result<(), MemoryError> {
+         let current = self
+             .index
+             .revision(id)
+             .ok_or(MemoryError::InvalidData("retention head"))?;
+-        self.index.delete(
+-            id,
+-            ExpectedRevision::Exact(current),
+-            ChangeMetadata::default().with_reason("retention")?,
+-        )?;
++        self.index
++            .delete(id, ExpectedRevision::Exact(current), change)?;
+         marked.append(&mut self.release(id));
+         Ok(())
+     }
+diff --git a/tests/memory.rs b/tests/memory.rs
+index 231db85..314a587 100644
+--- a/tests/memory.rs
++++ b/tests/memory.rs
+@@ -40,6 +40,26 @@ impl Fixture {
+             .unwrap();
+     }
+ 
++    fn retention_near_exhaustion(sequence: u64) -> MemoryStore {
++        let mut store = MemoryStore::new().with_history_limit(0);
++        Self::remember(&mut store, "a", vec![], vec![], 0);
++        Self::remember(&mut store, "b", vec![], vec![], 1);
++        let mut snapshot: serde_json::Value =
++            serde_json::from_str(&store.to_json().unwrap()).unwrap();
++        let mut versioned: serde_json::Value =
++            serde_json::from_str(snapshot["versioned"].as_str().unwrap()).unwrap();
++        versioned["sequence"] = serde_json::json!(sequence);
++        let last = versioned["versions"]
++            .as_array_mut()
++            .unwrap()
++            .iter_mut()
++            .find(|head| head["id"] == "b")
++            .unwrap();
++        last["version"]["revision"] = serde_json::json!(sequence);
++        snapshot["versioned"] = serde_json::Value::String(versioned.to_string());
++        MemoryStore::from_json(&snapshot.to_string()).unwrap()
++    }
++
+     fn superseding() -> MemoryStore {
+         MemoryStore::new()
+             .with_policy(ConflictPolicy::SupersedeOlder)
+@@ -145,6 +165,90 @@ fn m1_retention_never_loses_records_silently_and_dry_run_changes_nothing() {
+     }
+ }
+ 
++#[test]
++fn retention_exhaustion_leaves_the_store_unchanged() {
++    let mut store = Fixture::retention_near_exhaustion(u64::MAX - 1);
++    let policy = RetentionPolicy {
++        max_records: Some(0),
++        max_age_seconds: None,
++    };
++    let before = store.to_json().unwrap();
++    let dry = store.apply_retention(&policy, 2, true).unwrap();
++    assert_eq!(
++        dry.removed,
++        [
++            ("a".to_owned(), RetentionReason::Capacity),
++            ("b".to_owned(), RetentionReason::Capacity),
++        ]
++    );
++    assert_eq!(store.to_json().unwrap(), before);
++    assert!(matches!(
++        store.apply_retention(&policy, 2, false),
++        Err(MemoryError::Version(VersionError::Exhausted))
++    ));
++    assert_eq!(store.to_json().unwrap(), before);
++    assert_eq!(store.len(), 2);
++}
++
++#[test]
++fn retention_can_use_the_last_two_revisions() {
++    let mut store = Fixture::retention_near_exhaustion(u64::MAX - 2);
++    let policy = RetentionPolicy {
++        max_records: Some(0),
++        max_age_seconds: None,
++    };
++    let report = store.apply_retention(&policy, 2, false).unwrap();
++    assert_eq!(
++        report.removed,
++        [
++            ("a".to_owned(), RetentionReason::Capacity),
++            ("b".to_owned(), RetentionReason::Capacity),
++        ]
++    );
++    assert!(store.is_empty());
++    assert_eq!(store.versioned().sequence(), u64::MAX);
++    assert_eq!(store.versioned().revision("a").unwrap().get(), u64::MAX - 1);
++    assert_eq!(store.versioned().revision("b").unwrap().get(), u64::MAX);
++    for id in ["a", "b"] {
++        let head = store.versioned().version(id).unwrap();
++        assert!(head.is_deleted());
++        assert_eq!(head.change().reason(), Some("retention"));
++    }
++}
++
++#[test]
++fn retention_mixed_snapshot_oracle() {
++    let mut store = Fixture::superseding().with_history_limit(8);
++    Fixture::capital(&mut store, "pinned", "paris", 0);
++    store.pin("pinned", true).unwrap();
++    Fixture::capital(&mut store, "age", "lyon", 1);
++    Fixture::remember(&mut store, "cap-a", vec![], vec![], 11);
++    Fixture::remember(&mut store, "cap-b", vec![], vec![], 11);
++    assert_eq!(store.superseded_by("pinned"), Some("age"));
++
++    let policy = RetentionPolicy {
++        max_records: Some(2),
++        max_age_seconds: Some(5),
++    };
++    let before = store.to_json().unwrap();
++    let dry = store.apply_retention(&policy, 15, true).unwrap();
++    assert_eq!(store.to_json().unwrap(), before);
++    let report = store.apply_retention(&policy, 15, false).unwrap();
++    assert_eq!(report.removed, dry.removed);
++    assert_eq!(
++        report.removed,
++        [
++            ("age".to_owned(), RetentionReason::Age),
++            ("cap-a".to_owned(), RetentionReason::Capacity),
++        ]
++    );
++    assert_eq!(report.kept_pinned, 1);
++    assert_eq!(store.is_pinned("pinned"), Some(true));
++    assert_eq!(store.superseded_by("pinned"), None);
++    assert!(store.versioned().index().get("cap-b").is_some());
++    println!("RETPRE1_ORACLE {}", store.to_json().unwrap());
++}
++
+ #[test]
+ fn m2_seeded_conflicts_are_all_reported_without_false_positives() {
+     let mut store = MemoryStore::new().with_single_valued(["capital"]).unwrap();

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.25 — unreleased
+
+In preparation; details in the [validation record](docs/validation-0.6.25/README.md).
+
+- **Memory: retention changes nothing when it fails (`memory`).** `MemoryStore::apply_retention` could return an error after it had already deleted some of the selected records; this needed a revision sequence close to its end and was never observed in use. It now checks the whole series before the first deletion, and a failed call leaves the store unchanged. Signatures, error categories and the snapshot format are unchanged.
+
 ## 0.6.24 — unreleased
 
 Content frozen; details in the [validation record](docs/validation-0.6.24/README.md).

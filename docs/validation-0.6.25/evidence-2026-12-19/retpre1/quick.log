@@ -1,0 +1,52 @@
+2026-12-19T07:47:13+01:00
+cwd=<repo>/local-lab/wt-RETPRE1
+CARGO_TARGET_DIR=
+uv run --offline --no-project scripts/testctl.py --state <repo>/local-lab/opt-RETPRE1/quick-state quick --candidate 
+-> fmt/default (quick suite)
+-> clippy-default/default (quick suite)
+-> clippy-all/default (quick suite)
+-> test-default/default (quick suite)
+-> test-all/default (quick suite)
+-> contracts/default (quick suite)
+-> controller/default (quick suite)
+-> pdf-backend/default (quick suite)
+-> concurrency/short (no usable quick baseline; conservative short concurrency check)
+-> fuzz-lexical/short (no usable quick baseline; conservative short fuzz check)
+-> fuzz-knowledge/short (no usable quick baseline; conservative short fuzz check)
+-> fuzz-memory/short (no usable quick baseline; conservative short fuzz check)
+-> fuzz-mcp/short (no usable quick baseline; conservative short fuzz check)
+-> fuzz-model-worker/short (no usable quick baseline; conservative short fuzz check)
+-> fuzz-pdf/short (no usable quick baseline; conservative short fuzz check)
+testctl quick run 20261219T064714Z-75a79a06
+  identity: invoking HEAD dbb07169f62d1ec609b448fa4a96ed38777f2422 (checkout clean: yes), controller SHA-256 357759b9d4e15b23a1678d94646d8e265c4128e204632151d801543e5a57a2d3 (clean: yes), plan "<repo>/local-lab/wt-RETPRE1/docs/testplan.json" (SHA-256 c08a136019b0428efe30d9838a7bbf8abb0b529f25338bd1fe90fecf04c22f33, clean: yes), target dbb07169f62d1ec609b448fa4a96ed38777f2422
+  note: no previous run status; nothing can be reused
+  note: merge candidate dbb07169f62d1ec609b448fa4a96ed38777f2422
+  note: no usable quick baseline; conservative risk checks on the current tree
+  note: concurrency/short: no usable quick baseline; conservative short concurrency check
+  note: fuzz-lexical/short: no usable quick baseline; conservative short fuzz check
+  note: fuzz-knowledge/short: no usable quick baseline; conservative short fuzz check
+  note: fuzz-memory/short: no usable quick baseline; conservative short fuzz check
+  note: fuzz-mcp/short: no usable quick baseline; conservative short fuzz check
+  note: fuzz-model-worker/short: no usable quick baseline; conservative short fuzz check
+  note: fuzz-pdf/short: no usable quick baseline; conservative short fuzz check
+  EXECUTED  fmt/default                      passed           0.8s (quick suite)
+  EXECUTED  clippy-default/default           passed           9.8s (quick suite)
+  EXECUTED  clippy-all/default               passed          50.1s (quick suite)
+  EXECUTED  test-default/default             passed          42.7s tests={'passed': 279, 'failed': 0, 'ignored': 0} (quick suite)
+  EXECUTED  test-all/default                 passed         285.8s tests={'passed': 1144, 'failed': 0, 'ignored': 4} (quick suite)
+  EXECUTED  contracts/default                passed           1.6s (quick suite)
+  EXECUTED  controller/default               passed          49.3s (quick suite)
+  EXECUTED  pdf-backend/default              passed          35.4s tests={'passed': 16, 'failed': 0, 'ignored': 0} (quick suite)
+  EXECUTED  concurrency/short                passed           6.3s tests={'passed': 106, 'failed': 0, 'ignored': 2} (no usable quick baseline; conservative short concurrency check)
+  EXECUTED  fuzz-lexical/short               passed          93.9s [no crash found within the search budget (not a correctness proof)] [INITED=974 DONE=3267 search=2293 runtime=61.2s including corpus loading] (no usable quick baseline; conservative short fuzz check)
+  EXECUTED  fuzz-knowledge/short             passed          73.6s [no crash found within the search budget (not a correctness proof)] [INITED=7 DONE=11347 search=11340 runtime=61.3s including corpus loading] (no usable quick baseline; conservative short fuzz check)
+  EXECUTED  fuzz-memory/short                passed          72.1s [no crash found within the search budget (not a correctness proof)] [INITED=2 DONE=71070 search=71068 runtime=61.1s including corpus loading] (no usable quick baseline; conservative short fuzz check)
+  EXECUTED  fuzz-mcp/short                   passed         108.1s [no crash found within the search budget (not a correctness proof)] [INITED=5 DONE=3989 search=3984 runtime=61.1s including corpus loading] (no usable quick baseline; conservative short fuzz check)
+  EXECUTED  fuzz-model-worker/short          passed          62.3s [no crash found within the search budget (not a correctness proof)] [INITED=2 DONE=2046882 search=2046880 runtime=61.1s including corpus loading] (no usable quick baseline; conservative short fuzz check)
+  EXECUTED  fuzz-pdf/short                   passed         366.4s [no crash found within the search budget (not a correctness proof)] [INITED=1519 DONE=3966 search=2447 runtime=181.2s including corpus loading] (no usable quick baseline; conservative short fuzz check)
+  GAP       unsafe code in crates/airust-pdf-backend/src/document.rs is not covered by any Miri group; add a group to scripts/run_miri.py and docs/testplan.json
+  GAP       unsafe code in crates/airust-pdf-backend/src/ffi.rs is not covered by any Miri group; add a group to scripts/run_miri.py and docs/testplan.json
+  GAP       unsafe code in crates/airust-pdf-backend/src/rendering/text_rasterizer.rs is not covered by any Miri group; add a group to scripts/run_miri.py and docs/testplan.json
+  RESULT    passed
+exit_code=0
+wall_seconds=1266
