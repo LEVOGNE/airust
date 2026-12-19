@@ -11,10 +11,11 @@
 
 ## Checks
 
-The release gates run fresh on the release commit; the [gate list](RELEASE.md) names them for the scope so far. On the branch so far: quick `20261219T064714Z-75a79a06` of the analysis agent on `dbb0716` with a fresh status folder, read by the lead developer: exit code 0, `overall: passed`, 15 areas executed, none reused; all six short fuzz areas searched after initialization without a finding, which is not a correctness proof. The adopted commit `5c01daf` has the same tree as `dbb0716`, so this quick was not repeated. No deep check has run for 0.6.25; because `src/memory.rs` changes, the candidate deep runs are assessed when the content is fixed.
+The release gates run fresh on the release commit; the [gate list](RELEASE.md) names them for the scope so far. On the branch so far: quick `20261219T064714Z-75a79a06` of the analysis agent on `dbb0716` with a fresh status folder, read by the lead developer: exit code 0, `overall: passed`, 15 areas executed, none reused; all six short fuzz areas searched after initialization without a finding, which is not a correctness proof. The adopted commit `5c01daf` has the same tree as `dbb0716`, so this quick counts for it as reused, not as executed. For `b45311d` it counts in 14 of its 15 areas: the inputs of `contracts` include `docs/*.md`, and `docs/SESSION-HANDOFF.md` changed, so `contracts` runs again. The three retention tests stand as passed in its all-feature log ([excerpt with the checksum of the complete log](evidence-2026-12-19/retpre1/test-all-retention-excerpt.txt)). A separate run with the `memory` feature alone on `b45311d` passed 24 tests with 1 ignored, including the three ([log](evidence-2026-12-19/retpre1/memory-feature-tests.log)). No deep check has run for 0.6.25; because `src/memory.rs` changes, the candidate deep runs are assessed when the content is fixed.
 
 ## Known limits
 
 - **One host.** All tests run on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
 - **The terminal page is not checked in a browser** (blocking gate of 0.6.20 and 0.6.22).
 - **Independent review** stands at 0 of 50.
+- **Miri does not cover the unsafe code of the PDF backend.** The quick report lists three gaps: `crates/airust-pdf-backend/src/document.rs`, `ffi.rs` and `rendering/text_rasterizer.rs` are not covered by any Miri group. This is the named boundary `PDFMIRI1`, not a new gap.

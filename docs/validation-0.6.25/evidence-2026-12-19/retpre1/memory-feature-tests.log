@@ -1,0 +1,126 @@
+2026-12-19T10:58:21+01:00
+commit=b45311d489e214c813ee0815654712be0d9bcf1d
+cwd=<tmp>/reldoc25-run
+CARGO_TARGET_DIR=<tmp>/target-reldoc25
+load=1.66 3.16 4.22
+rustc=rustc 1.100.1 (20ddd0171 2026-11-25)
+691dd8aca30a6c7aa1ff3ed6e01d9e0dc873a808100ba404b65c5fd1ac4691e6  src/memory.rs
+0e1eca253160f109eca7be6a0ce3ca4e43f317ef7dd21efef2818abf0703e7d9  tests/memory.rs
+nice -n 19 cargo test --offline --locked --no-default-features --features memory --test memory
+   Compiling proc-macro2 v1.0.107
+   Compiling unicode-ident v1.0.27
+   Compiling quote v1.0.47
+   Compiling version_check v0.9.5
+   Compiling autocfg v1.5.1
+   Compiling cfg-if v1.0.5
+   Compiling serde_core v1.0.229
+   Compiling libc v0.2.191
+   Compiling num-traits v0.2.19
+   Compiling syn v3.0.10
+   Compiling serde v1.0.229
+   Compiling memchr v2.8.3
+   Compiling num-integer v0.1.47
+   Compiling generic-array v0.14.7
+   Compiling zmij v1.0.23
+   Compiling syn v2.0.119
+   Compiling typenum v1.20.1
+   Compiling once_cell v1.21.4
+   Compiling zerocopy v0.8.63
+   Compiling getrandom v0.3.4
+   Compiling serde_json v1.0.154
+   Compiling regex-syntax v0.8.12
+   Compiling serde_derive v1.0.229
+   Compiling aho-corasick v1.1.5
+   Compiling num-bigint v0.4.8
+   Compiling ahash v0.8.12
+   Compiling ref-cast v1.0.27
+   Compiling parking_lot_core v0.9.12
+   Compiling itoa v1.0.19
+   Compiling num-rational v0.4.2
+   Compiling regex-automata v0.4.19
+   Compiling ref-cast-impl v1.0.27
+   Compiling num-iter v0.1.46
+   Compiling num-complex v0.4.6
+   Compiling smallvec v1.16.5
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling num v0.4.3
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling heck v0.5.0
+   Compiling jsonschema-value v0.62.0
+   Compiling equivalent v1.0.3
+   Compiling rustix v1.1.6
+   Compiling unicode-general-category v1.1.0
+   Compiling borrow-or-share v0.2.4
+   Compiling foldhash v0.2.0
+   Compiling allocator-api2 v0.2.21
+   Compiling thiserror v1.0.69
+   Compiling bit-vec v0.8.0
+   Compiling getrandom v0.4.3
+   Compiling bit-set v0.8.0
+   Compiling hashbrown v0.17.1
+   Compiling fluent-uri v0.4.1
+   Compiling strum_macros v0.28.0
+   Compiling regex v1.13.2
+   Compiling digest v0.10.7
+   Compiling fraction v0.17.0
+   Compiling parking_lot v0.12.5
+   Compiling thiserror-impl v1.0.69
+   Compiling bytecount v0.6.9
+   Compiling tinyvec v1.13.3
+   Compiling bitflags v2.13.2
+   Compiling percent-encoding v2.3.2
+   Compiling num-cmp v0.1.0
+   Compiling airust v0.6.12 (<tmp>/reldoc25-run)
+   Compiling micromap v0.3.0
+   Compiling outref v0.5.2
+   Compiling vsimd v0.8.0
+   Compiling cpufeatures v0.2.17
+   Compiling linux-raw-sys v0.12.1
+   Compiling strum v0.28.0
+   Compiling referencing v0.62.0
+   Compiling sha2 v0.10.9
+   Compiling uuid-simd v0.8.0
+   Compiling unicode-normalization v0.1.26
+   Compiling fancy-regex v0.20.2
+   Compiling email_address v0.2.10
+   Compiling jsonschema-regex v0.62.0
+   Compiling strsim v0.10.0
+   Compiling data-encoding v2.11.1
+   Compiling fastrand v2.5.0
+   Compiling tempfile v3.27.0
+   Compiling jsonschema v0.62.0
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.34s
+     Running tests/memory.rs (<tmp>/target-reldoc25/debug/build/airust/94f7f07adedaef99/out/memory-94f7f07adedaef99)
+
+running 25 tests
+test a_memory_store_can_be_shared_between_threads ... ok
+test forgetting_the_superseding_record_clears_its_marker ... ok
+test m2_reject_stores_nothing_and_supersede_keeps_history ... ok
+test a_marker_moves_to_the_latest_record_written_later_that_conflicts ... ok
+test the_default_snapshot_limit_admits_100000_memory4_records_and_refuses_150000 ... ignored, heavy: about 30 s in a debug build; run with --ignored in a heavy group
+test memory_snapshots_keep_metadata_floats_bit_for_bit ... ok
+test m4_corrupted_or_oversized_snapshots_and_limits_are_rejected ... ok
+test retention_can_use_the_last_two_revisions ... ok
+test retention_mixed_snapshot_oracle ... ok
+test restoring_keeps_a_marker_whose_superseding_record_is_gone ... ok
+test only_supersede_older_moves_a_marker ... ok
+test rewriting_the_superseding_record_keeps_a_marker_only_while_it_conflicts ... ok
+test retention_of_the_superseding_record_clears_its_marker ... ok
+test the_tracked_id_limit_rejects_a_new_record_until_forgotten_ids_are_purged ... ok
+test retention_exhaustion_leaves_the_store_unchanged ... ok
+test snapshots_restore_under_the_limits_the_caller_declares ... ok
+test restore_requires_exact_live_ids_before_enforcing_record_limits ... ok
+test an_oversized_inner_snapshot_reports_the_snapshot_limit_not_a_version_error ... ok
+test fuzz_campaign_inputs_preserve_invariants ... ok
+test m2_seeded_conflicts_are_all_reported_without_false_positives ... ok
+test m4_random_operation_sequences_preserve_invariants_and_json_round_trips ... ok
+test m3_changed_and_removed_sources_are_all_detected_without_false_stale ... ok
+test snapshots_written_within_a_limit_equal_to_json_and_restore_under_that_limit ... ok
+test m1_retention_never_loses_records_silently_and_dry_run_changes_nothing ... ok
+test a_rolling_store_stays_bounded_when_forgotten_ids_are_purged ... ok
+
+test result: ok. 24 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 5.43s
+
+exit_code=0

@@ -1,3 +1,4 @@
+# added 2026-12-19 from verify.sh:58-61 of the hand-over (SHA-256 daeabf66…, listed in original-files.sha256): MIRIFLAGS='-Zmiri-tree-borrows -Zmiri-no-extra-rounding-error' CARGO_TARGET_DIR=<repo>/local-lab/opt-RETPRE1/target-miri timeout --kill-after=15s 180s cargo +nightly miri test --locked --no-default-features --features memory --test memory retention_exhaustion_leaves_the_store_unchanged -- --exact --test-threads=1
 2026-12-19T07:46:50+01:00
 cwd=<repo>/local-lab/wt-RETPRE1
 CARGO_TARGET_DIR=<repo>/local-lab/opt-RETPRE1/target-miri
