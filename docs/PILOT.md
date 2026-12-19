@@ -4,7 +4,7 @@ The reference example imports a chosen Markdown directory into an immutable loca
 
 ## Run the pilot
 
-Build with Rust 1.89 or newer. `mcp` is sufficient for lexical search and all capture commands. `pilot` additionally compiles the explicit HTTP embedding profiles; the default library still has no HTTP, database or model dependency.
+Run the pilot from a checkout of exactly the AIRust version you use, for example `git clone --branch v<version> https://github.com/LEVOGNE/airust` for a published `<version>`; `scripts/pilot_dataset.py` comes from the same checkout. Build with Rust 1.89 or newer. `mcp` is sufficient for lexical search and all capture commands. `pilot` additionally compiles the explicit HTTP embedding profiles; the default library still has no HTTP, database or model dependency.
 
 ```bash
 export CARGO_TARGET_DIR=/tmp/airust-pilot-build
