@@ -16,11 +16,11 @@ Keep raw command output, elapsed-time observations and observed errors, includin
 
 Use a clean supported environment with the declared Rust prerequisite. Start the 15-minute clock when the participant starts reading the installation/example instructions. Record whether Rust and network/registry access were already available; record toolchain installation separately if necessary. Stop only after a real query returns the expected original record. Record help, undocumented changes and source edits. Success requires no manual source correction and elapsed time at most 15 minutes. An author-driven smoke test is useful engineering evidence but does not pass this independent gate.
 
-Create a normal Cargo binary and select the newest published release explicitly (0.6.12 when this was written; check [crates.io](https://crates.io/crates/airust)). The [quickstart](QUICKSTART.md) is the documented path under test:
+Create a normal Cargo binary and select the newest version listed on [crates.io](https://crates.io/crates/airust) explicitly, and follow the guides of the tag of that version (`v<version>`), not those of a working branch. The [quickstart](QUICKSTART.md) is the documented path under test; the [G1 participant page](INDEPENDENT-G1-HANDOVER.md) is what the participant receives. With `<version>` standing for that version:
 
 ```toml
 [dependencies]
-airust = { version = "=0.6.12", default-features = false }
+airust = { version = "=<version>", default-features = false }
 ```
 
 The minimal program uses no server, MCP or model:

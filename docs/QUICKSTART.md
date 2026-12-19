@@ -2,7 +2,7 @@
 
 This guide goes from an empty directory to a searched record, a returned source passage and an optional MCP connection. Steps 1 to 4 need Rust 1.89 or newer and nothing else: no model, server, database or network service.
 
-Every Rust example on this page is compiled and run by `cargo test --all-features`. Where a step names an example program, the repository checks run it.
+Every Rust example on this page is compiled and run by `cargo test --all-features`, and before a release also with only the `documents` feature (`cargo test --doc --no-default-features --features documents`, with the current and the minimum Rust). The same calls as steps 2 and 3 run without any feature in the README example. Where a step names an example program, the repository checks run it.
 
 ## 1. Install
 
@@ -137,7 +137,7 @@ airust-mcp --knowledge /absolute/path/knowledge.json
 
 The server speaks MCP over standard input and output, opens no port and offers five read-only tools. The connected client can read every loaded record, and returned text is untrusted content. The repository tests drive the real executable over stdio (`tests/mcp_cli.rs`). [Client configuration, schemas and limits](MCP.md), [trust boundary](MCP-SECURITY.md).
 
-**Local model.** The reference application can add vectors from an embedding service that already runs on the loopback interface, and a local ONNX reranker. Follow the [pilot guide](PILOT.md) and [local reranking](LOCAL-RERANKING.md). You select the service and supply the model files; AIRust starts no service and never downloads a model during a build or a test.
+**Local model.** The reference application can add vectors from an embedding service that already runs on the loopback interface, and a local ONNX reranker. Follow the [pilot guide](PILOT.md) and [local reranking](LOCAL-RERANKING.md). You select the service and supply the model files; AIRust starts no service and never downloads a model during a build or a test. This step has no automatically tested example on this page; the model-backed checks are described in [local reranking](LOCAL-RERANKING.md).
 
 ## Where to go next
 

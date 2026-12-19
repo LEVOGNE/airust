@@ -131,13 +131,21 @@
       "configs": {"default": {"commands": [["bash", "test.sh"]], "timeout_seconds": 10800, "estimate_seconds": 3600}}
     },
     {
+      "id": "doctest-quickstart",
+      "purpose": "Quickstart doctests with exactly the documents feature that the quickstart installs; src/lib.rs compiles them only with that feature.",
+      "kind": "test",
+      "profiles": ["full"],
+      "inputs": ["@toolchain", "@crate", "docs/*.md"],
+      "configs": {"default": {"commands": [["cargo", "test", "--doc", "--no-default-features", "--features", "documents", "--locked"]], "timeout_seconds": 1800, "estimate_seconds": 120}}
+    },
+    {
       "id": "msrv",
-      "purpose": "Minimum supported Rust 1.89 with the CI feature list; Rust 1.92 for native local models.",
+      "purpose": "Minimum supported Rust 1.89 with the CI feature list, the doctests without features (README example) and with documents (quickstart blocks); Rust 1.92 for native local models.",
       "kind": "check",
       "toolchain": "1.89.0",
       "profiles": ["full"],
       "inputs": ["@toolchain", "@crate"],
-      "configs": {"default": {"commands": [["cargo", "+1.89.0", "check", "--all-targets", "--features", "web,bots,async,colors,plotting,embeddings,hybrid,graph,context-assembly,provenance,cache,hnsw,versioning,quality,reranking,advanced-search,storage,sqlite-storage,retrieval,snapshots,execution,shared-index,adaptive,feedback,learned-ranking,reasoning,quality-gates,evidence-freshness,memory,rank-explanations,training-pipeline,disk-index,documents,mcp,pilot", "--locked"], ["cargo", "+1.92.0", "check", "--all-features", "--all-targets", "--locked"]], "timeout_seconds": 3600, "estimate_seconds": 600}}
+      "configs": {"default": {"commands": [["cargo", "+1.89.0", "check", "--all-targets", "--features", "web,bots,async,colors,plotting,embeddings,hybrid,graph,context-assembly,provenance,cache,hnsw,versioning,quality,reranking,advanced-search,storage,sqlite-storage,retrieval,snapshots,execution,shared-index,adaptive,feedback,learned-ranking,reasoning,quality-gates,evidence-freshness,memory,rank-explanations,training-pipeline,disk-index,documents,mcp,pilot", "--locked"], ["cargo", "+1.92.0", "check", "--all-features", "--all-targets", "--locked"], ["cargo", "+1.89.0", "test", "--doc", "--no-default-features", "--locked"], ["cargo", "+1.89.0", "test", "--doc", "--no-default-features", "--features", "documents", "--locked"]], "timeout_seconds": 3600, "estimate_seconds": 600}}
     },
     {
       "id": "pdf-backend-full",
