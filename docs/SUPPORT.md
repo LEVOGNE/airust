@@ -6,7 +6,7 @@ AIRust keeps a small default lexical library and explicit optional capabilities.
 
 | Platform | Automated scope |
 | --- | --- |
-| Linux on GitHub-hosted `ubuntu-latest` | Default/all-feature tests, strict Clippy/docs, isolated features, Rust 1.89 provider-neutral checks, Rust 1.92 all-target checks and packaging. |
+| Linux on GitHub-hosted `ubuntu-latest` | Default/all-feature tests, strict Clippy/docs, isolated features, Rust 1.89 provider-neutral checks, Rust 1.92 all-target checks, packaging and a shortened native process-worker soak with the pinned model and ONNX Runtime. |
 | macOS on GitHub-hosted `macos-15` (ARM64) | Core, MCP, persistence, reference CLI/stdio, complete feature checks, strict Clippy/docs and packaging. |
 | Local macOS ARM64 reference host (until 2026-11-28) | Explicit model-backed reference evaluation with recorded hardware, runtime, assets, raw results and process RSS. The size and latency figures of the releases up to 0.6.4 and the macOS size figure in the README come from this host. |
 | Local Linux x86_64 host (since 2026-11-28) | The resource-aware test control: quick suite, fuzzing, Miri and the checks listed in the [0.6.5 validation record](validation-0.6.5/README.md). No model-backed run has been made on this host. The measurements of 0.6.6 and later were made here, each with its host and load named in the validation record of its version: for example the `remember` latency of [0.6.10](validation-0.6.10/README.md) and the web binary size and idle memory since [0.6.11](validation-0.6.11/README.md). |

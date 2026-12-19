@@ -4,16 +4,16 @@
   "platforms": [
     {
       "platform": "Linux GitHub-hosted ubuntu-latest",
-      "scope": "Default/all-feature tests, MSRV checks, packaging and owned PDF backend regressions",
-      "ci_job": "checks, minimum-rust, local-embedding-rust, pdf-backend"
+      "scope": "Default/all-feature tests, MSRV checks, packaging, owned PDF backend regressions and a shortened native process-worker soak",
+      "ci_job": "checks, minimum-rust, local-embedding-rust, pdf-backend, native-worker-linux"
     },
     {
-      "platform": "macOS GitHub-hosted macos-latest",
+      "platform": "macOS GitHub-hosted macos-15 (ARM64)",
       "scope": "Core, MCP, persistence, reference CLI/stdio and full feature checks",
       "ci_job": "macos-checks"
     },
     {
-      "platform": "macOS ARM64 local host",
+      "platform": "macOS ARM64 local reference host (until 2026-11-28)",
       "scope": "Explicit frozen reference comparison with BGE-M3 and verified MiniLMv2 assets",
       "evidence": "measurements/reference-v1/README.md"
     },
