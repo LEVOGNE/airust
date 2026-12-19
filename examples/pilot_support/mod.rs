@@ -1,7 +1,7 @@
 //! Explicit local case collection. Caller declarations never become verified
 //! traffic or independent judgments merely because their source spans validate.
 use crate::reference_support::{
-    bounded_read, encode_bounded, sha256, Result, Workspace, MAX_JSON, RECIPE,
+    bounded_read, create_new_directory, encode_bounded, sha256, Result, Workspace, MAX_JSON, RECIPE,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -359,7 +359,7 @@ impl PilotCase {
 
 pub fn init(input: &Path, output: &Path, collection: &str) -> Result<Value> {
     let workspace = Workspace::import(input, collection)?;
-    fs::create_dir(output)?;
+    create_new_directory(output)?;
     workspace.save(&output.join("workspace"))?;
     fs::create_dir(output.join("cases"))?;
     fs::create_dir(output.join("reviewed"))?;

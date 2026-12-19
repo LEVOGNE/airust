@@ -53,6 +53,16 @@ pub fn encode_bounded(value: &impl Serialize, maximum: usize) -> Result<Vec<u8>>
     Ok(output.bytes)
 }
 
+pub fn create_new_directory(directory: &Path) -> Result<()> {
+    fs::create_dir(directory).map_err(|error| -> Box<dyn Error> {
+        if error.kind() == std::io::ErrorKind::AlreadyExists {
+            format!("{} already exists; choose a new path", directory.display()).into()
+        } else {
+            format!("cannot create {}: {error}", directory.display()).into()
+        }
+    })
+}
+
 pub fn bounded_read(path: &Path, limit: usize) -> Result<Vec<u8>> {
     if !fs::symlink_metadata(path)?.file_type().is_file() {
         return Err("expected a regular, non-symlink file".into());
@@ -356,7 +366,7 @@ impl Workspace {
             },
             MAX_JSON,
         )?;
-        fs::create_dir(directory)?;
+        create_new_directory(directory)?;
         let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
         temporary.write_all(&bytes)?;
         temporary.as_file().sync_all()?;
@@ -365,10 +375,22 @@ impl Workspace {
     }
 
     pub fn load(directory: &Path) -> Result<Self> {
-        if !fs::symlink_metadata(directory)?.is_dir() {
+        let metadata = fs::symlink_metadata(directory)
+            .map_err(|error| format!("cannot open workspace {}: {error}", directory.display()))?;
+        if !metadata.is_dir() {
             return Err("workspace must be a non-symlink directory".into());
         }
-        let bytes = bounded_read(&directory.join("workspace.json"), MAX_JSON)?;
+        let file = directory.join("workspace.json");
+        if fs::symlink_metadata(&file)
+            .is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound)
+        {
+            return Err(format!(
+                "{} holds no workspace.json; it is not a complete workspace",
+                directory.display()
+            )
+            .into());
+        }
+        let bytes = bounded_read(&file, MAX_JSON)?;
         let envelope: Envelope = serde_json::from_slice(&bytes)?;
         if sha256(envelope.payload.as_bytes()) != envelope.payload_sha256 {
             return Err("workspace checksum mismatch".into());

@@ -58,6 +58,18 @@ class ReferenceWorkflowTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, '')
 
+    def test_existing_destination_and_missing_workspace_name_the_path(self):
+        result = self.run_cli('build', self.sources, self.workspace, 'manuals', check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, '')
+        self.assertEqual(result.stderr, f'Error: {self.workspace} already exists; choose a new path\n')
+        empty = self.root / 'interrupted'
+        empty.mkdir()
+        result = self.run_cli('query', empty, 'Rust', check=False)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stdout, '')
+        self.assertEqual(result.stderr, f'Error: {empty} holds no workspace.json; it is not a complete workspace\n')
+
     def test_rehashed_envelope_cannot_restore_stale_document_identity(self):
         path = self.workspace / 'workspace.json'
         envelope = json.loads(path.read_text())

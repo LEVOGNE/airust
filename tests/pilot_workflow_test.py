@@ -114,6 +114,10 @@ class PilotWorkflowTests(unittest.TestCase):
             self.run_cli('pilot', 'export', self.pilot, self.pilot / 'cases', self.root / 'invalid-export', check=False)
             self.assertFalse((self.root / 'invalid-export').exists())
 
+    def test_pilot_init_into_an_existing_path_names_it(self):
+        result = self.run_cli('pilot', 'init', self.sources, self.pilot, 'manuals', check=False)
+        self.assertEqual(result.stderr, f'Error: {self.pilot} already exists; choose a new path\n')
+
     def test_duplicate_symlink_and_existing_destinations_preserve_data(self):
         path = self.capture()
         original = path.read_bytes()
