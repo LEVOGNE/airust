@@ -83,10 +83,12 @@ Versions 0.6.4 and 0.6.5 kept a marker when its superseding record was removed o
 - **Every removal** is listed in the `RetentionReport` with reason `Age` or `Capacity`, and is recorded as a versioned deletion with change reason `retention`.
 - **`dry_run`** reports the same list and changes nothing.
 - **Removed IDs stay tracked.** A removed or forgotten record keeps a deletion head in the versioned index, so a store that keeps receiving new IDs grows in tracked IDs and in snapshot size even when retention holds the number of records constant. `purge_forgotten(through)` releases the IDs deleted up to revision `through`; `with_tracked_id_limit(n)` makes `remember` fail with `MemoryError::Limit("tracked IDs")` for a new ID beyond `n`, without changing the store. Both follow the rules in [versioning](VERSIONING.md#bounding-tracked-ids): a purged ID can be created again with `ExpectedRevision::Absent`, a stale `Exact` revision still conflicts, the most recent change is always kept, and the limit is not part of a snapshot. Neither runs by itself.
+- **ID maintenance.** After a successful retention pass or a batch of `forget` calls, purge only if you no longer need deletion heads outside the retained journal. Use `memory.versioned().safe_purge_horizon()`, which returns the revision before the oldest journal entry or the current revision when the journal is empty. If it returns `None`, skip the purge. Use an earlier revision when delayed writers may still need the deletion head to prevent accidental recreation. Purging through this horizon keeps all journal revisions and all live records. The latest change is always kept.
+- **Recovery after purge.** Purged deletion heads and their metadata are absent from later snapshots. Their revisions are unavailable from that store, and `ExpectedRevision::Absent` can create those IDs again. Keep older snapshots or a separate audit log if you need to recover or trace purged deletions. Reapply the tracked-ID limit after restore.
 
 ```rust
 use airust::{KnowledgeEntry, memory::{MemoryStore, RetentionPolicy},
-    versioning::{ChangeMetadata, ExpectedRevision, Revision}};
+    versioning::{ChangeMetadata, ExpectedRevision}};
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
 let mut memory = MemoryStore::new().with_tracked_id_limit(10_000);
 for (now, id) in ["a", "b", "c"].into_iter().enumerate() {
@@ -95,8 +97,9 @@ for (now, id) in ["a", "b", "c"].into_iter().enumerate() {
 }
 memory.apply_retention(&RetentionPolicy { max_records: Some(1), max_age_seconds: None }, 10, false)?;
 assert_eq!((memory.len(), memory.versioned().tracked_ids()), (1, 3));
-let through = Revision::new(memory.versioned().sequence())?;
-assert_eq!(memory.purge_forgotten(through), 1);
+let purged = memory.versioned().safe_purge_horizon()
+    .map_or(0, |through| memory.purge_forgotten(through));
+assert_eq!(purged, 1);
 // The removal of "b" was the latest change, so its head stays until the next write.
 assert_eq!(memory.versioned().tracked_ids(), 2);
 # Ok(()) }
@@ -117,9 +120,24 @@ Staleness is reported, never repaired. A matching version label is the caller's 
 
 ## Persistence and bounds
 
-`to_json` and `from_json` / `from_json_with_limit` (64 MiB default) store format 1, which embeds the versioned snapshot plus provenance, claims, times, pins, supersession markers, the policy and the single-valued predicates.
+Pair a bounded export with the default import when saving a store for restart. Both operations then use the same 64 MiB byte budget:
 
-`airust::memory::MemoryStore::to_json_with_limit(max_bytes)` (since 0.6.10) writes the same format 1 as `to_json`, but at most `max_bytes` bytes; otherwise it fails with `MemoryError::Limit("snapshot bytes")` without output. The embedded versioned snapshot is written first under the same limit, so an oversized history fails before the outer snapshot is built. The byte limit is never the reason why `from_json_with_limits(snapshot, max_bytes, limits)` refuses a snapshot written with the same `max_bytes` (the record limits in `limits` still apply). A store restored with `from_json` should save with `to_json_with_limit(MemoryStore::DEFAULT_SNAPSHOT_BYTES)`, which is 64 MiB, the limit `from_json` applies. The written buffers stay proportional to `max_bytes`; building the outer snapshot also copies the record metadata, as `to_json` does, so peak memory still grows with the number of records when the versioned part fits but the metadata does not.
+```rust
+use airust::memory::MemoryStore;
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
+# use airust::{KnowledgeEntry, versioning::{ChangeMetadata, ExpectedRevision}};
+# let mut memory = MemoryStore::new();
+# memory.remember(KnowledgeEntry::new("note", "A note."), vec![], vec![],
+#     ExpectedRevision::Absent, ChangeMetadata::default(), 0)?;
+let snapshot = memory.to_json_with_limit(MemoryStore::DEFAULT_SNAPSHOT_BYTES)?;
+let restored = MemoryStore::from_json(&snapshot)?;
+# assert_eq!(restored.versioned().index().get("note").unwrap().text, "A note.");
+# Ok(()) }
+```
+
+The format 1 snapshot embeds the versioned snapshot plus provenance, claims, times, pins, supersession markers, the policy and the single-valued predicates. `to_json_with_limit(max_bytes)` (since 0.6.10) returns `MemoryError::Limit("snapshot bytes")` without output if the snapshot exceeds the limit. The embedded versioned snapshot is written under the same limit before building the outer snapshot. The serialized buffers are bounded by `max_bytes`, and the outer serializer borrows the record metadata.
+
+A snapshot successfully written by `to_json_with_limit(max_bytes)` is never rejected because of the byte budget by `from_json_with_limit` or `from_json_with_limits` when called with the same `max_bytes`. Keep any custom `MemoryLimits` in the application and pass them again to `from_json_with_limits`. They are not written to the snapshot. Record and metadata validation still applies even when the byte budget is sufficient.
 
 Import validates all of the following and rejects unknown fields:
 
@@ -133,15 +151,15 @@ Import does not change supersession markers; see [their lifetime](#lifetime-of-a
 
 `MemoryLimits` bounds records (default 1,000,000), provenance items per record, claims per record and single-valued predicates. These bound the representation, not exact RAM use. All operations are synchronous.
 
-The limits are not stored in the snapshot. `from_json` and `from_json_with_limit` validate against the default limits and return a store with the default limits. A store that was configured with `with_limits` is restored with `from_json_with_limits(input, max_bytes, limits)`: the snapshot is validated against the supplied limits and the restored store keeps them. A snapshot written under raised limits is rejected by the default-limit functions and stays readable through this one.
+`from_json` and `from_json_with_limit` validate against the default `MemoryLimits` and return a store with those limits. The default-limit import functions reject snapshots whose contents exceed the default record or per-record limits, including provenance and claims, or the default single-valued predicate limit. Configuring higher limits when building the store does not by itself cause rejection. A valid snapshot that exceeds the default limits remains readable through `from_json_with_limits(input, max_bytes, limits)` with sufficient limits and byte budget. The restored store keeps the supplied limits.
 
-**Snapshot size against the default import limit.** `to_json` checks no size, while `from_json` and `from_json_with_limit` without a raised limit accept at most 64 MiB. A store reaches that long before its default record limit of 1,000,000. Measured on 0.6.9 with records of about 50 characters of text, one source and four claims:
+**Snapshot size against the default import limit.** `to_json` exports without a byte limit. The default `from_json` accepts at most 64 MiB. A store reaches that long before its default record limit of 1,000,000. Measured on 0.6.9 with records of about 50 characters of text, one source and four claims:
 
 - **Per record:** about 660 bytes in the memory snapshot; 64 MiB were exceeded between 100,000 and 150,000 such records (by extrapolation at about 101,000).
 - **Per removed ID that was not purged:** about 165 bytes. 400,000 written IDs held at 1,000 records by retention came to 63.4 MiB, just below the limit; with `purge_forgotten` after each retention pass the snapshot stayed at 0.8 MiB.
 - **Nothing is lost:** with a sufficient limit every such snapshot loaded and serialized again byte for byte.
 
-These figures belong to that record shape; longer text, more claims or more provenance make records larger. A store that may grow past the default should restore with a limit sized for its data through `from_json_with_limit` or `from_json_with_limits`, save with `to_json_with_limit` and the limit the restart uses, and after each retention pass purge through the safe horizon: `if let Some(through) = memory.versioned().safe_purge_horizon() { memory.purge_forgotten(through); }`. This keeps every revision the history still shows; a purged record then behaves as if it had never existed ([versioning](VERSIONING.md#bounding-tracked-ids)). The measurement is in the [0.6.9 validation record](validation-0.6.9/README.md#snapshot-size-against-the-default-import-limits).
+These figures belong to that record shape. Longer text, more claims or more provenance make records larger. Use the same save and restore budget sized for your data, and apply the [ID maintenance policy](#retention) to limit growth from deleted IDs. The measurement is in the [0.6.9 validation record](validation-0.6.9/README.md#snapshot-size-against-the-default-import-limits).
 
 ## Scope
 
