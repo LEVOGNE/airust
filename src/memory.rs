@@ -568,11 +568,27 @@ impl MemoryStore {
             }
         }
         let kept_pinned = self.meta.values().filter(|meta| meta.pinned).count();
-        if !dry_run {
+        if !dry_run && !removed.is_empty() {
+            let change = ChangeMetadata::default().with_reason("retention")?;
+            for (id, _) in &removed {
+                let head = self
+                    .index
+                    .version(id)
+                    .ok_or(MemoryError::InvalidData("retention head"))?;
+                if head.is_deleted() {
+                    return Err(VersionError::AlreadyDeleted(id.clone()).into());
+                }
+            }
+            let count = u64::try_from(removed.len()).map_err(|_| VersionError::Exhausted)?;
+            self.index
+                .sequence()
+                .checked_add(count)
+                .ok_or(VersionError::Exhausted)?;
+
             let mut marked = BTreeSet::new();
             let outcome = removed
                 .iter()
-                .try_for_each(|(id, _)| self.retire(id, &mut marked));
+                .try_for_each(|(id, _)| self.retire(id, change.clone(), &mut marked));
             self.settle(marked);
             outcome?;
         }
@@ -870,16 +886,18 @@ impl MemoryStore {
         }
     }
 
-    fn retire(&mut self, id: &str, marked: &mut BTreeSet<String>) -> Result<(), MemoryError> {
+    fn retire(
+        &mut self,
+        id: &str,
+        change: ChangeMetadata,
+        marked: &mut BTreeSet<String>,
+    ) -> Result<(), MemoryError> {
         let current = self
             .index
             .revision(id)
             .ok_or(MemoryError::InvalidData("retention head"))?;
-        self.index.delete(
-            id,
-            ExpectedRevision::Exact(current),
-            ChangeMetadata::default().with_reason("retention")?,
-        )?;
+        self.index
+            .delete(id, ExpectedRevision::Exact(current), change)?;
         marked.append(&mut self.release(id));
         Ok(())
     }

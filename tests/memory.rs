@@ -40,6 +40,26 @@ impl Fixture {
             .unwrap();
     }
 
+    fn retention_near_exhaustion(sequence: u64) -> MemoryStore {
+        let mut store = MemoryStore::new().with_history_limit(0);
+        Self::remember(&mut store, "a", vec![], vec![], 0);
+        Self::remember(&mut store, "b", vec![], vec![], 1);
+        let mut snapshot: serde_json::Value =
+            serde_json::from_str(&store.to_json().unwrap()).unwrap();
+        let mut versioned: serde_json::Value =
+            serde_json::from_str(snapshot["versioned"].as_str().unwrap()).unwrap();
+        versioned["sequence"] = serde_json::json!(sequence);
+        let last = versioned["versions"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|head| head["id"] == "b")
+            .unwrap();
+        last["version"]["revision"] = serde_json::json!(sequence);
+        snapshot["versioned"] = serde_json::Value::String(versioned.to_string());
+        MemoryStore::from_json(&snapshot.to_string()).unwrap()
+    }
+
     fn superseding() -> MemoryStore {
         MemoryStore::new()
             .with_policy(ConflictPolicy::SupersedeOlder)
@@ -143,6 +163,90 @@ fn m1_retention_never_loses_records_silently_and_dry_run_changes_nothing() {
         let id = format!("r{i:05}");
         assert!(removed.contains(&id) != store.versioned().index().get(&id).is_some());
     }
+}
+
+#[test]
+fn retention_exhaustion_leaves_the_store_unchanged() {
+    let mut store = Fixture::retention_near_exhaustion(u64::MAX - 1);
+    let policy = RetentionPolicy {
+        max_records: Some(0),
+        max_age_seconds: None,
+    };
+    let before = store.to_json().unwrap();
+    let dry = store.apply_retention(&policy, 2, true).unwrap();
+    assert_eq!(
+        dry.removed,
+        [
+            ("a".to_owned(), RetentionReason::Capacity),
+            ("b".to_owned(), RetentionReason::Capacity),
+        ]
+    );
+    assert_eq!(store.to_json().unwrap(), before);
+    assert!(matches!(
+        store.apply_retention(&policy, 2, false),
+        Err(MemoryError::Version(VersionError::Exhausted))
+    ));
+    assert_eq!(store.to_json().unwrap(), before);
+    assert_eq!(store.len(), 2);
+}
+
+#[test]
+fn retention_can_use_the_last_two_revisions() {
+    let mut store = Fixture::retention_near_exhaustion(u64::MAX - 2);
+    let policy = RetentionPolicy {
+        max_records: Some(0),
+        max_age_seconds: None,
+    };
+    let report = store.apply_retention(&policy, 2, false).unwrap();
+    assert_eq!(
+        report.removed,
+        [
+            ("a".to_owned(), RetentionReason::Capacity),
+            ("b".to_owned(), RetentionReason::Capacity),
+        ]
+    );
+    assert!(store.is_empty());
+    assert_eq!(store.versioned().sequence(), u64::MAX);
+    assert_eq!(store.versioned().revision("a").unwrap().get(), u64::MAX - 1);
+    assert_eq!(store.versioned().revision("b").unwrap().get(), u64::MAX);
+    for id in ["a", "b"] {
+        let head = store.versioned().version(id).unwrap();
+        assert!(head.is_deleted());
+        assert_eq!(head.change().reason(), Some("retention"));
+    }
+}
+
+#[test]
+fn retention_mixed_snapshot_oracle() {
+    let mut store = Fixture::superseding().with_history_limit(8);
+    Fixture::capital(&mut store, "pinned", "paris", 0);
+    store.pin("pinned", true).unwrap();
+    Fixture::capital(&mut store, "age", "lyon", 1);
+    Fixture::remember(&mut store, "cap-a", vec![], vec![], 11);
+    Fixture::remember(&mut store, "cap-b", vec![], vec![], 11);
+    assert_eq!(store.superseded_by("pinned"), Some("age"));
+
+    let policy = RetentionPolicy {
+        max_records: Some(2),
+        max_age_seconds: Some(5),
+    };
+    let before = store.to_json().unwrap();
+    let dry = store.apply_retention(&policy, 15, true).unwrap();
+    assert_eq!(store.to_json().unwrap(), before);
+    let report = store.apply_retention(&policy, 15, false).unwrap();
+    assert_eq!(report.removed, dry.removed);
+    assert_eq!(
+        report.removed,
+        [
+            ("age".to_owned(), RetentionReason::Age),
+            ("cap-a".to_owned(), RetentionReason::Capacity),
+        ]
+    );
+    assert_eq!(report.kept_pinned, 1);
+    assert_eq!(store.is_pinned("pinned"), Some(true));
+    assert_eq!(store.superseded_by("pinned"), None);
+    assert!(store.versioned().index().get("cap-b").is_some());
+    println!("RETPRE1_ORACLE {}", store.to_json().unwrap());
 }
 
 #[test]
