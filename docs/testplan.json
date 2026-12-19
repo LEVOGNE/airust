@@ -75,6 +75,15 @@
       "configs": {"default": {"commands": [["{python}", "-B", "tests/testctl_test.py"], ["{python}", "-B", "scripts/testctl.py", "plan", "--check"]], "timeout_seconds": 600, "estimate_seconds": 15}}
     },
     {
+      "id": "pilot-dataset",
+      "purpose": "Freeze and frozen-dataset check of the pilot dataset tool; needs no Cargo build.",
+      "kind": "check",
+      "toolchain": null,
+      "profiles": ["quick", "full"],
+      "inputs": ["scripts/pilot_dataset.py", "tests/pilot_freeze_test.py"],
+      "configs": {"default": {"commands": [["{python}", "-B", "tests/pilot_freeze_test.py"]], "timeout_seconds": 300, "estimate_seconds": 5}}
+    },
+    {
       "id": "pdf-backend",
       "purpose": "Maintained PDF backend 0.3.6 regressions (separate crate and lock).",
       "kind": "test",
