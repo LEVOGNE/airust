@@ -14,7 +14,7 @@ The intended user is a developer integrating document search into a desktop appl
 
 ## Run the complete example
 
-From this source checkout:
+The example is not part of the installed crate. Run it from a checkout of exactly the version you use, for example `git clone --branch v<version> https://github.com/LEVOGNE/airust` for a published `<version>`; a checkout of a working branch can describe an unpublished version. From that checkout:
 
 ```bash
 export AIRUST_DEMO_DIR="$(mktemp -d /tmp/airust-reference.XXXXXX)"
@@ -65,4 +65,4 @@ Warm retrieval timing excludes index construction. Native inference, externally 
 
 ## Work program
 
-The verified release baseline and its evidence remain in [the 0.5.2 closeout record](validation-0.5.2/closeout.json). Subsequent work is tracked in [WORK-PROGRAM.json](WORK-PROGRAM.json): freeze the dataset and policy, implement the complete example, evaluate profiles, simplify onboarding, isolate complex index internals, and document the platform and PDF maintenance contracts. Each stage has a separate local commit and validation record.
+Current work and its states are tracked in [WORK-PROGRAM-NEXT.json](WORK-PROGRAM-NEXT.json); the evidence of each version is in its validation record, `docs/validation-<version>/`. The original stages of this reference application (freeze the dataset and policy, implement the complete example, evaluate profiles, simplify onboarding, isolate complex index internals, document the platform and PDF maintenance contracts) are recorded in [WORK-PROGRAM.json](WORK-PROGRAM.json) and [the 0.5.2 closeout record](validation-0.5.2/closeout.json).

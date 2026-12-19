@@ -32,7 +32,7 @@ cargo test --locked --features memory --test memory
 
 ## Import a Markdown collection and connect MCP
 
-This complete source-checkout example builds a new workspace, queries it and exposes the saved collection through the existing read-only MCP transport:
+This complete source-checkout example (run it from a checkout of exactly the version you use, for example `git clone --branch v<version> https://github.com/LEVOGNE/airust`) builds a new workspace, queries it and exposes the saved collection through the existing read-only MCP transport:
 
 ```bash
 export AIRUST_DEMO_DIR="$(mktemp -d /tmp/airust-reference.XXXXXX)"
