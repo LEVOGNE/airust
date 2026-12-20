@@ -382,6 +382,36 @@ mod sqlite_tests {
     use airust::storage::sqlite::SqliteStore;
     use rusqlite::Connection;
     #[test]
+    fn a_store_file_written_by_0_6_11_reads_back_and_accepts_a_new_commit() {
+        let expected: serde_json::Value =
+            serde_json::from_str(include_str!("fixtures/compat-0.6.11/store-expected.json"))
+                .unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("store.sqlite");
+        std::fs::write(&path, include_bytes!("fixtures/compat-0.6.11/store.sqlite")).unwrap();
+        let mut reader = SqliteStore::open_read_only(&path, "compat-0.6.11").unwrap();
+        let (revision, entries) = read_snapshot(&mut reader, &SnapshotOptions::default())
+            .unwrap()
+            .into_parts();
+        drop(reader);
+        assert_eq!(
+            serde_json::to_value(&revision).unwrap(),
+            expected["revision"]
+        );
+        assert_eq!(serde_json::to_value(&entries).unwrap(), expected["entries"]);
+        let mut store = SqliteStore::open(&path, "compat-0.6.11").unwrap();
+        assert_eq!(store.revision().unwrap(), revision);
+        let next = store
+            .apply(&revision, &[put("new", "written by the current version")])
+            .unwrap();
+        assert_eq!(next.revision.generation(), revision.generation() + 1);
+        assert_eq!(
+            store.get(&next.revision, "new").unwrap().unwrap().text,
+            "written by the current version"
+        );
+        assert_eq!(store.get(&next.revision, "removed").unwrap(), None);
+    }
+    #[test]
     fn busy_timeout_beyond_the_sqlite_range_is_a_configuration_error() {
         use std::time::Duration;
         let dir = tempfile::tempdir().unwrap();
