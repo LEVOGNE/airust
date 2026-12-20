@@ -1348,3 +1348,43 @@ fn memory_snapshots_keep_metadata_floats_bit_for_bit() {
     }
     assert_eq!(restored.to_json().unwrap(), saved);
 }
+
+#[test]
+fn a_memory_snapshot_written_by_0_6_11_is_rewritten_byte_for_byte() {
+    let original = include_str!("fixtures/compat-0.6.11/memory-snapshot.json");
+    let exact = MemoryLimits {
+        max_records: 3,
+        max_provenance: 2,
+        max_claims: 2,
+        max_single_valued: 2,
+    };
+    for (label, store) in [
+        ("default limits", MemoryStore::from_json(original).unwrap()),
+        (
+            "limits at the stored content",
+            MemoryStore::from_json_with_limits(original, original.len(), exact).unwrap(),
+        ),
+    ] {
+        let rewritten = store.to_json().unwrap();
+        let first = original
+            .bytes()
+            .zip(rewritten.bytes())
+            .position(|(a, b)| a != b)
+            .unwrap_or(original.len().min(rewritten.len()));
+        assert!(
+            rewritten == original,
+            "{label}: first differing byte at {first}: {:?} != {:?}",
+            String::from_utf8_lossy(
+                &original.as_bytes()[first.min(original.len())..(first + 40).min(original.len())]
+            ),
+            String::from_utf8_lossy(
+                &rewritten.as_bytes()
+                    [first.min(rewritten.len())..(first + 40).min(rewritten.len())]
+            )
+        );
+        assert_eq!(store.policy(), ConflictPolicy::SupersedeOlder, "{label}");
+        assert_eq!(store.superseded_by("m1"), Some("m2"), "{label}");
+        assert_eq!(store.is_pinned("m3"), Some(true), "{label}");
+        assert_eq!(store.len(), 3, "{label}");
+    }
+}
