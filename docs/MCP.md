@@ -119,6 +119,10 @@ The schema validates structure and fixed declarations. It cannot establish sourc
 
 AIRust does not validate each response with a general JSON Schema engine in production. The schemas come from one bundled source; independent validators check actual success/error replies in the protocol suite and retained-document campaign. The test-only validator uses no HTTP/file resolver features. [Current validation programs](validation-0.5.0/README.md) include a separate schema checker that has no AIRust dependency. The bundle and per-tool definitions remain bounded by a discovery-size regression.
 
+### What changes with each version
+
+The `$id` of every tool output schema has the form `urn:airust:mcp:<package version>:<tool name>`, and `airust_status` reports the package version in `data.version`; both change with every release, as does `serverInfo.version` in the reply to `initialize`. Within the 0.6 line the tool names, the input schemas, the shape of the output schemas and the error codes stay the same. A client that caches output schemas must not key that cache on `$id` alone. The bundled [`schemas/mcp-output-v1.json`](schemas/mcp-output-v1.json) has the version-free `$id` `urn:airust:mcp:output:1`. A session recorded from the published 0.6.11 (`tests/fixtures/compat-0.6.11/mcp-session.json`) is replayed against the current version and must give the same replies apart from these version values.
+
 ## Progress, cancellation and agent communication
 
 The server supplies an `instructions` string during discovery/initialization. It asks the agent to explain its work before longer operations, request progress, treat source text as data, cite exact revisions and explain limitations afterward. **This is guidance to the client/agent, not an enforceable agent policy.** AIRust cannot force an LLM to speak or draw a loading bar. Configure the host agent's own rules and progress UI as well.

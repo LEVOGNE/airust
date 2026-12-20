@@ -41,7 +41,7 @@ A passing suite is evidence about these cases and platforms. It is not an indepe
 
 The [document contract](DOCUMENTS.md) specifies format version one, exact text/source identity, bounded JSON, snapshot retention and remaining trust/coverage boundaries. No authoritative application store or automatic legacy-knowledge migration is introduced.
 
-The [MCP API](MCP.md) is opt-in in the main crate. Its guarded stdio transport exposes only an explicitly loaded immutable collection and enforces configured frame/rate/request/worker/result bounds. The [security model](MCP-SECURITY.md) explains tested attacks, client-controlled agent narration, untrusted source content, payload-vs-RAM limits and the absence of remote/multi-tenant authorization. These are scoped tested protections, not a universal attack-resistance claim.
+The [MCP API](MCP.md) is opt-in in the main crate; [what changes with each version](MCP.md#what-changes-with-each-version) in its replies is listed there. Its guarded stdio transport exposes only an explicitly loaded immutable collection and enforces configured frame/rate/request/worker/result bounds. The [security model](MCP-SECURITY.md) explains tested attacks, client-controlled agent narration, untrusted source content, payload-vs-RAM limits and the absence of remote/multi-tenant authorization. These are scoped tested protections, not a universal attack-resistance claim.
 
 ## Earlier stability notes
 

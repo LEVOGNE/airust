@@ -1130,3 +1130,180 @@ fn knowledge_file_import_preserves_multibyte_text_and_file_byte_limits() {
         ));
     }
 }
+
+struct CompatSession;
+
+impl CompatSession {
+    const PLACEHOLDER: &'static str = "<version>";
+
+    fn schema_id(id: &str, tool: &str) -> Option<String> {
+        let version = id
+            .strip_prefix("urn:airust:mcp:")?
+            .strip_suffix(&format!(":{tool}"))?;
+        (!version.is_empty() && version.chars().all(|c| c.is_ascii_digit() || c == '.'))
+            .then(|| format!("urn:airust:mcp:{}:{tool}", Self::PLACEHOLDER))
+    }
+
+    fn versions(line: &str) -> Vec<String> {
+        let value: Value = serde_json::from_str(line).unwrap();
+        let mut found = Vec::new();
+        if let Some(version) = value["result"]["serverInfo"]["version"].as_str() {
+            found.push(version.to_owned());
+        }
+        for tool in value["result"]["tools"].as_array().into_iter().flatten() {
+            let id = tool["outputSchema"]["$id"].as_str().unwrap();
+            let name = tool["name"].as_str().unwrap();
+            let version = id
+                .strip_prefix("urn:airust:mcp:")
+                .and_then(|rest| rest.strip_suffix(&format!(":{name}")))
+                .unwrap();
+            found.push(version.to_owned());
+        }
+        if value["result"]["structuredContent"]["operation"] == "airust_status" {
+            found.push(
+                value["result"]["structuredContent"]["data"]["version"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned(),
+            );
+            let text: Value =
+                serde_json::from_str(value["result"]["content"][0]["text"].as_str().unwrap())
+                    .unwrap();
+            found.push(text["data"]["version"].as_str().unwrap().to_owned());
+        }
+        found
+    }
+
+    fn normalized(line: &str) -> Value {
+        let mut value: Value = serde_json::from_str(line).unwrap();
+        let Some(result) = value.get_mut("result") else {
+            return value;
+        };
+        if let Some(info) = result.get_mut("serverInfo") {
+            info["version"] = json!(Self::PLACEHOLDER);
+        }
+        if let Some(tools) = result.get_mut("tools").and_then(Value::as_array_mut) {
+            for tool in tools {
+                let name = tool["name"].as_str().unwrap_or_default().to_owned();
+                let id = tool["outputSchema"]["$id"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned();
+                if let Some(normalized) = Self::schema_id(&id, &name) {
+                    tool["outputSchema"]["$id"] = json!(normalized);
+                }
+            }
+        }
+        if result["structuredContent"]["operation"] == "airust_status" {
+            result["structuredContent"]["data"]["version"] = json!(Self::PLACEHOLDER);
+            let mut text: Value =
+                serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+            text["data"]["version"] = json!(Self::PLACEHOLDER);
+            result["content"][0]["text"] = text;
+        }
+        value
+    }
+
+    async fn run(lines: &[String]) -> (Vec<String>, String) {
+        let (client, stream) = tokio::io::duplex(256 * 1024);
+        let (reader, mut writer) = tokio::io::split(client);
+        let (r, w) = tokio::io::split(stream);
+        let task = tokio::spawn(server(McpLimits::default()).serve(r, w));
+        let mut reader = BufReader::new(reader);
+        let mut responses = Vec::new();
+        for line in lines {
+            if writer
+                .write_all(format!("{line}\n").as_bytes())
+                .await
+                .is_err()
+            {
+                break;
+            }
+            let expects_reply =
+                serde_json::from_str::<Value>(line).map_or(true, |value| value.get("id").is_some());
+            if expects_reply {
+                let mut reply = String::new();
+                match tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut reply))
+                    .await
+                {
+                    Ok(Ok(n)) if n > 0 => responses.push(reply.trim_end_matches('\n').to_owned()),
+                    _ => break,
+                }
+            }
+        }
+        let _ = writer.shutdown().await;
+        let mut rest = String::new();
+        while let Ok(Ok(n)) =
+            tokio::time::timeout(Duration::from_secs(2), reader.read_line(&mut rest)).await
+        {
+            if n == 0 {
+                break;
+            }
+            responses.push(rest.trim_end_matches('\n').to_owned());
+            rest.clear();
+        }
+        let end = match tokio::time::timeout(Duration::from_secs(5), task).await {
+            Ok(Ok(Ok(()))) => "ok".to_owned(),
+            Ok(Ok(Err(error))) => format!("error: {error}"),
+            Ok(Err(error)) => format!("join: {error}"),
+            Err(_) => "timeout".to_owned(),
+        };
+        (responses, end)
+    }
+}
+
+#[tokio::test]
+async fn a_session_recorded_from_0_6_11_gets_the_same_replies_except_the_server_version() {
+    let recording: Value =
+        serde_json::from_str(include_str!("fixtures/compat-0.6.11/mcp-session.json")).unwrap();
+    let sessions = recording["sessions"].as_object().unwrap();
+    assert_eq!(sessions.len(), 3);
+    for (name, recorded) in sessions {
+        let lines: Vec<String> =
+            serde_json::from_value(recording["requests"][name].clone()).unwrap();
+        let (responses, end) = CompatSession::run(&lines).await;
+        let expected = recorded["responses"].as_array().unwrap();
+        assert_eq!(responses.len(), expected.len(), "{name}: number of replies");
+        for (index, (actual, old)) in responses.iter().zip(expected).enumerate() {
+            assert_eq!(
+                CompatSession::normalized(actual),
+                CompatSession::normalized(old.as_str().unwrap()),
+                "{name}: reply {index}"
+            );
+        }
+        assert_eq!(
+            end,
+            recorded["end"].as_str().unwrap(),
+            "{name}: end of session"
+        );
+        let current: Vec<String> = responses
+            .iter()
+            .flat_map(|line| CompatSession::versions(line))
+            .collect();
+        assert!(
+            current
+                .iter()
+                .all(|version| version == env!("CARGO_PKG_VERSION")),
+            "{name}: {current:?}"
+        );
+        if name == "main" {
+            assert_eq!(
+                current.len(),
+                8,
+                "server, five schema IDs and two status values"
+            );
+            let tools = CompatSession::normalized(&responses[1]);
+            for tool in tools["result"]["tools"].as_array().unwrap() {
+                assert_eq!(
+                    tool["outputSchema"]["$id"],
+                    json!(format!(
+                        "urn:airust:mcp:{}:{}",
+                        CompatSession::PLACEHOLDER,
+                        tool["name"].as_str().unwrap()
+                    ))
+                );
+            }
+        }
+    }
+    assert_eq!(sessions["main"]["responses"].as_array().unwrap().len(), 14);
+}
