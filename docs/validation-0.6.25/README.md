@@ -38,7 +38,7 @@ Public API against the last published release (`APIDIFF1`): the rustdoc JSON (`r
 
 ## Known limits
 
-- **The reference-v2 evaluator (`pilot evaluate`) is a first step and closes no gate.** It covers the lexical profile and one part per call, measures no timings or resources and leaves `quality_gate_passed: false`; G3 stays open without independent cases, profile selection and measured budgets. It exists only with `--features pilot,quality`; the deep Miri group `pilot` builds with `mcp` and does not see it (it contains no `unsafe`).
+- **The reference-v2 evaluator (`pilot evaluate`) is a first step and closes no gate.** It covers the lexical profile and one part per call, measures no timings or resources and leaves `quality_gate_passed: false`; G3 stays open without independent cases, profile selection and measured budgets. `scripts/pilot_dataset.py --evaluate` runs it only after `--check-frozen` against the published hash. It exists only with `--features pilot,quality`; the deep Miri group `pilot` builds with `mcp` and does not see it (it contains no `unsafe`).
 - **The passage trimming of the pilot dataset tool is checked by its two implementations against one fixture** (`tests/fixtures/passage-edges`, `PASSAGEEQ1`); this is no evidence from outside.
 - **One host.** All tests run on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
 - **The terminal page is not checked in a browser** (blocking gate of 0.6.20 and 0.6.22).

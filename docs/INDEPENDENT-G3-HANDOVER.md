@@ -6,7 +6,7 @@
 2. A published AIRust version is fixed and its tag is filled in below.
 3. The procedure that anchors the freeze manifest outside the frozen directory (step 5 of "Handover and freeze" below) is in place.
 4. The origin of every case is checked outside the pilot tools before freezing: the tools record declarations and cannot tell a declared role or origin from a real one.
-5. A tool that evaluates a frozen reference-v2 dataset exists. Until then questions can be collected and frozen, but gate G3 cannot be completed.
+5. A tool that evaluates a frozen reference-v2 dataset completely exists. Since 0.6.25 `pilot evaluate` covers the lexical profile, one part per call, without timings and resources; until the profile selection and the measured budgets are covered as well, questions can be collected and frozen, but gate G3 cannot be completed.
 
 This page is the procedure of gate G3 in the [independent-validation protocol](INDEPENDENT-VALIDATION.md#g3-genuine-independently-reviewed-search-cases); that protocol decides where this page is silent. A collection is evidence to review, not a passed gate.
 
