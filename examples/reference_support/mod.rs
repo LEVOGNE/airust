@@ -515,12 +515,31 @@ mod tests {
         let white_space: Value =
             serde_json::from_slice(&fs::read(fixture.join("white_space.json")).unwrap()).unwrap();
         let limit = white_space["checked_through"].as_u64().unwrap() as u32;
-        let actual: Vec<Value> = (0..=limit)
+        let listed: Vec<u32> = white_space["white_space"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|value| value.as_u64().unwrap() as u32)
+            .collect();
+        let mut candidates: Vec<u32> = if cfg!(miri) {
+            listed
+                .iter()
+                .chain(&[0x1c, 0x1d, 0x1e, 0x1f])
+                .flat_map(|&c| [c.saturating_sub(1), c, c + 1])
+                .filter(|&c| c <= limit)
+                .collect()
+        } else {
+            (0..=limit).collect()
+        };
+        candidates.sort_unstable();
+        candidates.dedup();
+        let actual: Vec<u32> = candidates
+            .into_iter()
             .filter_map(char::from_u32)
             .filter(|c| c.is_whitespace())
-            .map(|c| json!(c as u32))
+            .map(|c| c as u32)
             .collect();
-        assert_eq!(Value::Array(actual), white_space["white_space"]);
+        assert_eq!(actual, listed);
     }
 
     #[test]
