@@ -8,7 +8,7 @@
   },
   "input_groups": {
     "toolchain": ["Cargo.toml", "Cargo.lock", "build.rs", ".cargo/**", "rust-toolchain", "rust-toolchain.toml", "rustfmt.toml", ".rustfmt.toml", "clippy.toml", ".clippy.toml"],
-    "crate": ["src/**", "tests/**", "!tests/*.py", "examples/**", "knowledge/train.json", "data/**", "README.md", "STARTUP.md"],
+    "crate": ["src/**", "tests/**", "!tests/*.py", "examples/**", "knowledge/train.json", "data/**", "README.md", "STARTUP.md", "docs/ADAPTIVE.md", "docs/ANN.md", "docs/ASSESSMENT.md", "docs/CACHE.md", "docs/CITATIONS.md", "docs/CONTEXT.md", "docs/DISK-INDEX.md", "docs/DOCUMENTS.md", "docs/EVIDENCE-FRESHNESS.md", "docs/EXCERPTS.md", "docs/EXECUTION.md", "docs/FEEDBACK.md", "docs/GRAPH.md", "docs/HYBRID.md", "docs/LEARNED_RANKING.md", "docs/LEXICAL-COVERAGE.md", "docs/LEXICAL-QUERY.md", "docs/LOCAL-EMBEDDINGS.md", "docs/LOCAL-MODEL-PROCESSES.md", "docs/LOCAL-RERANKING.md", "docs/MCP.md", "docs/MEMORY.md", "docs/PROVENANCE.md", "docs/QUALITY-GATES.md", "docs/QUALITY.md", "docs/QUICKSTART.md", "docs/RANK-EXPLANATIONS.md", "docs/REASONING.md", "docs/RERANKING.md", "docs/RETRIEVAL.md", "docs/SEMANTIC.md", "docs/SHARED-INDEX.md", "docs/SNAPSHOTS.md", "docs/STORAGE.md", "docs/TEXT-SEARCH.md", "docs/TRAINING-PIPELINE.md", "docs/VERSIONING.md", "docs/models/mmarco-minilm-v2.json", "docs/schemas/mcp-output-v1.json"],
     "web-free": ["!src/web/**"],
     "scripts": ["scripts/**", "test.sh"],
     "contracts": ["docs/support-matrix.json", "docs/*.md", "README.md", "STARTUP.md"],
@@ -62,7 +62,7 @@
       "purpose": "Architecture and dependency rules: feature/support matrix, entry-point links, MCP dependency boundary.",
       "kind": "check",
       "profiles": ["quick", "full"],
-      "inputs": ["@toolchain", "@contracts", "@scripts", "fuzz/Cargo.lock"],
+      "inputs": ["@toolchain", "@contracts", "@scripts", "fuzz/Cargo.lock", "docs/testplan.json"],
       "configs": {"default": {"commands": [["{python}", "-B", "scripts/check_support.py"], ["{python}", "-B", "scripts/check_mcp_dependencies.py"]], "timeout_seconds": 600, "estimate_seconds": 15}}
     },
     {

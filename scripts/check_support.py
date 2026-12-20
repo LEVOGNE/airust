@@ -1,7 +1,12 @@
 import json
+import os
 from pathlib import Path
 import re
+import sys
 import tomllib
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from testctl import PathSet
 
 
 root = Path(__file__).resolve().parents[1]
@@ -50,4 +55,31 @@ for name in entry_points:
         target = target.split('#', 1)[0]
         if target and not (path.parent / target).exists():
             raise SystemExit(f'Broken entry-point link in {name}: {target}')
-print(f'Support matrix verified: {len(support["features"])} declared entries, {len(covered)} CI jobs on their named platforms; entry-point links exist.')
+
+
+class CompileInputs:
+    INCLUDE = re.compile(r'include_(?:str|bytes)!\s*\(\s*"([^"]+)"')
+
+    def __init__(self, root):
+        self.root = root
+        plan = json.loads((root / 'docs/testplan.json').read_text())
+        self.crate = PathSet(plan['input_groups']['crate'])
+
+    def targets(self):
+        found = {}
+        for path in sorted((self.root / 'src').rglob('*.rs')):
+            folder = path.parent.relative_to(self.root).as_posix()
+            for literal in self.INCLUDE.findall(path.read_text()):
+                found.setdefault(os.path.normpath(os.path.join(folder, literal)), path.relative_to(self.root).as_posix())
+        return found
+
+    def check(self):
+        found = self.targets()
+        missing = sorted(target for target in found if not self.crate.matches(target))
+        if missing:
+            raise SystemExit(f'Files included at compile time are missing from the crate input group of docs/testplan.json: {", ".join(missing)} (included by {found[missing[0]]}).')
+        return len(found)
+
+
+included = CompileInputs(root).check()
+print(f'Support matrix verified: {len(support["features"])} declared entries, {len(covered)} CI jobs on their named platforms; entry-point links exist; {included} files included at compile time are crate inputs.')
