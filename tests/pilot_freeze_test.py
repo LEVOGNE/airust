@@ -59,6 +59,24 @@ class SyntheticExport:
                            'notes': 'Fabricated role declaration used only to exercise validation.'},
                 'previous_capture_sha256': self.sha(f'capture-{n}'.encode())}
 
+    def plan_v2(self):
+        plan = self.plan()
+        plan['schema_version'] = 2
+        plan['policy'] = {
+            'quality': {'ndcg_at_10_minimum': .75, 'hit_at_6_minimum': .80, 'optional_ndcg_gain_minimum': .03,
+                        'optional_hit_loss_maximum': .02, 'cutoff': 10, 'delivered_hits': 6,
+                        'unjudged_policy': 'non_relevant', 'relevance_match': 'contained'},
+            'resources': {'lexical_warm_p95_ms': 25, 'hybrid_warm_p95_ms': 250, 'rerank_warm_p95_ms': 1000,
+                          'query_embedding_p95_ms': 100, 'lexical_request_p95_ms': 50, 'hybrid_request_p95_ms': 400,
+                          'rerank_request_p95_ms': 1500, 'build_ms_maximum': 5000, 'lexical_peak_rss_mib': 512,
+                          'worker_peak_rss_mib': 4096, 'embedding_service_peak_rss_mib': 4096},
+            'measurement': {'warmups': 1, 'repetitions': 7, 'query_order_seed': 522026, 'rerank_candidates': 20,
+                            'rrf_k': 60, 'hybrid_weights': [.5, .5]}}
+        plan['policy_sources'] = {'quality': 'Gate text ROADMAP.md G3 and reference-v1-policy.json (synthetic test).',
+                                  'resources': 'reference-v1-policy.json (synthetic test).',
+                                  'measurement': 'reference-v1-policy.json (synthetic test).'}
+        return plan
+
     def plan(self):
         assignments = {f'declared-fixture-{n:03}': {'family': f'family-{n // 25}', 'split': 'development' if n < 25 else 'evaluation'}
                        for n in range(50)}
@@ -68,7 +86,7 @@ class SyntheticExport:
         return {'schema_version': 1, 'dataset': 'reference-v2', 'provenance_reviewed_by': 'synthetic-format-test',
                 'assignments': assignments, 'policy': policy}
 
-    def build(self):
+    def build(self, plan_value=None):
         export = self.root / 'export'
         (export / 'workspace').mkdir(parents=True)
         workspace = self.workspace_bytes()
@@ -83,7 +101,7 @@ class SyntheticExport:
                                   'workspace/workspace.json': {'sha256': self.sha(workspace), 'bytes': len(workspace)}}}
         (export / 'manifest.json').write_text(json.dumps(manifest))
         plan = self.root / 'plan.json'
-        plan.write_text(json.dumps(self.plan()))
+        plan.write_text(json.dumps(plan_value if plan_value is not None else self.plan()))
         return export, plan
 
 
@@ -193,6 +211,70 @@ class PilotFreezeTests(unittest.TestCase):
         rows = (self.frozen / 'cases.jsonl').read_bytes().splitlines()
         self.dataset.replace('cases.jsonl', b''.join(row + b'\n' for row in rows[1:]))
         self.refused(pilot_dataset.FreezeRules.MINIMUM)
+
+
+class PlanSchemaTwoTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.synthetic = SyntheticExport(self.root)
+        self.attempts = 0
+
+    def freeze(self, plan):
+        self.attempts += 1
+        folder = self.root / f'attempt-{self.attempts}'
+        folder.mkdir()
+        export, plan_path = SyntheticExport(folder).build(plan)
+        frozen = folder / 'frozen'
+        try:
+            return pilot_dataset.freeze(export, plan_path, frozen), frozen
+        finally:
+            self.last_frozen = frozen
+
+    def refused(self, change, message):
+        plan = self.synthetic.plan_v2()
+        change(plan)
+        with self.assertRaises(ValueError) as caught:
+            self.freeze(plan)
+        self.assertEqual(str(caught.exception), message)
+        self.assertFalse(self.last_frozen.exists())
+
+    def test_schema_two_freezes_and_passes_the_frozen_check(self):
+        receipt, frozen = self.freeze(self.synthetic.plan_v2())
+        self.assertFalse(receipt['quality_gate_passed'])
+        report = pilot_dataset.FrozenCheck(frozen, hashlib.sha256((frozen / 'manifest.json').read_bytes()).hexdigest()).run()
+        self.assertTrue(report['anchor_checked'])
+        stored = json.loads((frozen / 'plan.json').read_text())
+        self.assertEqual(stored['policy']['quality']['relevance_match'], 'contained')
+
+    def test_overlap_is_accepted_only_when_written_in_the_plan(self):
+        plan = self.synthetic.plan_v2()
+        plan['policy']['quality']['relevance_match'] = 'overlap'
+        self.freeze(plan)
+        self.refused(lambda p: p['policy']['quality'].pop('relevance_match'), 'unexpected schema fields')
+
+    def test_unjudged_policy_other_than_non_relevant_is_refused(self):
+        self.refused(lambda p: p['policy']['quality'].update(unjudged_policy='require_judged'), 'unjudged passages must count as non_relevant')
+
+    def test_gate_depths_are_fixed(self):
+        self.refused(lambda p: p['policy']['quality'].update(cutoff=20), 'quality gate depths are fixed at nDCG@10 and Hit@6')
+        self.refused(lambda p: p['policy']['quality'].update(delivered_hits=True), 'quality gate depths are fixed at nDCG@10 and Hit@6')
+
+    def test_missing_policy_sources_are_refused(self):
+        self.refused(lambda p: p.pop('policy_sources'), 'unexpected schema fields')
+        self.refused(lambda p: p['policy_sources'].update(resources=''), 'invalid label')
+
+    def test_measurement_and_resource_bounds(self):
+        self.refused(lambda p: p['policy']['measurement'].update(repetitions=4), 'measurement settings')
+        self.refused(lambda p: p['policy']['measurement'].update(hybrid_weights=[0, 0]), 'measurement settings')
+        self.refused(lambda p: p['policy']['resources'].update(build_ms_maximum=0), 'finite positive resource budgets required')
+
+    def test_quality_floors_apply_to_schema_two(self):
+        self.refused(lambda p: p['policy']['quality'].update(hit_at_6_minimum=.7), 'quality floors')
+
+    def test_unknown_schema_version_is_refused(self):
+        self.refused(lambda p: p.update(schema_version=3), 'unsupported plan schema version')
 
 
 if __name__ == '__main__':

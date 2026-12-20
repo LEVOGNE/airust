@@ -161,14 +161,64 @@ class FreezeRules:
     def minimum_met(unique, negatives):
         return unique >= 50 and negatives > 0
 
+    QUALITY = 'ndcg_at_10_minimum hit_at_6_minimum optional_ndcg_gain_minimum optional_hit_loss_maximum cutoff delivered_hits unjudged_policy relevance_match'
+    RESOURCES = 'lexical_warm_p95_ms hybrid_warm_p95_ms rerank_warm_p95_ms query_embedding_p95_ms lexical_request_p95_ms hybrid_request_p95_ms rerank_request_p95_ms build_ms_maximum lexical_peak_rss_mib worker_peak_rss_mib embedding_service_peak_rss_mib'
+    MEASUREMENT = 'warmups repetitions query_order_seed rerank_candidates rrf_k hybrid_weights'
+
+    @staticmethod
+    def number(value):
+        return type(value) in {int, float} and math.isfinite(value)
+
+    @staticmethod
+    def integer(value, low, high):
+        return type(value) is int and low <= value <= high
+
     @staticmethod
     def plan(plan):
+        require(isinstance(plan, dict) and plan.get('schema_version') in (1, 2), 'unsupported plan schema version')
+        if plan['schema_version'] == 1:
+            FreezeRules.plan_v1(plan)
+        else:
+            FreezeRules.plan_v2(plan)
+
+    @staticmethod
+    def plan_v1(plan):
         fields(plan, 'schema_version dataset provenance_reviewed_by assignments policy')
-        require(plan['schema_version'] == 1 and re.fullmatch('reference-v[2-9][0-9]*', plan['dataset']), 'new dataset version required')
+        require(re.fullmatch('reference-v[2-9][0-9]*', plan['dataset']), 'new dataset version required')
         label(plan['provenance_reviewed_by'], 128)
         fields(plan['policy'], 'ndcg_at_10_minimum hit_at_6_minimum optional_ndcg_gain_minimum optional_hit_loss_maximum lexical_warm_p95_ms hybrid_warm_p95_ms rerank_warm_p95_ms worker_peak_rss_mib embedding_service_peak_rss_mib')
-        require(all(type(v) in {int, float} and math.isfinite(v) and v >= 0 for v in plan['policy'].values()), 'finite predeclared budgets required')
+        require(all(FreezeRules.number(v) and v >= 0 for v in plan['policy'].values()), 'finite predeclared budgets required')
         require(.75 <= plan['policy']['ndcg_at_10_minimum'] <= 1 and .80 <= plan['policy']['hit_at_6_minimum'] <= 1, 'quality floors')
+
+    @staticmethod
+    def plan_v2(plan):
+        fields(plan, 'schema_version dataset provenance_reviewed_by assignments policy policy_sources')
+        require(re.fullmatch('reference-v[2-9][0-9]*', plan['dataset']), 'new dataset version required')
+        label(plan['provenance_reviewed_by'], 128)
+        fields(plan['policy'], 'quality resources measurement')
+        fields(plan['policy_sources'], 'quality resources measurement')
+        for block in ('quality', 'resources', 'measurement'):
+            label(plan['policy_sources'][block], 2048)
+        quality = plan['policy']['quality']
+        fields(quality, FreezeRules.QUALITY)
+        require(all(FreezeRules.number(quality[name]) for name in FreezeRules.QUALITY.split()[:4]), 'finite predeclared budgets required')
+        require(.75 <= quality['ndcg_at_10_minimum'] <= 1 and .80 <= quality['hit_at_6_minimum'] <= 1, 'quality floors')
+        require(0 <= quality['optional_ndcg_gain_minimum'] <= 1 and 0 <= quality['optional_hit_loss_maximum'] <= 1, 'optional profile bounds')
+        require(FreezeRules.integer(quality['cutoff'], 10, 10) and FreezeRules.integer(quality['delivered_hits'], 6, 6), 'quality gate depths are fixed at nDCG@10 and Hit@6')
+        require(quality['unjudged_policy'] == 'non_relevant', 'unjudged passages must count as non_relevant')
+        require(quality['relevance_match'] in ('contained', 'overlap'), 'relevance_match must be contained or overlap')
+        resources = plan['policy']['resources']
+        fields(resources, FreezeRules.RESOURCES)
+        require(all(FreezeRules.number(v) and v > 0 for v in resources.values()), 'finite positive resource budgets required')
+        measurement = plan['policy']['measurement']
+        fields(measurement, FreezeRules.MEASUREMENT)
+        weights = measurement['hybrid_weights']
+        require(FreezeRules.integer(measurement['warmups'], 1, 1000) and FreezeRules.integer(measurement['repetitions'], 5, 1000)
+                and FreezeRules.integer(measurement['query_order_seed'], 0, 2 ** 32 - 1)
+                and FreezeRules.integer(measurement['rerank_candidates'], 1, 100)
+                and FreezeRules.number(measurement['rrf_k']) and measurement['rrf_k'] > 0
+                and isinstance(weights, list) and len(weights) == 2
+                and all(FreezeRules.number(w) and w >= 0 for w in weights) and sum(weights) > 0, 'measurement settings')
 
     @staticmethod
     def split(plan, cases):
