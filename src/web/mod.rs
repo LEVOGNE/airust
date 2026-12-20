@@ -563,6 +563,26 @@ mod router_tests {
     }
 
     #[tokio::test]
+    async fn translations_endpoint_reports_the_package_version_for_a_0_6_11_database() {
+        let directory = tempfile::tempdir().unwrap();
+        std::fs::write(
+            directory.path().join("airust.db"),
+            include_bytes!("../../tests/fixtures/compat-0.6.11/airust.db"),
+        )
+        .unwrap();
+        let state = state::AppState::restarted_for_tests(&directory);
+        let request = Request::get("/api/translations/en")
+            .header(header::HOST, "localhost:7070")
+            .body(Body::empty())
+            .unwrap();
+        let response = router_response(protected_router(state, None), request).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = to_bytes(response.into_body(), 1 << 20).await.unwrap();
+        let map: BTreeMap<String, String> = serde_json::from_slice(&body).unwrap();
+        assert_eq!(map["landing.badge.version"], format!("v{}", crate::VERSION));
+    }
+
+    #[tokio::test]
     async fn terminal_status_checks_bearer_without_creating_a_chat() {
         let token = "test_token_0123456789_abcdefghijk";
         let (_directory, state) = state::AppState::for_tests(&["example"]);

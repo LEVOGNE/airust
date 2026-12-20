@@ -1,5 +1,5 @@
 use crate::{ResponseFormat, TrainingExample};
-use rusqlite::{params, Connection, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use std::sync::Mutex;
 
 pub struct Database {
@@ -717,7 +717,38 @@ impl Database {
                 params![current, key, language, previous],
             ).map_err(|error| format!("Product text migration error: {error}"))?;
         }
+        Self::refresh_version_badge(conn)
+    }
+
+    fn refresh_version_badge(conn: &Connection) -> Result<(), String> {
+        let current = concat!("v", env!("CARGO_PKG_VERSION"));
+        let stored: Option<String> = conn
+            .query_row(
+                "SELECT text FROM translations WHERE key = ?1 AND language_code = ?2",
+                params!["landing.badge.version", "en"],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|error| format!("Product text migration error: {error}"))?;
+        if let Some(previous) = stored.filter(|text| text != current && Self::seeded_version(text))
+        {
+            conn.execute(
+                "UPDATE translations SET text = ?1 WHERE key = ?2 AND language_code = ?3 AND text = ?4",
+                params![current, "landing.badge.version", "en", previous],
+            )
+            .map_err(|error| format!("Product text migration error: {error}"))?;
+        }
         Ok(())
+    }
+
+    fn seeded_version(text: &str) -> bool {
+        text.strip_prefix('v').is_some_and(|rest| {
+            let groups: Vec<&str> = rest.split('.').collect();
+            groups.len() == 3
+                && groups.iter().all(|group| {
+                    !group.is_empty() && group.bytes().all(|byte| byte.is_ascii_digit())
+                })
+        })
     }
 
     fn seed_landing_translations(conn: &Connection) -> Result<(), String> {

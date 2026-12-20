@@ -154,7 +154,7 @@ cargo run --locked --features web --bin airust
 
 HTTP clients send the token as a Bearer authorization header. When the built-in terminal prompts for the API token, enter it in the masked terminal field. The page keeps the token in memory and sends it as a Bearer header on its API requests. Enter it again after reloading the page. `AIRUST_ALLOWED_HOSTS` configures explicit expected hosts. Administration is disabled by default; `AIRUST_ENABLE_ADMIN=1` enables filesystem administration, knowledge load/save and destructive console reset within the documented working-directory restrictions; it requires `AIRUST_API_TOKEN`. [Security and operating limits](docs/SECURITY.md).
 
-Background startup uses `-d`; `airust stop` verifies recorded process identity before signaling. `AIRUST_RUNTIME_DIR` selects an absolute private state directory, defaulting to `$HOME/.local/state/airust`. Its Unix mode is `0700`, and insecure or symlink directories are rejected. Use the console's `reset` only when intending to delete its dashboard database.
+Background startup uses `-d`; `airust stop` verifies recorded process identity before signaling. `AIRUST_RUNTIME_DIR` selects an absolute private state directory, defaulting to `$HOME/.local/state/airust`. Its Unix mode is `0700`, and insecure or symlink directories are rejected. Use the console's `reset` only when intending to delete its dashboard database. Opening an existing dashboard database keeps its chats, training data, settings and translations; it only refreshes interface texts that still hold an earlier default, among them the version badge of the translations (`landing.badge.version`), which is replaced when it reads exactly `v<digits>.<digits>.<digits>` and kept otherwise.
 
 ## Build the optional web container
 

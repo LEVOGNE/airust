@@ -305,6 +305,15 @@ fn a_web_database_written_by_0_6_11_keeps_user_rows_and_seeded_rows_when_opened(
             .map(|row| (row[..width].to_vec(), row[width].clone()))
             .collect();
         for row in old {
+            if name == "translations" && row[..width] == ["landing.badge.version", "en"] {
+                assert_eq!(row[width], "v0.6.11");
+                assert_eq!(
+                    lookup.get(&row[..width]),
+                    Some(&format!("v{}", env!("CARGO_PKG_VERSION"))),
+                    "the version badge follows the package version"
+                );
+                continue;
+            }
             assert_eq!(
                 lookup.get(&row[..width]),
                 Some(&row[width]),
@@ -353,4 +362,67 @@ fn a_web_database_written_by_0_6_11_keeps_user_rows_and_seeded_rows_when_opened(
             .len()
             + 1
     );
+}
+
+struct VersionBadge;
+
+impl VersionBadge {
+    fn set(path: &std::path::Path, text: &str) {
+        let connection = rusqlite::Connection::open(path).unwrap();
+        connection
+            .execute(
+                "UPDATE translations SET text = ?1 WHERE key = 'landing.badge.version' AND language_code = 'en'",
+                [text],
+            )
+            .unwrap();
+    }
+
+    fn get(path: &std::path::Path) -> String {
+        let connection = rusqlite::Connection::open(path).unwrap();
+        connection
+            .query_row(
+                "SELECT text FROM translations WHERE key = 'landing.badge.version' AND language_code = 'en'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    }
+}
+
+#[test]
+fn the_version_badge_follows_the_package_version_and_keeps_other_texts() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("badge.db");
+    let path_text = path.to_str().unwrap();
+    drop(Database::open(path_text).unwrap());
+    let current = format!("v{}", env!("CARGO_PKG_VERSION"));
+    assert_eq!(VersionBadge::get(&path), current);
+    for seeded in ["v0.6.11", "v0.1.7", "v0.1.8", "v10.20.300"] {
+        VersionBadge::set(&path, seeded);
+        drop(Database::open(path_text).unwrap());
+        assert_eq!(VersionBadge::get(&path), current, "{seeded}");
+    }
+    for kept in [
+        "v0.6",
+        "v0.6.11-rc1",
+        "V0.6.11",
+        "v0.6.11 ",
+        "Version 0.6.11 (eigene)",
+        "v.6.11",
+        "v0..11",
+    ] {
+        VersionBadge::set(&path, kept);
+        drop(Database::open(path_text).unwrap());
+        assert_eq!(VersionBadge::get(&path), kept, "{kept:?}");
+    }
+    VersionBadge::set(&path, "v0.6.11");
+    drop(Database::open(path_text).unwrap());
+    let once = std::fs::read(&path).unwrap();
+    drop(Database::open(path_text).unwrap());
+    assert_eq!(
+        std::fs::read(&path).unwrap(),
+        once,
+        "a second open writes nothing"
+    );
+    assert_eq!(VersionBadge::get(&path), current);
 }
