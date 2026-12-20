@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 from mcp_client import StdioClient
 import pilot_dataset
+sys.path.insert(0, str(ROOT / 'tests'))
+from pilot_freeze_test import SyntheticExport, FrozenDataset
 
 metadata = json.loads(subprocess.check_output(['cargo', 'metadata', '--no-deps', '--format-version', '1', '--locked', '--offline'], cwd=ROOT, text=True))
 BINARY = Path(metadata['target_directory']) / 'debug/examples/reference_workspace'
@@ -214,6 +216,29 @@ class PilotWorkflowTests(unittest.TestCase):
             pilot_dataset.freeze(exported, plan_path, self.root / 'leaking-freeze')
         self.assertFalse((self.root / 'leaking-freeze').exists())
 
+    def test_reference_v2_evaluator_reports_both_parts_of_a_checked_synthetic_freeze(self):
+        folder = self.root / 'v2'
+        folder.mkdir()
+        synthetic = SyntheticExport(folder)
+        export, plan = synthetic.build(synthetic.plan_v2())
+        frozen = folder / 'frozen'
+        pilot_dataset.freeze(export, plan, frozen)
+        anchor = FrozenDataset(frozen).anchor()
+        for part in ['development', 'evaluation']:
+            output = pilot_dataset.FrozenEvaluationRun(frozen, part, anchor, BINARY).run()
+            direct = subprocess.run([str(BINARY), 'pilot', 'evaluate', str(frozen), part, '--checked-manifest-sha256', anchor],
+                                    capture_output=True, check=True).stdout
+            self.assertEqual(output, direct)
+            report = json.loads(output)
+            self.assertIs(report['quality_gate_passed'], False)
+            self.assertEqual((report['part'], report['profile'], report['manifest_sha256']), (part, 'lexical', anchor))
+            self.assertEqual((report['answerable_cases'], report['unsupported_cases']), (20, 5))
+            self.assertEqual((report['timings'], report['resources']), ('not measured', 'not measured'))
+            self.assertEqual(len(report['cases']), 25)
+        script = subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/pilot_dataset.py'), str(frozen), '--evaluate',
+                                 '--part', 'evaluation', '--binary', str(BINARY), '--expect-manifest-sha256', anchor],
+                                capture_output=True, check=True).stdout
+        self.assertEqual(script, direct)
 
 if __name__ == '__main__':
     unittest.main()

@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import subprocess
 
 from reference_dataset import RustText, paragraphs
 
@@ -388,6 +389,36 @@ class FrozenCheck:
         return report
 
 
+class FrozenEvaluationRun:
+    NO_QUALITY = 'compile with --features pilot,quality for the reference-v2 evaluator'
+    PARTS = ('development', 'evaluation')
+    MAX_REPORT = 32 * 1024 * 1024
+
+    def __init__(self, directory, part, anchor, binary):
+        self.directory = directory
+        self.part = part
+        self.anchor = anchor
+        self.binary = binary
+
+    def run(self):
+        require(self.anchor is not None, 'the evaluator needs --expect-manifest-sha256: check the frozen dataset against its published hash')
+        require(self.part in self.PARTS, 'part must be development or evaluation')
+        FrozenCheck(self.directory, self.anchor).run()
+        plan = parse(read(self.directory / 'plan.json', FrozenCheck.ARTIFACTS['plan.json']))
+        require(plan['schema_version'] == 2, 'the reference-v2 evaluator requires plan schema 2')
+        result = subprocess.run([str(self.binary), 'pilot', 'evaluate', str(self.directory), self.part,
+                                 '--checked-manifest-sha256', self.anchor], capture_output=True)
+        stderr = result.stderr.decode(errors='replace')
+        require(result.returncode != 0 or len(result.stdout) <= self.MAX_REPORT, 'evaluator report byte budget')
+        require(result.returncode == 0 or self.NO_QUALITY not in stderr,
+                'the evaluator binary was built without quality; build it with cargo build --locked --features pilot,quality --example reference_workspace')
+        require(result.returncode == 0, 'evaluator failed: ' + stderr.strip()[:4096])
+        report = parse(result.stdout)
+        require(isinstance(report, dict) and report.get('quality_gate_passed') is False, 'an evaluator report cannot pass the quality gate')
+        require(report.get('manifest_sha256') == self.anchor and report.get('part') == self.part, 'evaluator report differs from the checked dataset')
+        return result.stdout
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('export', type=Path)
@@ -395,7 +426,19 @@ def main():
     parser.add_argument('--output', type=Path)
     parser.add_argument('--check-frozen', action='store_true')
     parser.add_argument('--expect-manifest-sha256')
+    parser.add_argument('--evaluate', action='store_true')
+    parser.add_argument('--part')
+    parser.add_argument('--binary', type=Path)
     args = parser.parse_args()
+    if args.evaluate:
+        if args.check_frozen or args.freeze_plan or args.output or args.part is None or args.binary is None:
+            parser.error('--evaluate takes the frozen directory, --part, --binary and --expect-manifest-sha256')
+        if args.expect_manifest_sha256 is not None and not re.fullmatch('[0-9a-f]{64}', args.expect_manifest_sha256):
+            parser.error('--expect-manifest-sha256 needs 64 lowercase hexadecimal digits')
+        print(FrozenEvaluationRun(args.export, args.part, args.expect_manifest_sha256, args.binary).run().decode().rstrip('\n'))
+        return
+    if args.part is not None or args.binary is not None:
+        parser.error('--part and --binary require --evaluate')
     if args.check_frozen:
         if args.freeze_plan or args.output:
             parser.error('--check-frozen takes only the frozen directory and an optional --expect-manifest-sha256')

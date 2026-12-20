@@ -22,7 +22,7 @@ for error_kind in utf8 mcp-json training-json engine-json document-json; do
     cargo run --locked --features mcp --example retained_errors -- "$error_kind"
 done
 python3 -B tests/reference_workflow_test.py
-cargo build --locked --features pilot --example reference_workspace
+cargo build --locked --features pilot,quality --example reference_workspace
 cargo test --locked --features pilot --example reference_workspace
 cargo test --locked --features pilot,quality --example reference_workspace
 python3 -B tests/pilot_workflow_test.py

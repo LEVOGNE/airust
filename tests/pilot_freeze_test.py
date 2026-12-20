@@ -356,5 +356,77 @@ class PassageEdgeTests(unittest.TestCase):
         self.assertEqual(first['review']['relevant_sources'][0]['start_byte'], 0)
 
 
+
+class StubEvaluator:
+    def __init__(self, folder, stdout, stderr, code):
+        self.path = folder / 'stub-evaluator'
+        self.path.write_text(f'#!{sys.executable}\nimport sys\nsys.stdout.write({stdout!r})\nsys.stderr.write({stderr!r})\nsys.exit({code})\n')
+        self.path.chmod(0o755)
+
+
+class EvaluationRunTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        synthetic = SyntheticExport(self.root)
+        export, plan = synthetic.build(synthetic.plan_v2())
+        self.frozen = self.root / 'frozen'
+        pilot_dataset.freeze(export, plan, self.frozen)
+        self.dataset = FrozenDataset(self.frozen)
+        self.missing = self.root / 'no-binary-here'
+
+    def refused(self, message, part='evaluation', anchor='', binary=None):
+        anchor = self.dataset.anchor() if anchor == '' else anchor
+        with self.assertRaises(ValueError) as caught:
+            pilot_dataset.FrozenEvaluationRun(self.frozen, part, anchor, binary or self.missing).run()
+        self.assertIn(message, str(caught.exception))
+
+    def report(self, **changes):
+        value = {'format': 'airust-reference-v2-evaluation-v1', 'manifest_sha256': self.dataset.anchor(), 'part': 'evaluation',
+                 'profile': 'lexical', 'quality_gate_passed': False}
+        value.update(changes)
+        return json.dumps(value) + '\n'
+
+    def test_without_the_published_anchor_the_evaluator_does_not_start(self):
+        self.refused('the evaluator needs --expect-manifest-sha256', anchor=None)
+
+    def test_a_changed_frozen_directory_is_refused_before_the_binary_runs(self):
+        cases = (self.frozen / 'cases.jsonl').read_bytes()
+        anchor = self.dataset.anchor()
+        stub = StubEvaluator(self.root, self.report(), '', 0)
+        self.dataset.replace('cases.jsonl', cases + b'\n')
+        self.refused('manifest differs from the published anchor', anchor=anchor, binary=stub.path)
+
+    def test_plan_schema_one_is_refused(self):
+        folder = self.root / 'schema-one'
+        folder.mkdir()
+        export, plan = SyntheticExport(folder).build()
+        frozen = folder / 'frozen'
+        pilot_dataset.freeze(export, plan, frozen)
+        with self.assertRaises(ValueError) as caught:
+            pilot_dataset.FrozenEvaluationRun(frozen, 'evaluation', FrozenDataset(frozen).anchor(), self.missing).run()
+        self.assertIn('requires plan schema 2', str(caught.exception))
+
+    def test_an_unknown_part_is_refused(self):
+        self.refused('part must be development or evaluation', part='training')
+
+    def test_a_binary_without_quality_is_named_without_a_report(self):
+        stub = StubEvaluator(self.root, '', 'Error: compile with --features pilot,quality for the reference-v2 evaluator\n', 1)
+        self.refused('built without quality; build it with cargo build --locked --features pilot,quality', binary=stub.path)
+
+    def test_a_report_that_passes_the_gate_or_names_another_dataset_is_refused(self):
+        stub = StubEvaluator(self.root, self.report(quality_gate_passed=True), '', 0)
+        self.refused('an evaluator report cannot pass the quality gate', binary=stub.path)
+        stub = StubEvaluator(self.root, self.report(manifest_sha256='0' * 64), '', 0)
+        self.refused('evaluator report differs from the checked dataset', binary=stub.path)
+
+    def test_a_checked_report_is_passed_through_unchanged(self):
+        text = self.report()
+        stub = StubEvaluator(self.root, text, '', 0)
+        output = pilot_dataset.FrozenEvaluationRun(self.frozen, 'evaluation', self.dataset.anchor(), stub.path).run()
+        self.assertEqual(output, text.encode())
+
+
 if __name__ == '__main__':
     unittest.main()
