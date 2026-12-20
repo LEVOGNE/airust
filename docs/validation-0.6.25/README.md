@@ -26,4 +26,5 @@ Public API against the last published release (`APIDIFF1`): the rustdoc JSON (`r
 - **One host.** All tests run on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
 - **The terminal page is not checked in a browser** (blocking gate of 0.6.20 and 0.6.22).
 - **Independent review** stands at 0 of 50.
+- **A failed directory synchronization after publication is not tested.** The atomic file writer (`src/persistence.rs`) returns an error when only the directory sync after the rename or link fails, although the new file is already in place. This follows from the code; no test forces that failure. The wording of [RESOURCE-LIMITS.md](../RESOURCE-LIMITS.md), [API.md](../API.md), [CACHE.md](../CACHE.md) and [PDF-STABILITY.md](../PDF-STABILITY.md) now says so (`PERSISTDOC1`).
 - **Miri does not cover the unsafe code of the PDF backend.** The quick report lists three gaps: `crates/airust-pdf-backend/src/document.rs`, `ffi.rs` and `rendering/text_rasterizer.rs` are not covered by any Miri group. This is the named boundary `PDFMIRI1`, not a new gap.

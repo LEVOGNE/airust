@@ -119,7 +119,7 @@ The compatibility layer remains available for `input`/`output` training examples
 
 `KnowledgeBase::load_bounded(path,max_bytes)` adds a regular-file/byte-limited reader in AIRust 0.6.1. The old `load()` retains trusted-file unbounded behavior. Read-only clones/from-embedded share private examples and copy on the first shared mutation, preserving independent values and the save format. See [resource ownership](RESOURCE-LIMITS.md) for first-write costs and the file-byte/heap distinction.
 
-`KnowledgeBase::load()` and `save()` validate that weights are finite and nonnegative. Invalid data produces an error. `save()` rejects symlink and non-file destinations. It validates every example before touching the file system, then serializes pretty-printed JSON through a buffered writer directly into an exclusively created private temporary file (since 0.6.13; earlier versions built the whole JSON in memory first); a serialization, write or flush error before publication removes the temporary file and leaves the previous file byte for byte. It writes through that exclusively created private temporary file, synchronizes content, and preserves existing file permissions.
+`KnowledgeBase::load()` and `save()` validate that weights are finite and nonnegative. Invalid data produces an error. `save()` rejects symlink and non-file destinations. It validates every example before touching the file system, then serializes pretty-printed JSON through a buffered writer directly into an exclusively created private temporary file (since 0.6.13; earlier versions built the whole JSON in memory first); a serialization, write or flush error before publication removes the temporary file and leaves the previous file byte for byte. If only the directory synchronization after publication fails, `save()` returns an error although the new file is already in place. It writes through that exclusively created private temporary file, synchronizes content, and preserves existing file permissions.
 
 Atomic replacement keeps complete snapshots. It does not merge simultaneous writers or provide transaction isolation; callers requiring coordinated updates must supply that policy. Generic `Engine::to_json()` remains a serialization operation and does not write files.
 
@@ -241,7 +241,7 @@ With `pdf`, `PdfLoader::new().with_limits(PdfImportLimits::default())` selects b
 
 ## Supervised PDF conversion (0.3.3)
 
-The optional `pdf2kb` CLI accepts `--timeout-seconds N` for a supervised child job and `--max-result-mib N` for bounded result acceptance. It enables bounded importer defaults, validates complete output in the parent and preserves old destinations on failure. Library signatures remain unchanged. This does not turn synchronous `PdfLoader` calls into interruptible `WorkControl` operations. See [commands, lifecycle and limits](PDF-WORKERS.md).
+The optional `pdf2kb` CLI accepts `--timeout-seconds N` for a supervised child job and `--max-result-mib N` for bounded result acceptance. It enables bounded importer defaults, validates complete output in the parent and preserves old destinations on failure before publication; if only the final directory synchronization fails, the new output is already in place. Library signatures remain unchanged. This does not turn synchronous `PdfLoader` calls into interruptible `WorkControl` operations. See [commands, lifecycle and limits](PDF-WORKERS.md).
 
 
 ## PDF object-loading optimization (0.3.4)
