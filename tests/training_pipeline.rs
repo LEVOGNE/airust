@@ -318,3 +318,94 @@ fn curated_rows_keep_trusted_event_order_and_skip_rejected_pairs() {
         dataset.to_json().unwrap()
     );
 }
+
+#[test]
+fn dataset_and_registry_written_by_0_6_11_are_rewritten_byte_for_byte() {
+    fn same(name: &str, original: &str, rewritten: &str) {
+        let first = original
+            .bytes()
+            .zip(rewritten.bytes())
+            .position(|(a, b)| a != b)
+            .unwrap_or(original.len().min(rewritten.len()));
+        assert!(
+            rewritten == original,
+            "{name}: first differing byte at {first}: {:?} != {:?}",
+            String::from_utf8_lossy(
+                &original.as_bytes()[first.min(original.len())..(first + 40).min(original.len())]
+            ),
+            String::from_utf8_lossy(
+                &rewritten.as_bytes()
+                    [first.min(rewritten.len())..(first + 40).min(rewritten.len())]
+            )
+        );
+    }
+    let original = include_str!("fixtures/compat-0.6.11/training-dataset.json");
+    let dataset = TrainingDataset::from_json(original).unwrap();
+    assert_eq!((dataset.len(), dataset.considered()), (80, 80));
+    let checksum = original
+        .strip_prefix("{\"checksum\":\"")
+        .unwrap()
+        .split_once('"')
+        .unwrap()
+        .0;
+    assert_eq!(dataset.fingerprint().unwrap(), checksum);
+    {
+        use sha2::{Digest, Sha256};
+        let data = original
+            .split_once(",\"data\":")
+            .unwrap()
+            .1
+            .strip_suffix('}')
+            .unwrap();
+        let mut hash = Sha256::new_with_prefix(b"airust-training-pipeline-v1");
+        hash.update(data.as_bytes());
+        assert_eq!(format!("{:x}", hash.finalize()), checksum);
+    }
+    same("dataset", original, &dataset.to_json().unwrap());
+    let original = include_str!("fixtures/compat-0.6.11/model-registry.json");
+    let registry = ModelRegistry::from_json(original).unwrap();
+    let revision = registry.revision().unwrap();
+    assert_eq!(revision.generation(), 2);
+    assert_eq!(
+        revision.model_fingerprint(),
+        Some("6334bc6e2594cf38d90002ee554a5687f3cf2f5eca6a26a4a8349c5b6f4114b5")
+    );
+    same("registry", original, &registry.to_json().unwrap());
+    let expected: serde_json::Value = serde_json::from_str(include_str!(
+        "fixtures/compat-0.6.11/model-scores-expected.json"
+    ))
+    .unwrap();
+    let documents: Vec<&str> = expected["documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d.as_str().unwrap())
+        .collect();
+    let bits = |model: &LinearModel| -> serde_json::Value {
+        use airust::reranking::Reranker;
+        let mut features = LexicalFeatures;
+        let mut reranker = LinearReranker::new(model, &mut features).unwrap();
+        serde_json::Value::from(
+            reranker
+                .score(expected["query"].as_str().unwrap(), &documents)
+                .unwrap()
+                .into_iter()
+                .map(|score| format!("{:016x}", score.to_bits()))
+                .collect::<Vec<_>>(),
+        )
+    };
+    let current = registry.current().unwrap();
+    assert_eq!(
+        current.fingerprint().unwrap(),
+        expected["current"]["fingerprint"]
+    );
+    assert_eq!(bits(current), expected["current"]["score_bits"]);
+    let mut copy = ModelRegistry::from_json(original).unwrap();
+    copy.rollback(&revision).unwrap();
+    let previous = copy.current().unwrap();
+    assert_eq!(
+        previous.fingerprint().unwrap(),
+        expected["previous"]["fingerprint"]
+    );
+    assert_eq!(bits(previous), expected["previous"]["score_bits"]);
+}
