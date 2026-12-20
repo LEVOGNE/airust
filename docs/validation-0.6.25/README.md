@@ -15,6 +15,19 @@
   Evidence: [probe log](evidence-2026-12-19/buildint1/injektion.log). The user-facing description is in [REFERENCE-APPLICATION.md](../REFERENCE-APPLICATION.md#interrupted-build-or-pilot-init).
   **Limits:** a partially written temporary file (it is written in one call), power loss, the missing directory sync after the rename and Windows are not checked. The cancellation path of G2 stays "not attempted": the participant cannot trigger it, and a lab record is not participant evidence.
 
+## Stored formats against 0.6.11
+
+Eight stored formats have a fixture written by the published `airust` 0.6.11 as downloaded from crates.io (archive checksum equal to the registry's, tag commit `693b6d1`). The files, their checksums and the producer identity are in `tests/fixtures/compat-0.6.11/` with its `manifest.json`, and the current tests read them (`41efcc5`, `fb7f0bb`, `bd79045`, `a1d6ede`, `1fdb118`, `1f0fec1`, `7d2b9a2`, `0540ed5`). They are small authored fixtures, not application data.
+
+- **SQLite store** (`sqlite-storage`): the current version opens the file read-only and writable, reads the revision and the entries that 0.6.11 read back, and commits on it. No byte comparison: the file carries a random store identity. A consistent read under a concurrent write is guarded twice, by the revision check of `SqliteStore::page` and by the final check of `read_snapshot`; the test of `c5a1619` stays green when either is removed alone and fails only without both, so removing one of them would go unnoticed.
+- **Versioned index, memory snapshot, provenance store**: each is read and written back byte for byte.
+- **Evidence receipt, full and empty**: read and written back byte for byte; the embedded fingerprint is recomputed independently by the test.
+- **Feedback ledger, full and empty**: read and written back byte for byte; `FeedbackLedger::evidence` returns what 0.6.11 returned.
+- **Training dataset and model registry**: read and written back byte for byte; the dataset checksum is recomputed independently, and the current and the previous model of the registry return the score bits 0.6.11 computed.
+- **Lexical cache, filled and empty** (`cache`): loads with the same originals, and its BM25 and TF-IDF results (IDs, score bits, matched terms) equal those of a freshly built index. A changed analysis version, changed originals, another identity and an unsupported format version return exactly `AnalysisMismatch`, `SourceMismatch`, `IdentityMismatch` and `UnsupportedVersion`, leave the originals unchanged and allow a rebuild. No byte comparison: the producer version is part of the payload, and loading is the promise; the current cache bytes are pinned by `TESTPIN1` and `ANAGUARD1`.
+
+The evidence receipt and both feedback ledgers that 0.6.11 writes are byte-identical to the `TESTPIN2` fixtures in `tests/fixtures/testpin/`, which `a1c76d7` committed from the bytes of the unpublished revision `47cd007`; the published version thus confirms those pins. Each new test was shown to fail on a deliberate change (field order, a score one ULP off, a wrong error category, a changed BM25 or TF-IDF path). The reverse direction, 0.6.11 reading what the current version writes, was checked in the lab for all eight formats without a difference; it is a lab record, not a promise. G5 stays open: independent consumers and operational experience are still missing.
+
 ## Checks
 
 The release gates run fresh on the release commit; the [gate list](RELEASE.md) names them for the scope so far. On the branch so far: quick `20261219T064714Z-75a79a06` of the analysis agent on `dbb0716` with a fresh status folder, read by the lead developer: exit code 0, `overall: passed`, 15 areas executed, none reused; all six short fuzz areas searched after initialization without a finding, which is not a correctness proof. The adopted commit `5c01daf` has the same tree as `dbb0716`, so this quick counts for it as reused, not as executed. For `b45311d` it counts in 14 of its 15 areas: the inputs of `contracts` include `docs/*.md`, and `docs/SESSION-HANDOFF.md` changed, so `contracts` runs again. The three retention tests stand as passed in its all-feature log ([excerpt with the checksum of the complete log](evidence-2026-12-19/retpre1/test-all-retention-excerpt.txt)). A separate run with the `memory` feature alone on `b45311d` passed 24 tests with 1 ignored, including the three ([log](evidence-2026-12-19/retpre1/memory-feature-tests.log)). No deep check has run for 0.6.25; because `src/memory.rs` changes, the candidate deep runs are assessed when the content is fixed.
@@ -25,6 +38,7 @@ Public API against the last published release (`APIDIFF1`): the rustdoc JSON (`r
 
 ## Known limits
 
+- **The passage trimming of the pilot dataset tool is checked by its two implementations against one fixture** (`tests/fixtures/passage-edges`, `PASSAGEEQ1`); this is no evidence from outside.
 - **One host.** All tests run on the shared Linux x86_64 host; macOS arm64 runs in hosted CI only.
 - **The terminal page is not checked in a browser** (blocking gate of 0.6.20 and 0.6.22).
 - **Independent review** stands at 0 of 50.
