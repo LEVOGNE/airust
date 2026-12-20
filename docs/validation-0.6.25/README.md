@@ -1,6 +1,6 @@
 # AIRust 0.6.25 validation record (in preparation)
 
-0.6.25 follows 0.6.24. So far it holds one correction of the memory store. No public item is added, removed or changed so far, and no stored format changes; one public function, `MemoryStore::apply_retention`, changes its behaviour in one failure case, as described below.
+0.6.25 follows 0.6.24. In the library it holds one correction of the memory store; the other changes are tests, fixtures, scripts, the reference example and documentation. No public item is added, removed or changed so far, and no stored format changes; one public function, `MemoryStore::apply_retention`, changes its behaviour in one failure case, as described below.
 
 ## Memory
 
