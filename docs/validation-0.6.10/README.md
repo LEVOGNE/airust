@@ -8,7 +8,7 @@ Host: Linux x86_64 (Ubuntu 26.04, 32 logical CPUs), shared with other agents.
 
 ## Snapshot output limits and the safe purge horizon (new, additive)
 
-Commits `d4df6a4` and `4377b73`, taken over from `c1f151f` and `43bd0cd` of the second agent's branch. Decided under the owner's decision authority after the 0.6.9 finding that a memory store can save a snapshot it cannot load after a restart ([0.6.9 record](../validation-0.6.9/README.md#snapshot-size-against-the-default-import-limits)).
+Commits `d4df6a4` and `4377b73`, taken over from `c1f151f` and `43bd0cd` of the second agent's branch. Decided under the owner's decision authority after the 0.6.9 finding that a memory store can save a snapshot it cannot load after a restart ([0.6.9 record](../validation-0.6.9/README.md#snapshot-size-against-the-default-import-limits-documented)).
 
 ### Change
 

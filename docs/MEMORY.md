@@ -159,7 +159,7 @@ Import does not change supersession markers; see [their lifetime](#lifetime-of-a
 - **Per removed ID that was not purged:** about 165 bytes. 400,000 written IDs held at 1,000 records by retention came to 63.4 MiB, just below the limit; with `purge_forgotten` after each retention pass the snapshot stayed at 0.8 MiB.
 - **Nothing is lost:** with a sufficient limit every such snapshot loaded and serialized again byte for byte.
 
-These figures belong to that record shape. Longer text, more claims or more provenance make records larger. Use the same save and restore budget sized for your data, and apply the [ID maintenance policy](#retention) to limit growth from deleted IDs. The measurement is in the [0.6.9 validation record](validation-0.6.9/README.md#snapshot-size-against-the-default-import-limits).
+These figures belong to that record shape. Longer text, more claims or more provenance make records larger. Use the same save and restore budget sized for your data, and apply the [ID maintenance policy](#retention) to limit growth from deleted IDs. The measurement is in the [0.6.9 validation record](validation-0.6.9/README.md#snapshot-size-against-the-default-import-limits-documented).
 
 ## Scope
 

@@ -4,7 +4,7 @@
 
 The candidates and measuring programs were written by a second automated agent. The lead developer and a review thread read and confirmed each rule before its run and recomputed the deciding figures from the raw samples. This is the project's own work, not independent review.
 
-Host: Linux x86_64 (Ubuntu 26.04, 32 logical CPUs), shared with other agents; both series ran in windows without other measurements, at a 1-minute load below 1.2. The frozen rule texts are in German and kept as frozen (`rule-frozen.de.md`); host paths and internal thread names in the copies are replaced by placeholders, and the checksum lists refer to the original files. Raw per-process files stay local, pinned by their SHA-256 sums.
+Host: Linux x86_64 (Ubuntu 26.04, 32 logical CPUs), shared with other agents; both series ran in windows without other measurements, at a 1-minute load below 1.2. The frozen rule texts are in German and kept as frozen (`rule-frozen.de.md`); host paths and internal thread names in the copies are replaced by placeholders, and the checksum lists refer to the original files. Relative links inside a frozen rule text point into the lab directory it was frozen in: in `postings-forms/rule-frozen.de.md` the driver, evaluation and program are here as `measure.py.txt`, `auswerten.py.txt` and `lab-main.rs.txt`, while the earlier rule `../postings/MESSREGEL.md`, the `correctness/` protocol and the Rust sources stayed in the lab; the frozen text is not changed, so that its checksum holds. Raw per-process files stay local, pinned by their SHA-256 sums.
 
 ## The question
 

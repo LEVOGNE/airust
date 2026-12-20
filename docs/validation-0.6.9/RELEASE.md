@@ -39,7 +39,7 @@ All gates passed on the release commit, and 0.6.9 is published.
 ## Limits
 
 - **Memory cost criterion M5.2.** Still not met on the Linux host: 20.39 µs p95 in this release's series against a limit of 20 µs (baseline 20.45 µs). Optimizing the four-claim path is open (`MEMCOST1`).
-- **Snapshot size.** The default import limits are reached long before the default record limit ([validation record](README.md#snapshot-size-against-the-default-import-limits)); a size check on writing is open (`MEMLOAD1`).
+- **Snapshot size.** The default import limits are reached long before the default record limit ([validation record](README.md#snapshot-size-against-the-default-import-limits-documented)); a size check on writing is open (`MEMLOAD1`).
 - **Web changes.** Not timed: `POST /api/knowledge` now waits for a synchronous disk write, about 120 ms on the host's disk in an earlier series. Deleting a knowledge entry by index and loading a knowledge file stay session-only.
 - **Platforms.** Local checks ran on Linux x86_64 only. macOS arm64 is covered by hosted CI. Windows and Intel macOS are not covered.
 - **Linux prerequisite.** The `web`, `bots` and `pilot` features need the system OpenSSL development files on Linux ([host prerequisites](../TESTPLAN.md#host-prerequisites)).
