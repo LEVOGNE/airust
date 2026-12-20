@@ -8,7 +8,7 @@ Host: Linux x86_64 (Ubuntu 26.04, 32 logical CPUs), shared with other agents. Du
 
 Estimator of the timed series: pooled median and pooled p95 on ascending sorted samples with the 0-based rank `ceil((n-1)*f)`, not the nearest-rank estimator used in older records. With 35 samples per version and case the p95 is the second-largest value, with 210 samples the eleventh-largest.
 
-The frozen rule texts are in German and are kept as frozen (`rule-frozen.de.md`). The raw per-process files stay local; their checksums are in each directory.
+The frozen rule texts are in German and are kept as frozen (`rule-frozen.de.md`). The raw files of the document-term slice, the index memory breakdown and the term-lookup micro-benchmark are in a `raw/` folder next to their checksum list and check with `sha256sum -c ../raw-files.sha256` run inside that folder (added in 0.6.25); the logs and DHAT files among them contain absolute paths of the measuring host. The raw files of the other series stay local and cannot be obtained. Those of the two web-incremental-training series also contain process lists of the measuring host; their checksums are in each directory. `disk-index-late-body-acceptance/raw-tree.sha256` is the SHA-256 of the output of `find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum` run inside the local `results/` folder of that series.
 
 ## Disk index: load full texts after ranking (rejected)
 
