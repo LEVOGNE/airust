@@ -10,7 +10,10 @@
     "memory-snapshot.json": "7d0236ad05735e47cc6bef013f93cbdf974df1b23cfc3eac79c5d540dea79550",
     "provenance.json": "d6cedcf262d2b776d91b14868c599c41a3aae90967084cf9aa0a7f1cf4845cc1",
     "evidence-receipt.json": "029b6998df1a5db653796272b8bbc8d9caebcf45fd54cd74cd20598d7d4054c9",
-    "evidence-receipt-empty.json": "a0a2c0cd5df6b05819f7bb91a708233798241baf5cbfd7f4f6be1c2306a15a19"
+    "evidence-receipt-empty.json": "a0a2c0cd5df6b05819f7bb91a708233798241baf5cbfd7f4f6be1c2306a15a19",
+    "feedback-ledger.json": "143f7a2c020471c31160f218508fa31e32eebd391573d101a310dcbfbe6aea37",
+    "feedback-ledger-empty.json": "cdad3d436ed5c34eb78105e2c2dc750ce47a90604f3b50e03ab6f1e3c9e0ec3c",
+    "feedback-evidence-expected.json": "fcb7c8b2fbe631554bc556f0d5020cf17bfd05ed022e76da49edc343a8a34534"
   },
   "formats": {
     "store.sqlite": "SqliteStore file (sqlite-storage), namespace compat-0.6.11, two commits: four puts with Unicode IDs, metadata floats and nesting, then one delete; store-expected.json holds the revision and entries that 0.6.11 read back",
@@ -18,6 +21,9 @@
     "memory-snapshot.json": "MemoryStore::to_json (memory), policy supersede_older, single-valued lives_in and status: m1 superseded by m2 through lives_in, m3 pinned, m4 forgotten; provenance with Unicode source IDs, claims, floats including 0.30000000000000004, 1e-7, -0.0 and the largest f64; written deterministically and rewritten byte for byte by 0.6.11 itself",
     "provenance.json": "ProvenanceStore::to_json (provenance): four sources with revisions r1, r2, abc123 and 2026-11-30, Unicode IDs, a document page with a text span, a file with a code span of lines and byte columns, a URI and metadata floats; three entries, one bound by ID only; no embedded checksum in this format; written deterministically and rewritten byte for byte by 0.6.11 itself",
     "evidence-receipt.json": "EvidenceReceipt::to_json (evidence-freshness), three proofs of a transitive rule over edges with Unicode, quotes and a backslash, source s\"é at version v\"東京; checksum 9cbd4432… embedded. Byte-identical to tests/fixtures/testpin/evidence-receipt.json, which a1c76d7 pinned from an unpublished pre-0.6.13 revision with the same inputs; that file stays.",
-    "evidence-receipt-empty.json": "EvidenceReceipt::to_json (evidence-freshness) without proofs (one edge, no derivation), checksum fa23e18c… embedded; the empty receipt has its own write path since FRESHEXPORT1"
+    "evidence-receipt-empty.json": "EvidenceReceipt::to_json (evidence-freshness) without proofs (one edge, no derivation), checksum fa23e18c… embedded; the empty receipt has its own write path since FRESHEXPORT1",
+    "feedback-ledger.json": "FeedbackLedger::to_json (feedback), two events with Unicode, quotes and a backslash in IDs, namespaces, queries and documents; byte-identical to tests/fixtures/testpin/feedback-ledger.json, which a1c76d7 pinned from an unpublished revision with the same inputs; that file stays",
+    "feedback-ledger-empty.json": "FeedbackLedger::to_json of an empty ledger; byte-identical to tests/fixtures/testpin/feedback-ledger-empty.json from a1c76d7",
+    "feedback-evidence-expected.json": "what 0.6.11 returned from FeedbackLedger::evidence after loading feedback-ledger.json, for both keys with max_ids 0 and 5 (event IDs and truncated)"
   }
 }

@@ -383,3 +383,60 @@ fn evidence_lists_only_matching_ids_after_replace_retract_and_reload() {
     );
     assert!(last.event_ids.is_empty());
 }
+
+#[test]
+fn ledgers_written_by_0_6_11_are_rewritten_byte_for_byte_and_answer_the_same_evidence() {
+    for (name, original) in [
+        (
+            "filled",
+            include_str!("fixtures/compat-0.6.11/feedback-ledger.json"),
+        ),
+        (
+            "empty",
+            include_str!("fixtures/compat-0.6.11/feedback-ledger-empty.json"),
+        ),
+    ] {
+        let ledger = FeedbackLedger::from_json(original, FeedbackLimits::default()).unwrap();
+        let rewritten = ledger.to_json().unwrap();
+        let first = original
+            .bytes()
+            .zip(rewritten.bytes())
+            .position(|(a, b)| a != b)
+            .unwrap_or(original.len().min(rewritten.len()));
+        assert!(
+            rewritten == original,
+            "{name}: first differing byte at {first}: {:?} != {:?}",
+            String::from_utf8_lossy(
+                &original.as_bytes()[first.min(original.len())..(first + 40).min(original.len())]
+            ),
+            String::from_utf8_lossy(
+                &rewritten.as_bytes()
+                    [first.min(rewritten.len())..(first + 40).min(rewritten.len())]
+            )
+        );
+    }
+    let ledger = FeedbackLedger::from_json(
+        include_str!("fixtures/compat-0.6.11/feedback-ledger.json"),
+        FeedbackLimits::default(),
+    )
+    .unwrap();
+    let expected: Value = serde_json::from_str(include_str!(
+        "fixtures/compat-0.6.11/feedback-evidence-expected.json"
+    ))
+    .unwrap();
+    for row in expected.as_array().unwrap() {
+        let evidence = ledger
+            .evidence(
+                row["namespace"].as_str().unwrap(),
+                row["query"].as_str().unwrap(),
+                row["document"].as_str().unwrap(),
+                row["max_ids"].as_u64().unwrap() as usize,
+            )
+            .unwrap();
+        assert_eq!(
+            serde_json::to_value(&evidence).unwrap(),
+            row["evidence"],
+            "{row}"
+        );
+    }
+}
