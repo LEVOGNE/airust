@@ -497,3 +497,119 @@ fn cache_image_for_current_versions(baseline: &[u8]) -> Vec<u8> {
     expected.extend(payload);
     expected
 }
+
+type CompatHits = Vec<(String, u64, Vec<String>)>;
+
+fn compat_signatures(engine: &Engine) -> Vec<(String, SearchAlgorithm, CompatHits)> {
+    let mut out = Vec::new();
+    for query in ["Rust", "Grüße", "世界", "Python", "missing", "!!!"] {
+        for algorithm in [SearchAlgorithm::Bm25, SearchAlgorithm::Tfidf] {
+            let options = SearchOptions {
+                limit: 10,
+                algorithm,
+                ..SearchOptions::default()
+            };
+            let hits = engine
+                .search_with_options(query, &options)
+                .into_iter()
+                .map(|r| (r.entry.id.clone(), r.score.to_bits(), r.matched_terms))
+                .collect();
+            out.push((query.to_owned(), algorithm, hits));
+        }
+    }
+    out
+}
+
+fn compat_fixture(root: &tempfile::TempDir, name: &str, bytes: &[u8]) -> IndexCache {
+    let path = root.path().join(name);
+    fs::write(&path, bytes).unwrap();
+    IndexCache::new(path, identity())
+}
+
+#[test]
+fn a_cache_written_by_0_6_11_loads_with_the_same_originals_and_searches_like_a_fresh_index() {
+    let originals: Vec<KnowledgeEntry> = serde_json::from_slice(include_bytes!(
+        "fixtures/compat-0.6.11/cache-originals.json"
+    ))
+    .unwrap();
+    assert_eq!(originals, entries());
+    let root = tempfile::tempdir().unwrap();
+    let cache = compat_fixture(
+        &root,
+        "filled.cache",
+        include_bytes!("fixtures/compat-0.6.11/cache-lexical.bin"),
+    );
+    let mut input = originals.clone();
+    let loaded = cache.load(&mut input).unwrap();
+    assert_eq!(loaded.metadata().created_by(), "airust/0.6.11");
+    assert_eq!(loaded.metadata().entries(), originals.len());
+    let fresh = Engine::from_entries(originals.clone()).unwrap();
+    let signatures = compat_signatures(loaded.index());
+    assert_eq!(signatures, compat_signatures(&fresh));
+    assert!(signatures
+        .iter()
+        .any(|(query, algorithm, hits)| query == "Rust"
+            && *algorithm == SearchAlgorithm::Bm25
+            && hits.len() == 2));
+    assert!(signatures
+        .iter()
+        .any(|(query, algorithm, hits)| query == "Python"
+            && *algorithm == SearchAlgorithm::Tfidf
+            && hits.len() == 1));
+    compare(loaded.index(), &fresh);
+    let empty = compat_fixture(
+        &root,
+        "empty.cache",
+        include_bytes!("fixtures/compat-0.6.11/cache-lexical-empty.bin"),
+    );
+    let mut none = Vec::new();
+    let loaded = empty.load(&mut none).unwrap();
+    assert!(loaded.index().is_empty());
+    assert_eq!(loaded.metadata().created_by(), "airust/0.6.11");
+}
+
+#[test]
+fn a_cache_written_by_0_6_11_is_rejected_by_category_without_consuming_originals_and_rebuilds() {
+    let bytes = include_bytes!("fixtures/compat-0.6.11/cache-lexical.bin");
+    let originals = entries();
+    let mut changed = entries();
+    changed[2] = KnowledgeEntry::new("c", "Python automation and testing");
+    let other = CacheIdentity::new("test-dataset")
+        .unwrap()
+        .with_revision("committed-2")
+        .unwrap();
+    for case in 0..4 {
+        let root = tempfile::tempdir().unwrap();
+        let mut image = bytes.to_vec();
+        let mut cache = compat_fixture(&root, "case.cache", bytes);
+        let mut source = originals.clone();
+        match case {
+            0 => image[12..16].copy_from_slice(&99u32.to_le_bytes()),
+            1 => source = changed.clone(),
+            2 => cache = IndexCache::new(cache.path(), other.clone()),
+            _ => image[8..12].copy_from_slice(&99u32.to_le_bytes()),
+        }
+        fs::write(cache.path(), &image).unwrap();
+        let mut input = source.clone();
+        let error = cache.load(&mut input).err().unwrap();
+        match case {
+            0 => assert!(matches!(error, CacheError::AnalysisMismatch), "{error:?}"),
+            1 => assert!(matches!(error, CacheError::SourceMismatch), "{error:?}"),
+            2 => assert!(matches!(error, CacheError::IdentityMismatch), "{error:?}"),
+            _ => assert!(
+                matches!(error, CacheError::UnsupportedVersion(99)),
+                "{error:?}"
+            ),
+        }
+        assert_eq!(input, source);
+        let rebuilt = Engine::from_entries(input.clone()).unwrap();
+        cache.save(&rebuilt).unwrap();
+        let mut again = source.clone();
+        let reloaded = cache.load(&mut again).unwrap();
+        assert_eq!(
+            compat_signatures(reloaded.index()),
+            compat_signatures(&rebuilt)
+        );
+        compare(reloaded.index(), &rebuilt);
+    }
+}

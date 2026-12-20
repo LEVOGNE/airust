@@ -16,7 +16,10 @@
     "feedback-evidence-expected.json": "fcb7c8b2fbe631554bc556f0d5020cf17bfd05ed022e76da49edc343a8a34534",
     "training-dataset.json": "c8f13067b9a8650880150f6aea29811bb8a7059c26ae69948df0f2301caaa27f",
     "model-registry.json": "0e6be298c3983de287b822a30fa24a55cb000ec8933d5852d75cbdbd164b1706",
-    "model-scores-expected.json": "a650ddb1532c161693a5915d2726abcaa8b0ede74764700d3a9fd706dcf409ff"
+    "model-scores-expected.json": "a650ddb1532c161693a5915d2726abcaa8b0ede74764700d3a9fd706dcf409ff",
+    "cache-originals.json": "b8a71cb679d2dab841c0c8ea44cde3e7b812203ba45afd2db36318ef142e3ff4",
+    "cache-lexical.bin": "1022bc61b350d39125513a0fea0ec68d1c3086211bb151e5e59b6e8a9fc02029",
+    "cache-lexical-empty.bin": "4fa4a3c33d3a7de3500b8fc7e668446ac3efd2ae0a674662c2fb82f87ad8d19b"
   },
   "formats": {
     "store.sqlite": "SqliteStore file (sqlite-storage), namespace compat-0.6.11, two commits: four puts with Unicode IDs, metadata floats and nesting, then one delete; store-expected.json holds the revision and entries that 0.6.11 read back",
@@ -30,6 +33,9 @@
     "feedback-evidence-expected.json": "what 0.6.11 returned from FeedbackLedger::evidence after loading feedback-ledger.json, for both keys with max_ids 0 and 5 (event IDs and truncated)",
     "training-dataset.json": "TrainingDataset::to_json (training-pipeline) from curate_feedback over 40 helpful and unhelpful pairs, one with Unicode; checksum 285cafe0… embedded; no timestamps or random values",
     "model-registry.json": "ModelRegistry::to_json (training-pipeline), identity registry/größe, capacity 4, two promoted linear models (40 and 100 epochs) at generation 2, current model fingerprint 6334bc6e…; no checksum, timestamps or random values",
-    "model-scores-expected.json": "score bits that 0.6.11 computed with LinearReranker and LexicalFeatures for the current and the previous model of model-registry.json (previous reached by rollback on a copy), query größe Straße, three documents"
+    "model-scores-expected.json": "score bits that 0.6.11 computed with LinearReranker and LexicalFeatures for the current and the previous model of model-registry.json (previous reached by rollback on a copy), query größe Straße, three documents",
+    "cache-originals.json": "the four originals (Unicode, a tenant metadata object, a punctuation-only entry) that 0.6.11 indexed for cache-lexical.bin; equal to entries() in tests/cache.rs",
+    "cache-lexical.bin": "IndexCache::save (cache) of the lexical Engine over cache-originals.json, identity test-dataset at revision committed-1; created_by airust/0.6.11 sits in the payload. Loading is the promise, not equal bytes across versions: no byte comparison on rewrite (the current bytes are pinned by TESTPIN1 and ANAGUARD1)",
+    "cache-lexical-empty.bin": "IndexCache::save of an empty Engine, same identity"
   }
 }
