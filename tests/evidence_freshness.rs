@@ -313,3 +313,71 @@ fn receipt_and_ledger_match_fixtures_from_0_6_13() {
         assert_eq!(restored.to_json().unwrap(), expected);
     }
 }
+
+#[test]
+fn receipts_written_by_0_6_11_are_rewritten_byte_for_byte_with_the_same_fingerprint() {
+    use sha2::{Digest, Sha256};
+    for (name, original, proofs) in [
+        (
+            "full",
+            include_str!("fixtures/compat-0.6.11/evidence-receipt.json"),
+            3,
+        ),
+        (
+            "empty",
+            include_str!("fixtures/compat-0.6.11/evidence-receipt-empty.json"),
+            0,
+        ),
+    ] {
+        let (checksum, data) = original
+            .strip_prefix("{\"checksum\":\"")
+            .unwrap()
+            .split_once("\",\"data\":")
+            .unwrap();
+        let data = data.strip_suffix('}').unwrap();
+        let mut hash = Sha256::new_with_prefix(b"airust-evidence-v1");
+        hash.update(data.as_bytes());
+        assert_eq!(format!("{:x}", hash.finalize()), checksum, "{name}");
+        let exact = if original.len() >= 1024 {
+            FreshnessOptions::default()
+                .with_byte_limit(original.len())
+                .unwrap()
+        } else {
+            assert!(matches!(
+                FreshnessOptions::default().with_byte_limit(original.len()),
+                Err(FreshnessError::Budget)
+            ));
+            FreshnessOptions::default()
+        };
+        let receipt = EvidenceReceipt::from_json(original, &exact).unwrap();
+        assert_eq!(receipt.len(), proofs, "{name}");
+        assert_eq!(receipt.fingerprint().unwrap(), checksum, "{name}");
+        let rewritten = receipt.to_json(&exact).unwrap();
+        let first = original
+            .bytes()
+            .zip(rewritten.bytes())
+            .position(|(a, b)| a != b)
+            .unwrap_or(original.len().min(rewritten.len()));
+        assert!(
+            rewritten == original,
+            "{name}: first differing byte at {first}: {:?} != {:?}",
+            String::from_utf8_lossy(
+                &original.as_bytes()[first.min(original.len())..(first + 40).min(original.len())]
+            ),
+            String::from_utf8_lossy(
+                &rewritten.as_bytes()
+                    [first.min(rewritten.len())..(first + 40).min(rewritten.len())]
+            )
+        );
+        if original.len() > 1024 {
+            let short = exact.with_byte_limit(original.len() - 1).unwrap();
+            assert!(
+                matches!(
+                    EvidenceReceipt::from_json(original, &short),
+                    Err(FreshnessError::Budget)
+                ),
+                "{name}"
+            );
+        }
+    }
+}
