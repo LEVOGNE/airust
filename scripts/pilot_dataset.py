@@ -221,6 +221,19 @@ class FreezeRules:
                 and all(FreezeRules.number(w) and w >= 0 for w in weights) and sum(weights) > 0, 'measurement settings')
 
     @staticmethod
+    def ranges(plan, cases, documents):
+        if plan['schema_version'] != 2 or plan['policy']['quality']['relevance_match'] != 'contained':
+            return
+        bounds = {}
+        for case in cases:
+            for source in case['review']['relevant_sources']:
+                document = source['document_id']
+                if document not in bounds:
+                    bounds[document] = [(start, end) for start, end, _ in paragraphs(documents[document]['text'], 1800)]
+                require(any(start <= source['start_byte'] and source['end_byte'] <= end for start, end in bounds[document]),
+                        'review range spans passages: ' + case['request']['case_id'])
+
+    @staticmethod
     def split(plan, cases):
         eligible = {c['request']['case_id']: c for c in cases if qualified(c)}
         require(FreezeRules.counts(eligible.values())[0] == len(eligible), 'duplicate eligible questions must be resolved before freezing')
@@ -290,6 +303,7 @@ def freeze(directory, plan_path, output):
     plan = parse(read(plan_path, 64 * 1024))
     FreezeRules.plan(plan)
     eligible = FreezeRules.split(plan, cases)
+    FreezeRules.ranges(plan, eligible.values(), workspace(read(directory / 'workspace/workspace.json', 64 * 1024 * 1024))[1])
     # Validate all inputs before reserving a new output. Publish completion last.
     output.mkdir(exist_ok=False)
     (output / 'workspace').mkdir()
@@ -364,6 +378,7 @@ class FrozenCheck:
         unique, negatives = FreezeRules.counts(cases)
         require(FreezeRules.minimum_met(unique, negatives), FreezeRules.MINIMUM)
         FreezeRules.split(plan, cases)
+        FreezeRules.ranges(plan, cases, documents)
         splits = {name: sum(a['split'] == name for a in plan['assignments'].values()) for name in ['development', 'evaluation']}
         report = {'manifest_sha256': manifest_sha256, 'anchor_checked': self.anchor is not None, 'dataset': plan['dataset'],
                   'cases': len(cases), 'unsupported': negatives, 'splits': splits, 'quality_gate_passed': False,

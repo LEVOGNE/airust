@@ -277,5 +277,53 @@ class PlanSchemaTwoTests(unittest.TestCase):
         self.refused(lambda p: p.update(schema_version=3), 'unsupported plan schema version')
 
 
+class SpanningExport(SyntheticExport):
+    def source(self, name, documents):
+        snapshot = documents[self.COLLECTION + '/' + name]
+        end = snapshot['raw'].index(b'Second') + len(b'Second')
+        return {'document_id': snapshot['document_id'], 'revision': snapshot['revision'], 'start_byte': 0, 'end_byte': end,
+                'quote': snapshot['raw'][:end].decode()}
+
+
+class PassageRuleTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.attempts = 0
+
+    def freeze(self, plan):
+        self.attempts += 1
+        folder = self.root / f'attempt-{self.attempts}'
+        folder.mkdir()
+        export, plan_path = SpanningExport(folder).build(plan)
+        return pilot_dataset.freeze(export, plan_path, folder / 'frozen'), folder / 'frozen'
+
+    def plan(self, relevance_match):
+        plan = SyntheticExport(self.root).plan_v2()
+        plan['policy']['quality']['relevance_match'] = relevance_match
+        return plan
+
+    def test_contained_refuses_a_review_range_across_passages(self):
+        with self.assertRaises(ValueError) as caught:
+            self.freeze(self.plan('contained'))
+        self.assertEqual(str(caught.exception), 'review range spans passages: declared-fixture-001')
+        self.assertFalse((self.root / 'attempt-1' / 'frozen').exists())
+
+    def test_overlap_and_schema_one_keep_the_range(self):
+        self.freeze(self.plan('overlap'))
+        self.freeze(SyntheticExport(self.root).plan())
+
+    def test_frozen_check_applies_the_rule_to_a_changed_plan(self):
+        _, frozen = self.freeze(self.plan('overlap'))
+        dataset = FrozenDataset(frozen)
+        plan = json.loads((frozen / 'plan.json').read_text())
+        plan['policy']['quality']['relevance_match'] = 'contained'
+        dataset.replace('plan.json', pilot_dataset.encoded(plan) + b'\n')
+        with self.assertRaises(ValueError) as caught:
+            pilot_dataset.FrozenCheck(frozen).run()
+        self.assertEqual(str(caught.exception), 'review range spans passages: declared-fixture-001')
+
+
 if __name__ == '__main__':
     unittest.main()
