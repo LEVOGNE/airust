@@ -18,11 +18,27 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+class RustText:
+    WHITE_SPACE = ''.join(map(chr, [*range(0x09, 0x0E), 0x20, 0x85, 0xA0, 0x1680, *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F, 0x205F, 0x3000]))
+
+    @staticmethod
+    def strip(text):
+        return text.strip(RustText.WHITE_SPACE)
+
+    @staticmethod
+    def lstrip(text):
+        return text.lstrip(RustText.WHITE_SPACE)
+
+    @staticmethod
+    def rstrip(text):
+        return text.rstrip(RustText.WHITE_SPACE)
+
+
 def paragraphs(text, maximum):
     offset = 0
     for part in text.split('\n\n'):
-        trimmed = part.strip()
-        start = offset + len(part[:len(part) - len(part.lstrip())].encode())
+        trimmed = RustText.strip(part)
+        start = offset + len(part[:len(part) - len(RustText.lstrip(part))].encode())
         remaining = trimmed.encode()
         while remaining:
             cut = min(maximum, len(remaining))
@@ -32,12 +48,12 @@ def paragraphs(text, maximum):
                 boundary = max(remaining.rfind(b' ', 0, cut), remaining.rfind(b'\n', 0, cut))
                 if boundary >= maximum // 2:
                     cut = boundary
-            fragment = remaining[:cut].decode().rstrip()
+            fragment = RustText.rstrip(remaining[:cut].decode())
             if fragment:
                 yield start, start + len(fragment.encode()), fragment
             tail = remaining[cut:].decode()
-            start += cut + len(tail.encode()) - len(tail.lstrip().encode())
-            remaining = tail.lstrip().encode()
+            start += cut + len(tail.encode()) - len(RustText.lstrip(tail).encode())
+            remaining = RustText.lstrip(tail).encode()
         offset += len(part.encode()) + 2
 
 

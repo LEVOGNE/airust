@@ -60,6 +60,17 @@ class PilotWorkflowTests(unittest.TestCase):
         self.run_cli('pilot', 'export', self.pilot, selected or self.pilot / 'cases', output)
         return output
 
+    def test_built_workspace_counts_the_same_passages_as_the_validator_on_edge_cases(self):
+        edges = json.loads((ROOT / 'tests/fixtures/passage-edges/cases.json').read_text())
+        sources = self.root / 'edge-sources'
+        sources.mkdir()
+        for index, case in enumerate(edges):
+            (sources / f'edge-{index:02}.md').write_bytes(case['text'].encode())
+        built = json.loads(self.run_cli('build', sources, self.root / 'edge-workspace', 'edges').stdout)
+        expected = sum(len(list(pilot_dataset.paragraphs(case['text'], 1800))) for case in edges)
+        self.assertEqual(built['passages'], expected)
+        self.assertEqual(expected, sum(len(case['passages']) for case in edges))
+
     def test_complete_capture_review_export_and_independent_validation(self):
         path = self.capture()
         original = path.read_bytes()

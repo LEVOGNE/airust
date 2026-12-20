@@ -8,7 +8,7 @@ import re
 import shutil
 import stat
 
-from reference_dataset import paragraphs
+from reference_dataset import RustText, paragraphs
 
 RECIPE = 'utf8-markdown-blank-paragraph-v1'
 ASSURANCE = 'Caller declarations; neither traffic origin nor reviewer identity is authenticated.'
@@ -54,7 +54,7 @@ def fields(value, names):
 
 
 def label(value, maximum):
-    require(isinstance(value, str) and value.strip() and len(value.encode()) <= maximum
+    require(isinstance(value, str) and RustText.strip(value) and len(value.encode()) <= maximum
             and not any(ord(c) < 32 or 127 <= ord(c) < 160 for c in value), 'invalid label')
 
 
@@ -120,7 +120,7 @@ def validate_case(case, identity, documents):
     request = case['request']
     fields(request, 'case_id query language origin origin_evidence')
     require(re.fullmatch('[a-zA-Z0-9_-]{1,64}', request['case_id']), 'case ID')
-    require(isinstance(request['query'], str) and request['query'].strip() and len(request['query'].encode()) <= 4096, 'query budget')
+    require(isinstance(request['query'], str) and RustText.strip(request['query']) and len(request['query'].encode()) <= 4096, 'query budget')
     require(re.fullmatch('[a-zA-Z-]{2,32}', request['language']), 'language tag')
     require(request['origin'] in {'user_supplied', 'user_question_replay', 'assistant_authored', 'synthetic_test', 'unknown'}, 'origin')
     label(request['origin_evidence'], 2048)

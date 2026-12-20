@@ -5,6 +5,8 @@
 In preparation; details in the [validation record](docs/validation-0.6.25/README.md).
 
 - **Memory: retention changes nothing when it fails (`memory`).** `MemoryStore::apply_retention` could return an error after it had already deleted some of the selected records; this needed a revision sequence close to its end and was never observed in use. It now checks the whole series before the first deletion, and a failed call leaves the store unchanged. Signatures, error categories and the snapshot format are unchanged.
+- **Pilot dataset tool: plan schema 2 and a check of frozen datasets (scripts).** `scripts/pilot_dataset.py` freezes plans with schema 2 next to schema 1: quality, resource and measurement blocks with every field required and one `policy_sources` line per block. `--check-frozen` checks a frozen directory without changing it, optionally against a published manifest hash. Under schema 2 with `relevance_match: contained`, a reviewed range that crosses a passage is refused. A plan with `schema_version` 3 or higher is now refused with "unsupported plan schema version" instead of "new dataset version required".
+- **Pilot dataset tool: passages are trimmed like in the reference workspace (scripts).** `paragraphs` in `scripts/reference_dataset.py` trimmed U+001C to U+001F as whitespace, the Rust reference workspace does not. A text with such a character at a paragraph edge got other passage bounds, a paragraph of only such characters was counted differently, and such an export failed validation. The script now trims exactly the Unicode `White_Space` set that Rust uses; the query and label checks of `scripts/pilot_dataset.py` use the same set.
 
 ## 0.6.24 — unreleased
 

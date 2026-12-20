@@ -497,6 +497,33 @@ mod tests {
     }
 
     #[test]
+    fn passage_edges_and_white_space_agree_with_the_python_fixture() {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/passage-edges");
+        let cases: Value =
+            serde_json::from_slice(&fs::read(fixture.join("cases.json")).unwrap()).unwrap();
+        for case in cases.as_array().unwrap() {
+            let text = case["text"].as_str().unwrap();
+            let actual: Vec<Value> = paragraph_spans(text, 1800, usize::MAX)
+                .unwrap()
+                .into_iter()
+                .map(|(start, end)| {
+                    json!({"start": start, "end": end, "sha256": sha256(&text.as_bytes()[start..end])})
+                })
+                .collect();
+            assert_eq!(Value::Array(actual), case["passages"], "{}", case["name"]);
+        }
+        let white_space: Value =
+            serde_json::from_slice(&fs::read(fixture.join("white_space.json")).unwrap()).unwrap();
+        let limit = white_space["checked_through"].as_u64().unwrap() as u32;
+        let actual: Vec<Value> = (0..=limit)
+            .filter_map(char::from_u32)
+            .filter(|c| c.is_whitespace())
+            .map(|c| json!(c as u32))
+            .collect();
+        assert_eq!(Value::Array(actual), white_space["white_space"]);
+    }
+
+    #[test]
     fn independent_python_corpus_and_rust_snapshot_passages_agree() {
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference-v1");
         let workspace = Workspace::import(&fixture.join("sources"), "airust-reference").unwrap();

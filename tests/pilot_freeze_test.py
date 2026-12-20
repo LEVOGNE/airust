@@ -325,5 +325,36 @@ class PassageRuleTests(unittest.TestCase):
         self.assertEqual(str(caught.exception), 'review range spans passages: declared-fixture-001')
 
 
+class ControlEdgeExport(SyntheticExport):
+    TEXTS = {'alpha.md': '\u001cAlpha source about Rust memory.\u001c\n\nSecond alpha paragraph.\n',
+             'beta.md': SyntheticExport.TEXTS['beta.md']}
+
+
+class PassageEdgeTests(unittest.TestCase):
+    FIXTURE = ROOT / 'tests/fixtures/passage-edges'
+
+    def test_python_passages_match_the_fixture_shared_with_rust(self):
+        for case in json.loads((self.FIXTURE / 'cases.json').read_text()):
+            raw = case['text'].encode()
+            actual = [{'start': start, 'end': end, 'sha256': hashlib.sha256(raw[start:end]).hexdigest()}
+                      for start, end, _ in pilot_dataset.paragraphs(case['text'], 1800)]
+            self.assertEqual(actual, case['passages'], case['name'])
+
+    def test_trimmed_characters_are_the_rust_white_space_set(self):
+        expected = json.loads((self.FIXTURE / 'white_space.json').read_text())['white_space']
+        self.assertEqual([ord(c) for c in pilot_dataset.RustText.WHITE_SPACE], expected)
+
+    def test_contained_rule_uses_rust_passage_edges_around_a_control_separator(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        export, plan = ControlEdgeExport(root).build(ControlEdgeExport(root).plan_v2())
+        receipt = pilot_dataset.freeze(export, plan, root / 'frozen')
+        self.assertFalse(receipt['quality_gate_passed'])
+        rows = (root / 'frozen' / 'cases.jsonl').read_bytes().splitlines()
+        first = json.loads(rows[1])
+        self.assertEqual(first['review']['relevant_sources'][0]['start_byte'], 0)
+
+
 if __name__ == '__main__':
     unittest.main()

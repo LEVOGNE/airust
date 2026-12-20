@@ -80,7 +80,7 @@
       "kind": "check",
       "toolchain": null,
       "profiles": ["quick", "full"],
-      "inputs": ["scripts/pilot_dataset.py", "tests/pilot_freeze_test.py"],
+      "inputs": ["scripts/pilot_dataset.py", "scripts/reference_dataset.py", "tests/pilot_freeze_test.py", "tests/fixtures/passage-edges/**"],
       "configs": {"default": {"commands": [["{python}", "-B", "tests/pilot_freeze_test.py"]], "timeout_seconds": 300, "estimate_seconds": 5}}
     },
     {
