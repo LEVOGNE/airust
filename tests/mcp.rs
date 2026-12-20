@@ -1195,11 +1195,16 @@ impl CompatSession {
             }
         }
         if result["structuredContent"]["operation"] == "airust_status" {
+            let version = result["structuredContent"]["data"]["version"]
+                .as_str()
+                .unwrap()
+                .to_owned();
             result["structuredContent"]["data"]["version"] = json!(Self::PLACEHOLDER);
-            let mut text: Value =
-                serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
-            text["data"]["version"] = json!(Self::PLACEHOLDER);
-            result["content"][0]["text"] = text;
+            let text = result["content"][0]["text"].as_str().unwrap().to_owned();
+            let field = format!("\"version\":\"{version}\"");
+            assert_eq!(text.matches(&field).count(), 1, "status text: {text}");
+            result["content"][0]["text"] =
+                json!(text.replace(&field, &format!("\"version\":\"{}\"", Self::PLACEHOLDER)));
         }
         value
     }
