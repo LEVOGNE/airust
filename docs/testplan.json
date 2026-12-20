@@ -84,6 +84,15 @@
       "configs": {"default": {"commands": [["{python}", "-B", "tests/pilot_freeze_test.py"]], "timeout_seconds": 300, "estimate_seconds": 5}}
     },
     {
+      "id": "pilot-example",
+      "purpose": "Rust side of the pilot and passage rules: the unit tests of the reference workspace example with the pilot feature, so that a changed passage fixture is checked on both sides in quick.",
+      "kind": "test",
+      "profiles": ["full"],
+      "inputs": ["@toolchain", "@crate", "scripts/reference_dataset.py"],
+      "triggers": ["examples/**", "scripts/reference_dataset.py", "tests/fixtures/passage-edges/**"],
+      "configs": {"short": {"deterministic": true, "commands": [["cargo", "test", "--locked", "--features", "pilot", "--example", "reference_workspace"]], "timeout_seconds": 1800, "estimate_seconds": 120}}
+    },
+    {
       "id": "pdf-backend",
       "purpose": "Maintained PDF backend 0.3.6 regressions (separate crate and lock).",
       "kind": "test",
