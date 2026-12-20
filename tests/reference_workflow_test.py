@@ -45,6 +45,12 @@ class ReferenceWorkflowTests(unittest.TestCase):
         self.assertEqual(result.stdout, '')
         self.assertIn('compile with --features pilot', result.stderr)
 
+    def test_pilot_evaluate_without_quality_names_the_build_and_exits_with_one(self):
+        result = self.run_cli('pilot', 'evaluate', self.root / 'not-present', 'evaluation', '--checked-manifest-sha256', '0' * 64, check=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, '')
+        self.assertEqual(result.stderr, 'Error: compile with --features pilot,quality for the reference-v2 evaluator\n')
+
     def test_existing_destination_and_modified_workspace_fail_without_success_output(self):
         path = self.workspace / 'workspace.json'
         original = path.read_bytes()

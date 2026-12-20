@@ -180,10 +180,27 @@ fn run() -> Result<()> {
                     json!({"case_id":case.request.case_id,"source_ranges":"verified","review_identity":"caller declaration, not authenticated"})
                 );
             }
+            Some("evaluate") if args.len() == 6 && args[4] == "--checked-manifest-sha256" => {
+                #[cfg(feature = "quality")]
+                {
+                    let evaluation = pilot_support::evaluation::FrozenEvaluation::load(
+                        Path::new(&args[2]),
+                        &args[5],
+                    )?;
+                    println!("{}", evaluation.run(&args[3], control)?);
+                }
+                #[cfg(not(feature = "quality"))]
+                {
+                    return Err(
+                        "compile with --features pilot,quality for the reference-v2 evaluator"
+                            .into(),
+                    );
+                }
+            }
             _ => return Err("invalid pilot arguments; use --help".into()),
         },
         Some("--help" | "help") | None => {
-            println!("reference_workspace build INPUT_DIRECTORY NEW_WORKSPACE COLLECTION\nreference_workspace query WORKSPACE QUESTION [--profile CONFIG]\nreference_workspace serve WORKSPACE [--profile CONFIG]\nreference_workspace profile-check CONFIG\nreference_workspace profile-build WORKSPACE CONFIG NEW_VECTORS\nreference_workspace pilot init INPUT_DIRECTORY NEW_PILOT COLLECTION\nreference_workspace pilot capture PILOT REQUEST_JSON NEW_CASE_JSON [--profile CONFIG]\nreference_workspace pilot review PILOT CASE_JSON REVIEW_JSON NEW_CASE_JSON\nreference_workspace pilot check PILOT CASE_JSON\nreference_workspace pilot export PILOT SELECTED_CASE_DIRECTORY NEW_EXPORT");
+            println!("reference_workspace build INPUT_DIRECTORY NEW_WORKSPACE COLLECTION\nreference_workspace query WORKSPACE QUESTION [--profile CONFIG]\nreference_workspace serve WORKSPACE [--profile CONFIG]\nreference_workspace profile-check CONFIG\nreference_workspace profile-build WORKSPACE CONFIG NEW_VECTORS\nreference_workspace pilot init INPUT_DIRECTORY NEW_PILOT COLLECTION\nreference_workspace pilot capture PILOT REQUEST_JSON NEW_CASE_JSON [--profile CONFIG]\nreference_workspace pilot review PILOT CASE_JSON REVIEW_JSON NEW_CASE_JSON\nreference_workspace pilot check PILOT CASE_JSON\nreference_workspace pilot export PILOT SELECTED_CASE_DIRECTORY NEW_EXPORT\nreference_workspace pilot evaluate CHECKED_FROZEN_DIRECTORY development|evaluation --checked-manifest-sha256 HEX");
         }
         _ => return Err("invalid arguments; use reference_workspace --help".into()),
     }

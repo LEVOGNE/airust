@@ -455,6 +455,262 @@ pub fn export(workspace: &Workspace, input: &Path, output: &Path) -> Result<Valu
     Ok(manifest)
 }
 
+#[cfg(feature = "quality")]
+pub mod evaluation {
+    use super::*;
+    use airust::{
+        documents::Passage,
+        execution::WorkControl,
+        quality::{evaluate_ranking, Judgments, UnjudgedPolicy},
+    };
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+    #[serde(rename_all = "snake_case")]
+    pub enum RelevanceMatch {
+        Contained,
+        Overlap,
+    }
+
+    pub struct RangeJudgments<'a> {
+        workspace: &'a Workspace,
+        rule: RelevanceMatch,
+    }
+    impl<'a> RangeJudgments<'a> {
+        pub fn new(workspace: &'a Workspace, rule: RelevanceMatch) -> Self {
+            Self { workspace, rule }
+        }
+
+        fn matches(&self, passage: &Passage, source: &SourceRange) -> Result<bool> {
+            let snapshot = self
+                .workspace
+                .snapshots
+                .get(passage.document_id())
+                .ok_or("missing document revision")?;
+            let (start, end) = (passage.span().start_byte(), passage.span().end_byte());
+            Ok(passage.document_id() == source.document_id
+                && snapshot.revision() == source.revision
+                && match self.rule {
+                    RelevanceMatch::Contained => {
+                        start <= source.start_byte && source.end_byte <= end
+                    }
+                    RelevanceMatch::Overlap => source.start_byte < end && start < source.end_byte,
+                })
+        }
+
+        pub fn judgments(&self, case_id: &str, sources: &[SourceRange]) -> Result<Judgments> {
+            let mut relevant = BTreeSet::new();
+            for source in sources {
+                let mut found = false;
+                for (id, passage) in &self.workspace.passages {
+                    if self.matches(passage, source)? {
+                        relevant.insert(id.clone());
+                        found = true;
+                    }
+                }
+                if !found {
+                    return Err(match self.rule {
+                        RelevanceMatch::Contained => {
+                            format!("review range spans passages: {case_id}")
+                        }
+                        RelevanceMatch::Overlap => {
+                            format!("review range meets no passage: {case_id}")
+                        }
+                    }
+                    .into());
+                }
+            }
+            Ok(Judgments::new(relevant.into_iter().map(|id| (id, 1)))?)
+        }
+
+        pub fn score(
+            &self,
+            case_id: &str,
+            sources: &[SourceRange],
+            ranking: &[String],
+        ) -> Result<(f64, bool)> {
+            let judgments = self.judgments(case_id, sources)?;
+            let ndcg = evaluate_ranking(ranking, &judgments, 10, UnjudgedPolicy::NonRelevant)?
+                .ndcg_at_k()
+                .ok_or("no relevant passage for an answerable case")?;
+            let hit = ranking
+                .iter()
+                .take(6)
+                .any(|id| judgments.grade(id).is_some_and(|grade| grade > 0));
+            Ok((ndcg, hit))
+        }
+    }
+
+    pub struct FrozenEvaluation {
+        workspace: Workspace,
+        cases: Vec<(PilotCase, String)>,
+        manifest_sha256: String,
+        rule: RelevanceMatch,
+        ndcg_minimum: f64,
+        hit_minimum: f64,
+    }
+    impl FrozenEvaluation {
+        const FORMAT: &'static str = "airust-pilot-evaluation-freeze-v1";
+        const ARTIFACTS: [(&'static str, usize); 3] = [
+            ("workspace/workspace.json", MAX_JSON),
+            ("cases.jsonl", 32 * 1024 * 1024),
+            ("plan.json", 64 * 1024),
+        ];
+
+        pub fn load(frozen: &Path, checked_manifest_sha256: &str) -> Result<Self> {
+            let bytes = bounded_read(&frozen.join("manifest.json"), 16 * 1024)?;
+            let manifest_sha256 = sha256(&bytes);
+            if manifest_sha256 != checked_manifest_sha256 {
+                return Err("frozen manifest differs from the checked manifest".into());
+            }
+            let manifest: Value = serde_json::from_slice(&bytes)?;
+            if manifest["format"] != Self::FORMAT || manifest["quality_gate_passed"] != json!(false)
+            {
+                return Err("frozen manifest format".into());
+            }
+            let mut contents = Vec::new();
+            for (name, limit) in Self::ARTIFACTS {
+                let content = bounded_read(&frozen.join(name), limit)?;
+                if manifest["artifacts"][name]["sha256"] != json!(sha256(&content)) {
+                    return Err(format!("frozen artifact changed: {name}").into());
+                }
+                contents.push(content);
+            }
+            let plan: Value = serde_json::from_slice(&contents[2])?;
+            if plan["schema_version"] != json!(2) {
+                return Err("the reference-v2 evaluator requires plan schema 2".into());
+            }
+            let quality = &plan["policy"]["quality"];
+            let rule: RelevanceMatch = serde_json::from_value(quality["relevance_match"].clone())?;
+            let ndcg_minimum = quality["ndcg_at_10_minimum"]
+                .as_f64()
+                .ok_or("plan quality floors")?;
+            let hit_minimum = quality["hit_at_6_minimum"]
+                .as_f64()
+                .ok_or("plan quality floors")?;
+            let workspace = Workspace::load(&frozen.join("workspace"))?;
+            let identity = WorkspaceIdentity::of(&workspace);
+            if manifest["workspace"] != serde_json::to_value(&identity)? {
+                return Err("frozen workspace identity".into());
+            }
+            let mut cases = Vec::new();
+            for line in contents[1].split(|&byte| byte == b'\n') {
+                if line.is_empty() {
+                    continue;
+                }
+                let mut row: Value = serde_json::from_slice(line)?;
+                let assignment = row
+                    .as_object_mut()
+                    .and_then(|row| row.remove("assignment"))
+                    .ok_or("frozen case without assignment")?;
+                let split = assignment["split"]
+                    .as_str()
+                    .ok_or("frozen case assignment")?
+                    .to_owned();
+                let case: PilotCase = serde_json::from_value(row)?;
+                case.validate(&workspace, &identity)?;
+                if case.review.is_none() {
+                    return Err("frozen case without review".into());
+                }
+                cases.push((case, split));
+            }
+            Ok(Self {
+                workspace,
+                cases,
+                manifest_sha256,
+                rule,
+                ndcg_minimum,
+                hit_minimum,
+            })
+        }
+
+        pub fn run(&self, part: &str, control: impl Fn() -> Result<WorkControl>) -> Result<Value> {
+            if part != "development" && part != "evaluation" {
+                return Err("part must be development or evaluation".into());
+            }
+            let judge = RangeJudgments::new(&self.workspace, self.rule);
+            let mut outcomes = Vec::new();
+            let (mut ndcg_sum, mut hit_sum, mut answerable) = (0.0, 0.0, 0usize);
+            let (mut negatives, mut returned_on_negative) = (0usize, 0usize);
+            for (case, _) in self.cases.iter().filter(|(_, split)| split == part) {
+                let case_id = &case.request.case_id;
+                let review = case.review.as_ref().ok_or("frozen case without review")?;
+                let reply = self.workspace.query(&case.request.query, control()?)?;
+                let six: Vec<String> = reply["retrieval"]["hits"]
+                    .as_array()
+                    .ok_or("workspace reply without hits")?
+                    .iter()
+                    .map(|hit| {
+                        hit["id"]
+                            .as_str()
+                            .map(str::to_owned)
+                            .ok_or("hit without ID")
+                    })
+                    .collect::<std::result::Result<_, _>>()?;
+                let ranking = self.workspace.ranked_passage_ids(
+                    &case.request.query,
+                    &self.workspace.retrieval_options(10, &control()?)?,
+                )?;
+                CutoffAgreement::check(case_id, &six, &ranking)?;
+                match review.answerability {
+                    Answerability::Supported => {
+                        let (ndcg, hit) =
+                            judge.score(case_id, &review.relevant_sources, &ranking)?;
+                        answerable += 1;
+                        ndcg_sum += ndcg;
+                        hit_sum += f64::from(u8::from(hit));
+                        outcomes.push(json!({"case_id": case_id, "answerability": "supported", "ndcg_at_10": ndcg, "hit_at_6": hit, "returned": ranking.len()}));
+                    }
+                    Answerability::Unsupported => {
+                        negatives += 1;
+                        returned_on_negative += usize::from(!six.is_empty());
+                        outcomes.push(json!({"case_id": case_id, "answerability": "unsupported", "candidate_returned": !six.is_empty()}));
+                    }
+                    Answerability::Uncertain => {
+                        return Err(
+                            format!("frozen case with uncertain answerability: {case_id}").into(),
+                        )
+                    }
+                }
+            }
+            let mean = |sum: f64| (answerable > 0).then(|| sum / answerable as f64);
+            Ok(json!({
+                "format": "airust-reference-v2-evaluation-v1",
+                "manifest_sha256": self.manifest_sha256,
+                "part": part,
+                "profile": "lexical",
+                "relevance_match": self.rule,
+                "cases": outcomes,
+                "answerable_cases": answerable,
+                "mean_ndcg_at_10": mean(ndcg_sum),
+                "mean_hit_at_6": mean(hit_sum),
+                "ndcg_at_10_minimum": self.ndcg_minimum,
+                "hit_at_6_minimum": self.hit_minimum,
+                "unsupported_cases": negatives,
+                "candidate_returned_on_negative": (negatives > 0).then(|| returned_on_negative as f64 / negatives as f64),
+                "timings": "not measured",
+                "resources": "not measured",
+                "quality_gate_passed": false,
+                "quality_gate_reason": "one part with the lexical profile only; development selection, losses against the baseline, timings, resources and independent cases are not established by this report"
+            }))
+        }
+    }
+
+    pub struct CutoffAgreement;
+    impl CutoffAgreement {
+        pub fn check(case_id: &str, six: &[String], ranking: &[String]) -> Result<()> {
+            if six != &ranking[..ranking.len().min(6)] {
+                return Err(format!(
+                    "ranking differs between cutoff 6 and 10: {case_id} (6: {}, 10: {})",
+                    six.len(),
+                    ranking.len()
+                )
+                .into());
+            }
+            Ok(())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -575,5 +831,281 @@ mod tests {
         bad.query = "Rust".into();
         bad.case_id = "../../outside".into();
         assert!(request_valid(&bad).is_err());
+    }
+}
+
+#[cfg(all(test, feature = "quality"))]
+mod evaluation_tests {
+    use super::evaluation::*;
+    use super::*;
+    use airust::execution::WorkControl;
+
+    fn three_paragraphs() -> (Workspace, Vec<String>) {
+        let workspace = Workspace::from_texts(
+            "pilot",
+            vec![(
+                "guide.md".into(),
+                "Alpha intro.\n\nCafe Rust memory.\n\nTokyo stays.".into(),
+            )],
+        )
+        .unwrap();
+        let mut passages: Vec<_> = workspace
+            .passages
+            .iter()
+            .map(|(id, passage)| (passage.span().start_byte(), id.clone()))
+            .collect();
+        passages.sort();
+        let ids = passages.into_iter().map(|(_, id)| id).collect();
+        (workspace, ids)
+    }
+
+    fn range(workspace: &Workspace, start: usize, end: usize) -> SourceRange {
+        let (document_id, snapshot) = workspace.snapshots.iter().next().unwrap();
+        SourceRange {
+            document_id: document_id.clone(),
+            revision: snapshot.revision().to_owned(),
+            start_byte: start,
+            end_byte: end,
+            quote: snapshot.text()[start..end].to_owned(),
+        }
+    }
+
+    fn close(actual: f64, expected: f64) {
+        assert!((actual - expected).abs() < 1e-12, "{actual} != {expected}");
+    }
+
+    #[test]
+    fn range_judgments_score_contained_and_overlap_on_a_hand_computed_case() {
+        let (workspace, ids) = three_paragraphs();
+        assert_eq!(ids.len(), 3);
+        let within_second = range(&workspace, 19, 30);
+        let across_first_two = range(&workspace, 6, 18);
+        let ranking = vec![ids[2].clone(), ids[1].clone(), ids[0].clone()];
+        let contained = RangeJudgments::new(&workspace, RelevanceMatch::Contained);
+        let (ndcg, hit) = contained
+            .score("hand", &[within_second.clone()], &ranking)
+            .unwrap();
+        close(ndcg, 0.6309297535714575);
+        assert!(hit);
+        let overlap = RangeJudgments::new(&workspace, RelevanceMatch::Overlap);
+        let sources = [within_second, across_first_two];
+        let (ndcg, hit) = overlap.score("hand", &sources, &ranking).unwrap();
+        close(ndcg, 0.6934264036172708);
+        assert!(hit);
+        let partial = vec![ids[2].clone(), ids[1].clone()];
+        let (ndcg, _) = overlap.score("hand", &sources, &partial).unwrap();
+        close(ndcg, 0.38685280723454163);
+        let (ndcg, hit) = overlap.score("hand", &sources, &ranking[..1]).unwrap();
+        close(ndcg, 0.0);
+        assert!(!hit);
+    }
+
+    #[test]
+    fn an_answerable_range_that_meets_no_passage_stops_the_evaluation() {
+        let (workspace, ids) = three_paragraphs();
+        let across = range(&workspace, 6, 18);
+        let between = range(&workspace, 12, 14);
+        let error = RangeJudgments::new(&workspace, RelevanceMatch::Contained)
+            .score("case-x", &[across], &ids)
+            .unwrap_err();
+        assert_eq!(error.to_string(), "review range spans passages: case-x");
+        let error = RangeJudgments::new(&workspace, RelevanceMatch::Overlap)
+            .score("case-y", &[between], &ids)
+            .unwrap_err();
+        assert_eq!(error.to_string(), "review range meets no passage: case-y");
+    }
+
+    fn reply_ids(workspace: &Workspace, query: &str) -> Vec<String> {
+        workspace.query(query, WorkControl::default()).unwrap()["retrieval"]["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|hit| hit["id"].as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    fn reference() -> Workspace {
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/reference-v1");
+        Workspace::import(&fixture.join("sources"), "airust-reference").unwrap()
+    }
+
+    #[test]
+    fn the_ranking_at_ten_starts_with_the_reply_at_six() {
+        let workspace = reference();
+        let mut longer = 0;
+        for query in [
+            "memory safety",
+            "search index",
+            "Unicode text",
+            "cache",
+            "snapshot revision",
+        ] {
+            let six = reply_ids(&workspace, query);
+            let ranking = workspace
+                .ranked_passage_ids(
+                    query,
+                    &workspace
+                        .retrieval_options(10, &WorkControl::default())
+                        .unwrap(),
+                )
+                .unwrap();
+            CutoffAgreement::check(query, &six, &ranking).unwrap();
+            longer += usize::from(ranking.len() > 6);
+        }
+        assert!(longer > 0);
+    }
+
+    #[test]
+    fn a_ranking_cut_by_its_output_budget_stops_with_both_lengths() {
+        let workspace = reference();
+        let query = "memory safety";
+        let six = reply_ids(&workspace, query);
+        assert_eq!(six.len(), 6);
+        let cut = (1..=48)
+            .rev()
+            .filter_map(|kib| {
+                let options = workspace
+                    .retrieval_options(10, &WorkControl::default())
+                    .unwrap()
+                    .with_byte_budgets(4096, 12000, 2000, kib * 1024)
+                    .unwrap();
+                workspace.ranked_passage_ids(query, &options).ok()
+            })
+            .find(|ranking| !ranking.is_empty() && ranking.len() < six.len())
+            .unwrap();
+        let error = CutoffAgreement::check(query, &six, &cut).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "ranking differs between cutoff 6 and 10: {query} (6: 6, 10: {})",
+                cut.len()
+            )
+        );
+    }
+
+    struct Frozen {
+        directory: tempfile::TempDir,
+        manifest_sha256: String,
+    }
+    impl Frozen {
+        fn case(workspace: &Workspace, id: &str, query: &str, review: Review) -> Value {
+            let request = CaptureRequest {
+                case_id: id.into(),
+                query: query.into(),
+                language: "en".into(),
+                origin: Origin::SyntheticTest,
+                origin_evidence: "Explicit synthetic unit-test fixture".into(),
+            };
+            let response = workspace.query(query, WorkControl::default()).unwrap();
+            let mut case = PilotCase::capture(workspace, request, &response, 1.0).unwrap();
+            case.review = Some(review);
+            let mut row = serde_json::to_value(&case).unwrap();
+            row["assignment"] = json!({"family": id, "split": "evaluation"});
+            row
+        }
+        fn review(answerability: Answerability, sources: Vec<SourceRange>) -> Review {
+            Review {
+                reviewer: "synthetic".into(),
+                reviewer_kind: ReviewerKind::Test,
+                independence: Independence::SameAuthor,
+                answerability,
+                relevant_sources: sources,
+                notes: "synthetic test case".into(),
+            }
+        }
+        fn write(schema: u32) -> Self {
+            let (workspace, _) = three_paragraphs();
+            let directory = tempfile::tempdir().unwrap();
+            let root = directory.path();
+            workspace.save(&root.join("workspace")).unwrap();
+            let supported = Self::case(
+                &workspace,
+                "case-1",
+                "Rust memory",
+                Self::review(Answerability::Supported, vec![range(&workspace, 19, 30)]),
+            );
+            let unsupported = Self::case(
+                &workspace,
+                "case-2",
+                "volcano",
+                Self::review(Answerability::Unsupported, Vec::new()),
+            );
+            let mut cases = Vec::new();
+            for row in [supported, unsupported] {
+                cases.extend(serde_json::to_vec(&row).unwrap());
+                cases.push(b'\n');
+            }
+            fs::write(root.join("cases.jsonl"), &cases).unwrap();
+            let plan = json!({"schema_version": schema, "policy": {"quality": {"relevance_match": "contained", "ndcg_at_10_minimum": 0.75, "hit_at_6_minimum": 0.8}}});
+            fs::write(root.join("plan.json"), serde_json::to_vec(&plan).unwrap()).unwrap();
+            let artifacts: serde_json::Map<String, Value> =
+                ["workspace/workspace.json", "cases.jsonl", "plan.json"]
+                    .iter()
+                    .map(|name| {
+                        (
+                            (*name).to_owned(),
+                            json!({"sha256": sha256(&fs::read(root.join(name)).unwrap())}),
+                        )
+                    })
+                    .collect();
+            let manifest = json!({"format": "airust-pilot-evaluation-freeze-v1", "workspace": WorkspaceIdentity::of(&workspace), "quality_gate_passed": false, "artifacts": artifacts});
+            let bytes = serde_json::to_vec(&manifest).unwrap();
+            fs::write(root.join("manifest.json"), &bytes).unwrap();
+            Self {
+                directory,
+                manifest_sha256: sha256(&bytes),
+            }
+        }
+    }
+
+    #[test]
+    fn a_frozen_evaluation_reports_one_lexical_part_and_never_passes_the_gate() {
+        let frozen = Frozen::write(2);
+        let evaluation =
+            FrozenEvaluation::load(frozen.directory.path(), &frozen.manifest_sha256).unwrap();
+        let report = evaluation
+            .run("evaluation", || Ok(WorkControl::default()))
+            .unwrap();
+        assert_eq!(report["quality_gate_passed"], false);
+        assert_eq!(report["profile"], "lexical");
+        assert_eq!(report["part"], "evaluation");
+        assert_eq!(report["manifest_sha256"], frozen.manifest_sha256);
+        assert_eq!(report["timings"], "not measured");
+        assert_eq!(report["resources"], "not measured");
+        assert_eq!(report["answerable_cases"], 1);
+        assert_eq!(report["unsupported_cases"], 1);
+        assert_eq!(report["cases"].as_array().unwrap().len(), 2);
+        let empty = evaluation
+            .run("development", || Ok(WorkControl::default()))
+            .unwrap();
+        assert_eq!(empty["answerable_cases"], 0);
+        assert_eq!(empty["quality_gate_passed"], false);
+        assert!(evaluation
+            .run("training", || Ok(WorkControl::default()))
+            .is_err());
+    }
+
+    #[test]
+    fn a_frozen_evaluation_refuses_schema_one_another_manifest_and_changed_cases() {
+        let frozen = Frozen::write(1);
+        let Err(error) = FrozenEvaluation::load(frozen.directory.path(), &frozen.manifest_sha256)
+        else {
+            panic!("frozen evaluation loaded");
+        };
+        assert_eq!(
+            error.to_string(),
+            "the reference-v2 evaluator requires plan schema 2"
+        );
+        let frozen = Frozen::write(2);
+        assert!(FrozenEvaluation::load(frozen.directory.path(), &"0".repeat(64)).is_err());
+        let cases = frozen.directory.path().join("cases.jsonl");
+        let mut bytes = fs::read(&cases).unwrap();
+        bytes.push(b'\n');
+        fs::write(&cases, bytes).unwrap();
+        let Err(error) = FrozenEvaluation::load(frozen.directory.path(), &frozen.manifest_sha256)
+        else {
+            panic!("frozen evaluation loaded");
+        };
+        assert_eq!(error.to_string(), "frozen artifact changed: cases.jsonl");
     }
 }

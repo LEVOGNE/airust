@@ -423,6 +423,23 @@ impl Workspace {
         })
     }
 
+    #[cfg(feature = "quality")]
+    pub fn ranked_passage_ids(
+        &self,
+        query: &str,
+        options: &RetrievalOptions,
+    ) -> Result<Vec<String>> {
+        let response = Retriever::new(LexicalSource::new(&self.index)).query(query, options)?;
+        response
+            .hits()
+            .iter()
+            .map(|hit| {
+                self.locate(hit)?;
+                Ok(hit.id.clone())
+            })
+            .collect()
+    }
+
     pub fn retrieval_options(
         &self,
         limit: usize,

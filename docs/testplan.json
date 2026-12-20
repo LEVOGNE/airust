@@ -85,12 +85,12 @@
     },
     {
       "id": "pilot-example",
-      "purpose": "Rust side of the pilot and passage rules: the unit tests of the reference workspace example with the pilot feature, so that a changed passage fixture is checked on both sides in quick.",
+      "purpose": "Rust side of the pilot and passage rules: the unit tests of the reference workspace example with pilot and with pilot,quality (the reference-v2 evaluator), so that a changed passage fixture is checked on both sides in quick and both cfg branches compile.",
       "kind": "test",
       "profiles": ["full"],
       "inputs": ["@toolchain", "@crate", "scripts/reference_dataset.py"],
       "triggers": ["examples/**", "scripts/reference_dataset.py", "tests/fixtures/passage-edges/**"],
-      "configs": {"short": {"deterministic": true, "commands": [["cargo", "test", "--locked", "--features", "pilot", "--example", "reference_workspace"]], "timeout_seconds": 1800, "estimate_seconds": 120}}
+      "configs": {"short": {"deterministic": true, "commands": [["cargo", "test", "--locked", "--features", "pilot", "--example", "reference_workspace"], ["cargo", "test", "--locked", "--features", "pilot,quality", "--example", "reference_workspace"]], "timeout_seconds": 1800, "estimate_seconds": 120}}
     },
     {
       "id": "pdf-backend",
