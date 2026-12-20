@@ -967,3 +967,38 @@ fn same_text_writes_refresh_search_metadata_and_record_every_revision() {
     }
     assert_eq!(index.history_len(), 4);
 }
+
+#[test]
+fn a_versioned_index_written_by_0_6_11_is_rewritten_byte_for_byte() {
+    let original = include_str!("fixtures/compat-0.6.11/versioned-index.json");
+    let index = VersionedIndex::from_json(original).unwrap();
+    let rewritten = index.to_json().unwrap();
+    let first_difference = original
+        .bytes()
+        .zip(rewritten.bytes())
+        .position(|(a, b)| a != b)
+        .unwrap_or(original.len().min(rewritten.len()));
+    assert!(
+        rewritten == original,
+        "first differing byte at {first_difference}: {:?} != {:?}",
+        String::from_utf8_lossy(
+            &original.as_bytes()
+                [first_difference.min(original.len())..(first_difference + 40).min(original.len())]
+        ),
+        String::from_utf8_lossy(
+            &rewritten.as_bytes()[first_difference.min(rewritten.len())
+                ..(first_difference + 40).min(rewritten.len())]
+        )
+    );
+    assert_eq!(index.sequence(), 5);
+    assert_eq!(
+        index.index().get("a/größe").unwrap().text,
+        "Zweite Fassung, ersetzt die erste."
+    );
+    assert!(index.index().get("b").is_none());
+    assert!(index.version("b").unwrap().is_deleted());
+    assert_eq!(
+        index.version("a/größe").unwrap().change().reason(),
+        Some("Ersetzen \"mit Zitat\"")
+    );
+}

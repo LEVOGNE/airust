@@ -5,9 +5,11 @@
   "scope": "Small authored fixtures written by the published airust 0.6.11 from crates.io (package checksum equal to the registry's); not application data. One fixture per stored format; each is read by the current tests.",
   "sha256": {
     "store.sqlite": "940e6cc36b1a558f410e0ad37af1cac2332a26a3914368f90978da6692c8dfd0",
-    "store-expected.json": "d1e6bc48eb33105abadfe0f71f7ee490c156349d477ed4c8d94ddab935500a02"
+    "store-expected.json": "d1e6bc48eb33105abadfe0f71f7ee490c156349d477ed4c8d94ddab935500a02",
+    "versioned-index.json": "9c5d3891258316e7bc58ba3e908932ef56ebf9bb10103b36fa91bea4c2269682"
   },
   "formats": {
-    "store.sqlite": "SqliteStore file (sqlite-storage), namespace compat-0.6.11, two commits: four puts with Unicode IDs, metadata floats and nesting, then one delete; store-expected.json holds the revision and entries that 0.6.11 read back"
+    "store.sqlite": "SqliteStore file (sqlite-storage), namespace compat-0.6.11, two commits: four puts with Unicode IDs, metadata floats and nesting, then one delete; store-expected.json holds the revision and entries that 0.6.11 read back",
+    "versioned-index.json": "VersionedIndex::to_json (versioning), history limit 16, five revisions: insert, insert, replace with change metadata, delete, insert; floats including 1e-7, 2.5e-12, 0.30000000000000004, -0.0 and the largest f64; written deterministically and rewritten byte for byte by 0.6.11 itself"
   }
 }
