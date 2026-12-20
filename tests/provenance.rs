@@ -579,3 +579,37 @@ fn span_endpoints_match_independent_positions_at_line_and_utf8_boundaries() {
         }
     }
 }
+
+#[test]
+fn a_provenance_store_written_by_0_6_11_is_rewritten_byte_for_byte() {
+    let original = include_str!("fixtures/compat-0.6.11/provenance.json");
+    let store = ProvenanceStore::from_json(original).unwrap();
+    let rewritten = store.to_json().unwrap();
+    let first = original
+        .bytes()
+        .zip(rewritten.bytes())
+        .position(|(a, b)| a != b)
+        .unwrap_or(original.len().min(rewritten.len()));
+    assert!(
+        rewritten == original,
+        "first differing byte at {first}: {:?} != {:?}",
+        String::from_utf8_lossy(
+            &original.as_bytes()[first.min(original.len())..(first + 40).min(original.len())]
+        ),
+        String::from_utf8_lossy(
+            &rewritten.as_bytes()[first.min(rewritten.len())..(first + 40).min(rewritten.len())]
+        )
+    );
+    assert_eq!(store.source_count(), 4);
+    let code = store.source("code/東京.rs").unwrap();
+    let span = code.code_span().unwrap();
+    assert_eq!((span.start().line(), span.start().byte_column()), (3, 4));
+    assert_eq!((span.end().line(), span.end().byte_column()), (5, 10));
+    assert_eq!(code.revision(), Some("abc123"));
+    let handbook = store.source("doc/straße#1").unwrap();
+    assert_eq!(
+        handbook.text_span().map(|s| (s.start_byte(), s.end_byte())),
+        Some((4, 20))
+    );
+    assert_eq!(handbook.page(), Some(3));
+}

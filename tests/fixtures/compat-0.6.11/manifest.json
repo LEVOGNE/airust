@@ -7,11 +7,13 @@
     "store.sqlite": "940e6cc36b1a558f410e0ad37af1cac2332a26a3914368f90978da6692c8dfd0",
     "store-expected.json": "d1e6bc48eb33105abadfe0f71f7ee490c156349d477ed4c8d94ddab935500a02",
     "versioned-index.json": "9c5d3891258316e7bc58ba3e908932ef56ebf9bb10103b36fa91bea4c2269682",
-    "memory-snapshot.json": "7d0236ad05735e47cc6bef013f93cbdf974df1b23cfc3eac79c5d540dea79550"
+    "memory-snapshot.json": "7d0236ad05735e47cc6bef013f93cbdf974df1b23cfc3eac79c5d540dea79550",
+    "provenance.json": "d6cedcf262d2b776d91b14868c599c41a3aae90967084cf9aa0a7f1cf4845cc1"
   },
   "formats": {
     "store.sqlite": "SqliteStore file (sqlite-storage), namespace compat-0.6.11, two commits: four puts with Unicode IDs, metadata floats and nesting, then one delete; store-expected.json holds the revision and entries that 0.6.11 read back",
     "versioned-index.json": "VersionedIndex::to_json (versioning), history limit 16, five revisions: insert, insert, replace with change metadata, delete, insert; floats including 1e-7, 2.5e-12, 0.30000000000000004, -0.0 and the largest f64; written deterministically and rewritten byte for byte by 0.6.11 itself",
-    "memory-snapshot.json": "MemoryStore::to_json (memory), policy supersede_older, single-valued lives_in and status: m1 superseded by m2 through lives_in, m3 pinned, m4 forgotten; provenance with Unicode source IDs, claims, floats including 0.30000000000000004, 1e-7, -0.0 and the largest f64; written deterministically and rewritten byte for byte by 0.6.11 itself"
+    "memory-snapshot.json": "MemoryStore::to_json (memory), policy supersede_older, single-valued lives_in and status: m1 superseded by m2 through lives_in, m3 pinned, m4 forgotten; provenance with Unicode source IDs, claims, floats including 0.30000000000000004, 1e-7, -0.0 and the largest f64; written deterministically and rewritten byte for byte by 0.6.11 itself",
+    "provenance.json": "ProvenanceStore::to_json (provenance): four sources with revisions r1, r2, abc123 and 2026-11-30, Unicode IDs, a document page with a text span, a file with a code span of lines and byte columns, a URI and metadata floats; three entries, one bound by ID only; no embedded checksum in this format; written deterministically and rewritten byte for byte by 0.6.11 itself"
   }
 }
