@@ -717,6 +717,27 @@ fn snapshots_restore_under_the_limits_the_caller_declares() {
 }
 
 #[test]
+fn raised_limits_alone_do_not_make_a_small_snapshot_unreadable_with_defaults() {
+    let limits = MemoryLimits {
+        max_records: 2_000_000,
+        max_provenance: 20,
+        max_claims: 40,
+        max_single_valued: 2000,
+    };
+    let mut store = MemoryStore::new().with_limits(limits).unwrap();
+    Fixture::remember(
+        &mut store,
+        "a",
+        vec![Fixture::source("s0", "v1")],
+        vec![Fixture::claim("x", "p0", "y")],
+        1,
+    );
+    let json = store.to_json().unwrap();
+    let restored = MemoryStore::from_json(&json).unwrap();
+    assert_eq!(restored.to_json().unwrap(), json);
+}
+
+#[test]
 fn forgetting_the_superseding_record_clears_its_marker() {
     let mut store = Fixture::superseding();
     Fixture::capital(&mut store, "x", "paris", 0);
