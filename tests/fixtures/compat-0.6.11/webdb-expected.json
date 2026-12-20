@@ -1,0 +1,882 @@
+{
+  "categories": [
+    {
+      "color": "#123456",
+      "created_at": "2026-12-20 19:03:50",
+      "description": "Beschreibung mit äöü",
+      "id": 1,
+      "name": "Allgemein"
+    }
+  ],
+  "chats_active": [
+    {
+      "archived": false,
+      "created_at": "2026-12-20 19:03:49",
+      "id": 1,
+      "title": "Erster Chat – Grüße",
+      "updated_at": "2026-12-20 19:03:50"
+    }
+  ],
+  "chats_all": [
+    {
+      "archived": false,
+      "created_at": "2026-12-20 19:03:49",
+      "id": 1,
+      "title": "Erster Chat – Grüße",
+      "updated_at": "2026-12-20 19:03:50"
+    },
+    {
+      "archived": true,
+      "created_at": "2026-12-20 19:03:50",
+      "id": 2,
+      "title": "Archiv",
+      "updated_at": "2026-12-20 19:03:50"
+    }
+  ],
+  "messages": [
+    {
+      "chat_id": 1,
+      "messages": [
+        {
+          "chat_id": 1,
+          "confidence": null,
+          "content": "Was ist 東京?",
+          "id": 1,
+          "role": "user",
+          "timestamp": "2026-12-20 19:03:49"
+        },
+        {
+          "chat_id": 1,
+          "confidence": 0.30000000000000004,
+          "content": "Antwort mit \"Zitat\" und \\ Rückstrich",
+          "id": 2,
+          "role": "assistant",
+          "timestamp": "2026-12-20 19:03:50"
+        }
+      ]
+    },
+    {
+      "chat_id": 2,
+      "messages": [
+        {
+          "chat_id": 2,
+          "confidence": 1e-7,
+          "content": "kurz",
+          "id": 3,
+          "role": "user",
+          "timestamp": "2026-12-20 19:03:50"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    [
+      "internal.bot_marks_repaired",
+      "true"
+    ],
+    [
+      "theme",
+      "dark"
+    ],
+    [
+      "font_size",
+      "13"
+    ],
+    [
+      "dark.accent_color",
+      "#ffd6d6"
+    ],
+    [
+      "dark.bg_color",
+      "#002929"
+    ],
+    [
+      "dark.bg_auto",
+      "true"
+    ],
+    [
+      "dark.text_color",
+      "#e4e4f0"
+    ],
+    [
+      "dark.text_auto",
+      "true"
+    ],
+    [
+      "light.accent_color",
+      "#3b3a45"
+    ],
+    [
+      "light.bg_color",
+      "#c4c5ba"
+    ],
+    [
+      "light.bg_auto",
+      "true"
+    ],
+    [
+      "light.text_color",
+      "#1a1b2e"
+    ],
+    [
+      "light.text_auto",
+      "true"
+    ],
+    [
+      "language",
+      "de"
+    ],
+    [
+      "compat.note",
+      "Grüße \"zitiert\" \\ Rückstrich"
+    ],
+    [
+      "compat.source",
+      "https://example.org/quelle"
+    ]
+  ],
+  "training_all": [
+    {
+      "category_id": 1,
+      "created_at": "2026-12-20 19:03:52",
+      "id": 3,
+      "input": "Frage C",
+      "output_format": "markdown",
+      "output_text": "**fett** und `code`",
+      "weight": 1.0
+    },
+    {
+      "category_id": null,
+      "created_at": "2026-12-20 19:03:51",
+      "id": 2,
+      "input": "Frage B",
+      "metadata": {
+        "source": "https://example.org/doc",
+        "tags": [
+          "a",
+          "b"
+        ]
+      },
+      "output_format": "json",
+      "output_text": "{\"k\":[1,2.5,-0.0],\"s\":\"東京\"}",
+      "weight": 0.75
+    },
+    {
+      "category_id": 1,
+      "created_at": "2026-12-20 19:03:51",
+      "id": 1,
+      "input": "Frage A",
+      "output_format": "text",
+      "output_text": "Antwort A",
+      "weight": 1.5
+    }
+  ],
+  "training_none": [
+    {
+      "category_id": 1,
+      "created_at": "2026-12-20 19:03:52",
+      "id": 3,
+      "input": "Frage C",
+      "output_format": "markdown",
+      "output_text": "**fett** und `code`",
+      "weight": 1.0
+    },
+    {
+      "category_id": null,
+      "created_at": "2026-12-20 19:03:51",
+      "id": 2,
+      "input": "Frage B",
+      "metadata": {
+        "source": "https://example.org/doc",
+        "tags": [
+          "a",
+          "b"
+        ]
+      },
+      "output_format": "json",
+      "output_text": "{\"k\":[1,2.5,-0.0],\"s\":\"東京\"}",
+      "weight": 0.75
+    },
+    {
+      "category_id": 1,
+      "created_at": "2026-12-20 19:03:51",
+      "id": 1,
+      "input": "Frage A",
+      "output_format": "text",
+      "output_text": "Antwort A",
+      "weight": 1.5
+    }
+  ],
+  "translations_de": [],
+  "translations_en": [
+    [
+      "agent.tfidf.name",
+      "Smart Search"
+    ],
+    [
+      "agent.tfidf.desc",
+      "Ranks answers by shared words (BM25)"
+    ],
+    [
+      "agent.exact.name",
+      "Word-for-Word"
+    ],
+    [
+      "agent.exact.desc",
+      "Must match exactly, ignores caps"
+    ],
+    [
+      "agent.fuzzy.name",
+      "Close Enough"
+    ],
+    [
+      "agent.fuzzy.desc",
+      "Also finds typos and similar words"
+    ],
+    [
+      "agent.context.name",
+      "Remembers Chat"
+    ],
+    [
+      "agent.context.desc",
+      "Uses previous messages for better answers"
+    ],
+    [
+      "kb.search",
+      "Search..."
+    ],
+    [
+      "nav.agent",
+      "Assistant"
+    ],
+    [
+      "nav.chat",
+      "Chat"
+    ],
+    [
+      "nav.knowledge",
+      "Brain"
+    ],
+    [
+      "nav.settings",
+      "Settings"
+    ],
+    [
+      "nav.guide",
+      "Guide"
+    ],
+    [
+      "nav.chats",
+      "Chats"
+    ],
+    [
+      "chat.placeholder",
+      "Ask a question..."
+    ],
+    [
+      "chat.send",
+      "Send"
+    ],
+    [
+      "chat.new",
+      "New Chat"
+    ],
+    [
+      "chat.archive",
+      "Archive"
+    ],
+    [
+      "chat.delete",
+      "Delete"
+    ],
+    [
+      "chat.show_archive",
+      "Show Archive"
+    ],
+    [
+      "chat.hide_archive",
+      "Hide Archive"
+    ],
+    [
+      "chat.confidence",
+      "Confidence"
+    ],
+    [
+      "kb.add",
+      "Teach Something"
+    ],
+    [
+      "kb.input",
+      "Question"
+    ],
+    [
+      "kb.output",
+      "Answer"
+    ],
+    [
+      "kb.weight",
+      "Weight"
+    ],
+    [
+      "kb.save",
+      "Save Brain"
+    ],
+    [
+      "kb.load",
+      "Load Brain"
+    ],
+    [
+      "kb.path_placeholder",
+      "Path (e.g. ./knowledge/my.json)"
+    ],
+    [
+      "pdf.title",
+      "Upload PDF"
+    ],
+    [
+      "pdf.drop",
+      "Drop PDF here or click"
+    ],
+    [
+      "settings.theme",
+      "Appearance"
+    ],
+    [
+      "settings.dark",
+      "Dark"
+    ],
+    [
+      "settings.light",
+      "Light"
+    ],
+    [
+      "settings.color",
+      "Accent Color"
+    ],
+    [
+      "settings.bg_color",
+      "Background"
+    ],
+    [
+      "settings.bg_auto",
+      "Auto from Accent"
+    ],
+    [
+      "settings.text_color",
+      "Text Color"
+    ],
+    [
+      "settings.text_auto",
+      "Auto from BG"
+    ],
+    [
+      "settings.language",
+      "Language"
+    ],
+    [
+      "settings.font_size",
+      "Text Size"
+    ],
+    [
+      "status.agent",
+      "Assistant"
+    ],
+    [
+      "status.examples",
+      "Knowledge"
+    ],
+    [
+      "status.version",
+      "Version"
+    ],
+    [
+      "bot.title",
+      "Bots"
+    ],
+    [
+      "bot.new",
+      "New Bot"
+    ],
+    [
+      "bot.crawler",
+      "Web Crawler"
+    ],
+    [
+      "bot.processor",
+      "Data Processor"
+    ],
+    [
+      "bot.start",
+      "Start"
+    ],
+    [
+      "bot.stop",
+      "Stop"
+    ],
+    [
+      "bot.running",
+      "Running..."
+    ],
+    [
+      "bot.name",
+      "Name"
+    ],
+    [
+      "bot.type",
+      "Type"
+    ],
+    [
+      "bot.url",
+      "URL"
+    ],
+    [
+      "bot.mode",
+      "Mode"
+    ],
+    [
+      "data.title",
+      "Data Review"
+    ],
+    [
+      "data.approve",
+      "Approve"
+    ],
+    [
+      "data.reject",
+      "Reject"
+    ],
+    [
+      "data.approve_all",
+      "Approve All"
+    ],
+    [
+      "data.add_to_kb",
+      "Add to Brain"
+    ],
+    [
+      "tab.chat",
+      "Chat"
+    ],
+    [
+      "tab.training",
+      "Training"
+    ],
+    [
+      "tab.files",
+      "Files"
+    ],
+    [
+      "tab.vectordb",
+      "VectorDB"
+    ],
+    [
+      "training.categories",
+      "Categories"
+    ],
+    [
+      "training.add_example",
+      "Add Example"
+    ],
+    [
+      "training.import",
+      "Import JSON"
+    ],
+    [
+      "training.export",
+      "Export JSON"
+    ],
+    [
+      "training.category_name",
+      "Category Name"
+    ],
+    [
+      "files.new_file",
+      "New File"
+    ],
+    [
+      "files.new_folder",
+      "New Folder"
+    ],
+    [
+      "files.save",
+      "Save"
+    ],
+    [
+      "files.delete",
+      "Delete"
+    ],
+    [
+      "files.rename",
+      "Rename"
+    ],
+    [
+      "vectordb.collections",
+      "Collections"
+    ],
+    [
+      "vectordb.add_entry",
+      "Add Entry"
+    ],
+    [
+      "vectordb.search",
+      "Search"
+    ],
+    [
+      "vectordb.new_collection",
+      "New Collection"
+    ],
+    [
+      "import.title",
+      "Import Dataset"
+    ],
+    [
+      "import.tatoeba",
+      "Tatoeba (TSV)"
+    ],
+    [
+      "import.drop",
+      "Drop TSV file here or click"
+    ],
+    [
+      "import.importing",
+      "Importing..."
+    ],
+    [
+      "import.info",
+      "Tatoeba bilingual sentence pairs from manythings.org/anki/"
+    ],
+    [
+      "console.title",
+      "Console"
+    ],
+    [
+      "console.clear",
+      "Clear"
+    ],
+    [
+      "console.placeholder",
+      "Type a command..."
+    ],
+    [
+      "nav.tools",
+      "Tools"
+    ],
+    [
+      "nav.review",
+      "Review"
+    ],
+    [
+      "kb.all",
+      "All"
+    ],
+    [
+      "kb.categories",
+      "Categories"
+    ],
+    [
+      "kb.import",
+      "Import"
+    ],
+    [
+      "vectordb.search_btn",
+      "Search"
+    ],
+    [
+      "landing.tagline",
+      "A Modular Knowledge Intelligence Engine"
+    ],
+    [
+      "landing.desc",
+      "Find knowledge, compare text, and propose connections. This optional dashboard uses the AIRust Rust library."
+    ],
+    [
+      "landing.badge.version",
+      "v0.6.11"
+    ],
+    [
+      "landing.badge.license",
+      "MIT License"
+    ],
+    [
+      "landing.badge.rust",
+      "Rust 1.89+"
+    ],
+    [
+      "landing.badge.tests",
+      "Tests & CI"
+    ],
+    [
+      "landing.claim",
+      "Local core · Optional integrations"
+    ],
+    [
+      "landing.cta",
+      "Try it now"
+    ],
+    [
+      "landing.features.title",
+      "Features"
+    ],
+    [
+      "landing.features.sub",
+      "Optional tools around the AIRust knowledge library"
+    ],
+    [
+      "landing.feat.agents.name",
+      "4 Agent Types"
+    ],
+    [
+      "landing.feat.agents.desc",
+      "Exact Match, Fuzzy Match, BM25 lexical search, Context-Aware"
+    ],
+    [
+      "landing.feat.kb.name",
+      "Knowledge Base"
+    ],
+    [
+      "landing.feat.kb.desc",
+      "JSON-based, compile-time embedded, runtime expandable"
+    ],
+    [
+      "landing.feat.pdf.name",
+      "PDF Processing"
+    ],
+    [
+      "landing.feat.pdf.desc",
+      "Convert PDFs to structured training data with smart chunking"
+    ],
+    [
+      "landing.feat.dashboard.name",
+      "Web Dashboard"
+    ],
+    [
+      "landing.feat.dashboard.desc",
+      "Full UI with chat, training manager, bot control, file browser"
+    ],
+    [
+      "landing.feat.bots.name",
+      "Bot Ecosystem"
+    ],
+    [
+      "landing.feat.bots.desc",
+      "Automated web scraping with review workflow"
+    ],
+    [
+      "landing.feat.vectordb.name",
+      "Vector Database"
+    ],
+    [
+      "landing.feat.vectordb.desc",
+      "Embedding storage and similarity search"
+    ],
+    [
+      "landing.feat.chat.name",
+      "Chat History"
+    ],
+    [
+      "landing.feat.chat.desc",
+      "Persistent conversations with archiving"
+    ],
+    [
+      "landing.feat.multilang.name",
+      "English Interface"
+    ],
+    [
+      "landing.feat.multilang.desc",
+      "Clear English labels and documentation"
+    ],
+    [
+      "landing.feat.api.name",
+      "REST API"
+    ],
+    [
+      "landing.feat.api.desc",
+      "50+ endpoints for full programmatic control"
+    ],
+    [
+      "landing.feat.console.name",
+      "WebSocket Console"
+    ],
+    [
+      "landing.feat.console.desc",
+      "Live terminal with server logs, shell access, built-in commands"
+    ],
+    [
+      "landing.feat.docker.name",
+      "Docker Support"
+    ],
+    [
+      "landing.feat.docker.desc",
+      "One-command deployment with containers"
+    ],
+    [
+      "landing.feat.cli.name",
+      "CLI Tools"
+    ],
+    [
+      "landing.feat.cli.desc",
+      "Interactive mode, query tools, PDF conversion"
+    ],
+    [
+      "landing.arch.title",
+      "Architecture"
+    ],
+    [
+      "landing.arch.sub",
+      "A layered architecture: agents do the thinking, the knowledge base stores the data, and the web server provides the interface"
+    ],
+    [
+      "landing.traits.th.trait",
+      "Trait"
+    ],
+    [
+      "landing.traits.th.purpose",
+      "Purpose"
+    ],
+    [
+      "landing.traits.agent.purpose",
+      "Base trait: predict(), confidence(), can_answer()"
+    ],
+    [
+      "landing.traits.trainable.purpose",
+      "Adds train(), add_example()"
+    ],
+    [
+      "landing.traits.contextual.purpose",
+      "Adds add_context(), clear_context() for conversation memory"
+    ],
+    [
+      "landing.traits.confidence.purpose",
+      "Adds calculate_confidence(), predict_top_n()"
+    ],
+    [
+      "landing.agents.title",
+      "Agent Types"
+    ],
+    [
+      "landing.agents.sub",
+      "The brain of AIRust — choose the right agent for your use case"
+    ],
+    [
+      "landing.agent.match.title",
+      "MatchAgent"
+    ],
+    [
+      "landing.agent.match.desc",
+      "The simplest and fastest agent. Compares questions directly against training data using exact or fuzzy matching with Levenshtein distance."
+    ],
+    [
+      "landing.agent.match.use",
+      "Best for: FAQ bots, command recognition, structured Q&A"
+    ],
+    [
+      "landing.agent.tfidf.title",
+      "TfidfAgent"
+    ],
+    [
+      "landing.agent.tfidf.desc",
+      "Lexical BM25 ranking using shared terms. Synonyms and meaning require an optional external model."
+    ],
+    [
+      "landing.agent.tfidf.use",
+      "Best for: Natural language Q&A, documentation search"
+    ],
+    [
+      "landing.agent.context.title",
+      "ContextAgent"
+    ],
+    [
+      "landing.agent.context.desc",
+      "Wraps any agent and adds conversation memory. Maintains context across messages for multi-turn dialogue."
+    ],
+    [
+      "landing.agent.context.use",
+      "Best for: Chatbots, support agents, interactive assistants"
+    ],
+    [
+      "landing.bench.title",
+      "By the Numbers"
+    ],
+    [
+      "landing.bench.sub",
+      "Built for performance, privacy, and simplicity"
+    ],
+    [
+      "landing.bench.tests.label",
+      "Automated Checks"
+    ],
+    [
+      "landing.bench.apis.label",
+      "Required LLM APIs"
+    ],
+    [
+      "landing.bench.endpoints.label",
+      "REST Endpoints"
+    ],
+    [
+      "landing.bench.local.label",
+      "Local Core"
+    ],
+    [
+      "landing.install.title",
+      "Get Started"
+    ],
+    [
+      "landing.install.sub",
+      "Up and running in seconds"
+    ],
+    [
+      "landing.showroom",
+      "SHOWROOM"
+    ]
+  ],
+  "vector_collections": [
+    {
+      "created_at": "2026-12-20 19:03:52",
+      "description": "Vektoren mit Grenzwerten",
+      "id": 1,
+      "name": "Sammlung"
+    }
+  ],
+  "vector_entries": [
+    {
+      "all": [
+        {
+          "collection_id": 1,
+          "content": "Eintrag zwei 東京",
+          "created_at": "2026-12-20 19:03:53",
+          "embedding_json": "[0.5,0.25]",
+          "id": 2,
+          "metadata_json": "{}"
+        },
+        {
+          "collection_id": 1,
+          "content": "Eintrag eins",
+          "created_at": "2026-12-20 19:03:53",
+          "embedding_json": "[0.1,-0.0,1e-7,1.7976931348623157e308]",
+          "id": 1,
+          "metadata_json": "{\"lang\":\"de\"}"
+        }
+      ],
+      "collection_id": 1,
+      "entries": [
+        {
+          "collection_id": 1,
+          "content": "Eintrag zwei 東京",
+          "created_at": "2026-12-20 19:03:53",
+          "embedding_json": "[0.5,0.25]",
+          "id": 2,
+          "metadata_json": "{}"
+        },
+        {
+          "collection_id": 1,
+          "content": "Eintrag eins",
+          "created_at": "2026-12-20 19:03:53",
+          "embedding_json": "[0.1,-0.0,1e-7,1.7976931348623157e308]",
+          "id": 1,
+          "metadata_json": "{\"lang\":\"de\"}"
+        }
+      ]
+    }
+  ]
+}

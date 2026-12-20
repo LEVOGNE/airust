@@ -205,3 +205,152 @@ fn a_failed_initialization_leaves_the_database_unchanged() {
         "no table, index or row of the failed start remains"
     );
 }
+
+struct CompatDatabase;
+
+impl CompatDatabase {
+    const USER_KEYS: [&'static str; 8] = [
+        "chats_all",
+        "chats_active",
+        "messages",
+        "categories",
+        "training_all",
+        "training_none",
+        "vector_collections",
+        "vector_entries",
+    ];
+
+    fn read(db: &Database) -> serde_json::Value {
+        let chats = db.list_chats(true).unwrap();
+        let messages: Vec<serde_json::Value> = chats
+            .iter()
+            .map(|chat| json!({"chat_id": chat.id, "messages": db.get_messages(chat.id).unwrap()}))
+            .collect();
+        let collections = db.list_vector_collections().unwrap();
+        let entries: Vec<serde_json::Value> = collections
+            .iter()
+            .map(|c| json!({"collection_id": c.id, "entries": db.list_vector_entries(c.id).unwrap(), "all": db.get_all_vector_entries_in_collection(c.id).unwrap()}))
+            .collect();
+        json!({
+            "settings": db.get_all_settings().unwrap(),
+            "translations_de": db.get_translations("de").unwrap(),
+            "translations_en": db.get_translations("en").unwrap(),
+            "chats_all": chats,
+            "chats_active": db.list_chats(false).unwrap(),
+            "messages": messages,
+            "categories": db.list_categories().unwrap(),
+            "training_all": db.get_all_training_data().unwrap(),
+            "training_none": db.list_training_data(None).unwrap(),
+            "vector_collections": collections,
+            "vector_entries": entries,
+        })
+    }
+
+    fn rows(path: &std::path::Path, sql: &str) -> Vec<Vec<String>> {
+        let connection = rusqlite::Connection::open(path).unwrap();
+        let mut statement = connection.prepare(sql).unwrap();
+        let columns = statement.column_count();
+        statement
+            .query_map([], |row| {
+                (0..columns)
+                    .map(|i| {
+                        row.get::<_, Option<String>>(i)
+                            .map(|value| value.unwrap_or_default())
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap()
+    }
+
+    fn seeded(path: &std::path::Path) -> Vec<(String, Vec<Vec<String>>)> {
+        [
+            (
+                "schema",
+                "SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name",
+            ),
+            ("settings", "SELECT key, value FROM settings ORDER BY key"),
+            (
+                "translations",
+                "SELECT key, language_code, text FROM translations ORDER BY key, language_code",
+            ),
+        ]
+        .into_iter()
+        .map(|(name, sql)| (name.to_owned(), Self::rows(path, sql)))
+        .collect()
+    }
+}
+
+#[test]
+fn a_web_database_written_by_0_6_11_keeps_user_rows_and_seeded_rows_when_opened() {
+    let expected: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/compat-0.6.11/webdb-expected.json")).unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("airust.db");
+    std::fs::write(&path, include_bytes!("fixtures/compat-0.6.11/airust.db")).unwrap();
+    let before = CompatDatabase::seeded(&path);
+    let database = Database::open(path.to_str().unwrap()).unwrap();
+    let actual = CompatDatabase::read(&database);
+    drop(database);
+    let after = CompatDatabase::seeded(&path);
+    for key in CompatDatabase::USER_KEYS {
+        assert_eq!(actual[key], expected[key], "user rows differ in {key}");
+    }
+    assert_eq!(before[0], after[0], "schema changed on open");
+    for ((name, old), (_, new)) in before.iter().zip(&after).skip(1) {
+        let width = old.first().map_or(0, |row| row.len() - 1);
+        let lookup: std::collections::BTreeMap<_, _> = new
+            .iter()
+            .map(|row| (row[..width].to_vec(), row[width].clone()))
+            .collect();
+        for row in old {
+            assert_eq!(
+                lookup.get(&row[..width]),
+                Some(&row[width]),
+                "{name}: existing row changed or removed: {row:?}"
+            );
+        }
+        assert!(new.len() >= old.len(), "{name}: rows removed");
+    }
+    let settings = &after[1].1;
+    for (key, value) in [
+        ("language", "de"),
+        ("compat.note", "Grüße \"zitiert\" \\ Rückstrich"),
+        ("compat.source", "https://example.org/quelle"),
+    ] {
+        assert!(
+            settings.iter().any(|row| row[0] == key && row[1] == value),
+            "user setting {key} lost"
+        );
+    }
+    assert_eq!(
+        after[1].1.len() - before[1].1.len(),
+        0,
+        "settings added on open"
+    );
+    assert_eq!(
+        after[2].1.len() - before[2].1.len(),
+        0,
+        "translations added on open"
+    );
+    let database = Database::open(path.to_str().unwrap()).unwrap();
+    let chat = expected["chats_all"][0]["id"].as_i64().unwrap();
+    database
+        .add_message(chat, "user", "nach dem Öffnen", None)
+        .unwrap();
+    drop(database);
+    let reopened = CompatDatabase::read(&Database::open(path.to_str().unwrap()).unwrap());
+    assert_eq!(reopened["categories"], expected["categories"]);
+    assert_eq!(
+        reopened["messages"][0]["messages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        expected["messages"][0]["messages"]
+            .as_array()
+            .unwrap()
+            .len()
+            + 1
+    );
+}

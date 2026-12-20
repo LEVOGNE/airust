@@ -19,7 +19,9 @@
     "model-scores-expected.json": "a650ddb1532c161693a5915d2726abcaa8b0ede74764700d3a9fd706dcf409ff",
     "cache-originals.json": "b8a71cb679d2dab841c0c8ea44cde3e7b812203ba45afd2db36318ef142e3ff4",
     "cache-lexical.bin": "1022bc61b350d39125513a0fea0ec68d1c3086211bb151e5e59b6e8a9fc02029",
-    "cache-lexical-empty.bin": "4fa4a3c33d3a7de3500b8fc7e668446ac3efd2ae0a674662c2fb82f87ad8d19b"
+    "cache-lexical-empty.bin": "4fa4a3c33d3a7de3500b8fc7e668446ac3efd2ae0a674662c2fb82f87ad8d19b",
+    "airust.db": "6a6452630fb7254866b8b1f19294b0ca12afc718b8627b6c58298e796836b21d",
+    "webdb-expected.json": "3533c37abb827296edb519fcf7e38a66aa7cc60aabb600cc391b2dac9e734be4"
   },
   "formats": {
     "store.sqlite": "SqliteStore file (sqlite-storage), namespace compat-0.6.11, two commits: four puts with Unicode IDs, metadata floats and nesting, then one delete; store-expected.json holds the revision and entries that 0.6.11 read back",
@@ -37,6 +39,8 @@
     "model-scores-expected.json": "score bits that 0.6.11 computed with LinearReranker and LexicalFeatures for the current and the previous model of model-registry.json (previous reached by rollback on a copy), query größe Straße, three documents",
     "cache-originals.json": "the four originals (Unicode, a tenant metadata object, a punctuation-only entry) that 0.6.11 indexed for cache-lexical.bin; equal to entries() in tests/cache.rs",
     "cache-lexical.bin": "IndexCache::save (cache) of the lexical Engine over cache-originals.json, identity test-dataset at revision committed-1; created_by airust/0.6.11 sits in the payload. Loading is the promise, not equal bytes across versions: no byte comparison on rewrite (the current bytes are pinned by TESTPIN1 and ANAGUARD1)",
-    "cache-lexical-empty.bin": "IndexCache::save of an empty Engine, same identity"
+    "cache-lexical-empty.bin": "IndexCache::save of an empty Engine, same identity",
+    "airust.db": "web dashboard database (web), written by Database::open and the public write methods of 0.6.11: three settings (one overriding a default), two chats with three messages (one archived), a category, three training rows (one with metadata, one JSON, one Markdown) and a vector collection with two entries; only invented data and example.org addresses. 118,784 bytes: 29 pages of 4,096 bytes, because the schema has 14 tables and 8 indexes; journal mode delete, no free pages. Opened by the current version, user rows stay equal to webdb-expected.json and seeded rows are neither changed nor removed",
+    "webdb-expected.json": "what 0.6.11 read back from airust.db through its public read methods (settings, translations, chats, messages, categories, training data, vector collections and entries)"
   }
 }
