@@ -423,6 +423,20 @@ impl Workspace {
         })
     }
 
+    pub fn retrieval_options(
+        &self,
+        limit: usize,
+        control: &WorkControl,
+    ) -> Result<RetrievalOptions> {
+        Ok(RetrievalOptions::new(limit)
+            .with_candidates(100)?
+            .with_byte_budgets(4096, 12000, 2000, 48 * 1024)?
+            .with_context(Context::new().with_metadata("collection", self.collection.as_str()))
+            .with_relevant_excerpts(ExcerptOptions::default().with_paragraph_boundaries())
+            .with_distinct_evidence()
+            .with_control(control.clone()))
+    }
+
     pub fn query_using(
         &self,
         query: &str,
@@ -434,13 +448,7 @@ impl Workspace {
     ) -> Result<Value> {
         let mut found_evidence = false;
         for limit in (0..=6).rev() {
-            let options = RetrievalOptions::new(limit)
-                .with_candidates(100)?
-                .with_byte_budgets(4096, 12000, 2000, 48 * 1024)?
-                .with_context(Context::new().with_metadata("collection", self.collection.as_str()))
-                .with_relevant_excerpts(ExcerptOptions::default().with_paragraph_boundaries())
-                .with_distinct_evidence()
-                .with_control(control.clone());
+            let options = self.retrieval_options(limit, &control)?;
             control
                 .checkpoint()
                 .map_err(airust::retrieval::RetrievalError::from)?;
@@ -494,6 +502,36 @@ mod tests {
             )],
         )
         .unwrap()
+    }
+
+    #[test]
+    fn retrieval_options_hold_the_workspace_budgets_scope_and_evidence_rules() {
+        let control = WorkControl::new(CancellationToken::new());
+        for limit in [0, 6, 10] {
+            let options = sample().retrieval_options(limit, &control).unwrap();
+            assert_eq!(options.limit(), limit);
+            assert_eq!(options.candidates(), 100);
+            assert_eq!(
+                (
+                    options.max_query_bytes(),
+                    options.max_text_bytes(),
+                    options.max_excerpt_bytes(),
+                    options.max_output_bytes()
+                ),
+                (4096, 12000, 2000, 48 * 1024)
+            );
+            let context = options.context().unwrap();
+            assert!(context.entry_ids.is_empty());
+            assert_eq!(
+                context.metadata,
+                BTreeMap::from([("collection".to_owned(), json!("manuals"))])
+            );
+            let excerpts = options.excerpt_options().unwrap();
+            assert!(excerpts.paragraph_boundaries() && !excerpts.leading_context());
+            assert!(options.distinct_evidence());
+            assert!(options.evidence_policy().is_none());
+            assert!(options.control().is_some());
+        }
     }
 
     #[test]
