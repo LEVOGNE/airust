@@ -131,6 +131,30 @@ class PilotWorkflowTests(unittest.TestCase):
         result = self.run_cli('pilot', 'init', self.sources, self.pilot, 'manuals', check=False)
         self.assertEqual(result.stderr, f'Error: {self.pilot} already exists; choose a new path\n')
 
+    def missing(self, folder, *args):
+        before = sorted(str(p.relative_to(self.root)) for p in self.root.rglob('*'))
+        result = self.run_cli('pilot', *args, check=False)
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stderr, f'Error: {folder} does not exist; create it or choose another path\n')
+        self.assertEqual(sorted(str(p.relative_to(self.root)) for p in self.root.rglob('*')), before)
+
+    def test_review_into_a_missing_folder_names_it(self):
+        path = self.capture()
+        review = self.root / 'review.json'
+        review.write_text(json.dumps({'reviewer': 'integration-test', 'reviewer_kind': 'test', 'independence': 'same_author',
+                                      'answerability': 'supported', 'relevant_sources': self.payload(path)['observation']['evidence'][:1], 'notes': 'Synthetic fixture, not human review.'}))
+        (self.pilot / 'reviewed').rmdir()
+        self.missing(self.pilot / 'reviewed', 'review', self.pilot, path, review, self.pilot / 'reviewed' / 'reviewed.json')
+
+    def test_capture_into_a_missing_folder_names_it(self):
+        self.capture().rename(self.root / 'kept.json')
+        (self.pilot / 'cases').rmdir()
+        self.missing(self.pilot / 'cases', 'capture', self.pilot, self.root / 'synthetic-001-request.json', self.pilot / 'cases' / 'again.json')
+
+    def test_export_from_a_missing_folder_names_it(self):
+        (self.pilot / 'reviewed').rmdir()
+        self.missing(self.pilot / 'reviewed', 'export', self.pilot, self.pilot / 'reviewed', self.root / 'export')
+
     def test_duplicate_symlink_and_existing_destinations_preserve_data(self):
         path = self.capture()
         original = path.read_bytes()

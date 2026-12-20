@@ -1,7 +1,8 @@
 //! Explicit local case collection. Caller declarations never become verified
 //! traffic or independent judgments merely because their source spans validate.
 use crate::reference_support::{
-    bounded_read, create_new_directory, encode_bounded, sha256, Result, Workspace, MAX_JSON, RECIPE,
+    bounded_read, create_new_directory, encode_bounded, path_error, sha256, Result, Workspace,
+    MAX_JSON, RECIPE,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -204,13 +205,18 @@ pub fn write_new(path: &Path, bytes: &[u8]) -> Result<()> {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    if !fs::symlink_metadata(parent)?.is_dir() {
+    if !fs::symlink_metadata(parent)
+        .map_err(|error| path_error(parent, error))?
+        .is_dir()
+    {
         return Err("output parent must be a non-symlink directory".into());
     }
-    let mut file = tempfile::NamedTempFile::new_in(parent)?;
-    file.write_all(bytes)?;
-    file.as_file().sync_all()?;
-    file.persist_noclobber(path)?;
+    let failed = |error| path_error(path, error);
+    let mut file = tempfile::NamedTempFile::new_in(parent).map_err(failed)?;
+    file.write_all(bytes).map_err(failed)?;
+    file.as_file().sync_all().map_err(failed)?;
+    file.persist_noclobber(path)
+        .map_err(|error| failed(error.error))?;
     Ok(())
 }
 
@@ -361,8 +367,8 @@ pub fn init(input: &Path, output: &Path, collection: &str) -> Result<Value> {
     let workspace = Workspace::import(input, collection)?;
     create_new_directory(output)?;
     workspace.save(&output.join("workspace"))?;
-    fs::create_dir(output.join("cases"))?;
-    fs::create_dir(output.join("reviewed"))?;
+    create_new_directory(&output.join("cases"))?;
+    create_new_directory(&output.join("reviewed"))?;
     let path = fs::canonicalize(output.join("workspace"))?;
     let config = json!({"mcpServers":{"airust-pilot":{"command":std::env::current_exe()?,"args":["serve",path]}}});
     write_new(
@@ -375,12 +381,13 @@ pub fn init(input: &Path, output: &Path, collection: &str) -> Result<Value> {
 }
 
 pub fn export(workspace: &Workspace, input: &Path, output: &Path) -> Result<Value> {
-    if !fs::symlink_metadata(input)?.is_dir() {
+    let failed = |error| path_error(input, error);
+    if !fs::symlink_metadata(input).map_err(failed)?.is_dir() {
         return Err("case directory must be non-symlink".into());
     }
     let mut paths = Vec::new();
-    for item in fs::read_dir(input)? {
-        let item = item?;
+    for item in fs::read_dir(input).map_err(failed)? {
+        let item = item.map_err(failed)?;
         if item.path().extension().is_some_and(|s| s == "json") {
             if !item.file_type()?.is_file() {
                 return Err("case input must be a regular non-symlink file".into());
@@ -443,7 +450,7 @@ pub fn export(workspace: &Workspace, input: &Path, output: &Path) -> Result<Valu
         .count();
     // Reserve the destination atomically. All semantic validation happens above;
     // the manifest is published last so an I/O failure is never a complete export.
-    fs::create_dir(output)?;
+    create_new_directory(output)?;
     workspace.save(&output.join("workspace"))?;
     write_new(&output.join("cases.jsonl"), &bytes)?;
     let source = bounded_read(&output.join("workspace/workspace.json"), MAX_JSON)?;

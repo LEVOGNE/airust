@@ -63,14 +63,35 @@ pub fn create_new_directory(directory: &Path) -> Result<()> {
     })
 }
 
+pub fn path_error(path: &Path, error: std::io::Error) -> Box<dyn Error> {
+    match error.kind() {
+        std::io::ErrorKind::NotFound => format!(
+            "{} does not exist; create it or choose another path",
+            path.display()
+        )
+        .into(),
+        std::io::ErrorKind::AlreadyExists => {
+            format!("{} already exists; choose a new path", path.display()).into()
+        }
+        _ => format!("cannot access {}: {error}", path.display()).into(),
+    }
+}
+
 pub fn bounded_read(path: &Path, limit: usize) -> Result<Vec<u8>> {
-    if !fs::symlink_metadata(path)?.file_type().is_file() {
+    let failed = |error| path_error(path, error);
+    if !fs::symlink_metadata(path)
+        .map_err(failed)?
+        .file_type()
+        .is_file()
+    {
         return Err("expected a regular, non-symlink file".into());
     }
     let mut bytes = Vec::new();
-    File::open(path)?
+    File::open(path)
+        .map_err(failed)?
         .take(limit as u64 + 1)
-        .read_to_end(&mut bytes)?;
+        .read_to_end(&mut bytes)
+        .map_err(failed)?;
     if bytes.len() > limit {
         return Err("file exceeds the configured byte budget".into());
     }
@@ -286,10 +307,14 @@ impl Workspace {
             if path.strip_prefix(root)?.components().count() > 32 {
                 return Err("Markdown directory depth budget exceeded".into());
             }
-            if !fs::symlink_metadata(path)?.is_dir() {
+            let failed = |error| path_error(path, error);
+            if !fs::symlink_metadata(path).map_err(failed)?.is_dir() {
                 return Err("Markdown input must be a non-symlink directory".into());
             }
-            let mut children: Vec<_> = fs::read_dir(path)?.collect::<std::io::Result<_>>()?;
+            let mut children: Vec<_> = fs::read_dir(path)
+                .map_err(failed)?
+                .collect::<std::io::Result<_>>()
+                .map_err(failed)?;
             children.sort_by_key(|entry| entry.file_name());
             for child in children {
                 if child
@@ -367,10 +392,14 @@ impl Workspace {
             MAX_JSON,
         )?;
         create_new_directory(directory)?;
-        let mut temporary = tempfile::NamedTempFile::new_in(directory)?;
-        temporary.write_all(&bytes)?;
-        temporary.as_file().sync_all()?;
-        temporary.persist_noclobber(directory.join("workspace.json"))?;
+        let target = directory.join("workspace.json");
+        let failed = |error| path_error(&target, error);
+        let mut temporary = tempfile::NamedTempFile::new_in(directory).map_err(failed)?;
+        temporary.write_all(&bytes).map_err(failed)?;
+        temporary.as_file().sync_all().map_err(failed)?;
+        temporary
+            .persist_noclobber(&target)
+            .map_err(|error| failed(error.error))?;
         Ok(())
     }
 
