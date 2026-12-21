@@ -291,7 +291,7 @@ class TestControllerSelection(unittest.TestCase):
         self.box.area("stressy", ["b/**"], {"deep": Sandbox.config([self.box.counter("s")], deterministic=False, max_age_days=7, estimate_seconds=10)},
                       kind="stress", profiles=("nightly",))
         self.box.commit()
-        _, report, _ = self.box.run("nightly", in_place=True)
+        _, report, _ = self.box.run("nightly", in_place=True, focus="fuzz-like")
         self.assertEqual(len(report["executed"]), 1)
         self.assertEqual(len(report["deferred_due"]), 1)
         self.assertIn("focus", report["deferred_due"][0]["reason"])
@@ -301,11 +301,11 @@ class TestControllerSelection(unittest.TestCase):
         self.assertEqual(self.box.count("f") + self.box.count("s"), 2)
         self.box.clock.advance(15)
         self.box.write("a/input.txt", "changed")
-        _, report, _ = self.box.run("nightly", in_place=True, budget_minutes=0.1)
+        _, report, _ = self.box.run("nightly", in_place=True, budget_minutes=0.1, focus="stress")
         self.assertIn("starvation", report["executed"][0]["reason"])
         _, report, _ = self.box.run("nightly", in_place=True, budget_minutes=0.0001)
         self.assertEqual(report["executed"], [])
-        self.assertIn("exceeds remaining budget", report["deferred_due"][0]["reason"])
+        self.assertIn("did not fit the remaining budget", report["deferred_due"][0]["reason"])
 
     def test_requested_focus_selects_that_kind_and_defers_the_rest(self):
         self.box.area("alpha", ["a/**"], {"deep": Sandbox.config([self.box.counter("a")], deterministic=False, max_age_days=7)},
@@ -315,6 +315,7 @@ class TestControllerSelection(unittest.TestCase):
         _, report, _ = self.box.run("nightly", in_place=True, focus="omega")
         self.assertEqual(self.keys(report["executed"]), ["omega/deep"])
         self.assertEqual(self.keys(report["deferred_due"]), ["alpha/deep"])
+        self.assertIn("waits for its own focus night", report["deferred_due"][0]["reason"])
 
     def test_known_deep_failure_is_reported_without_rerun_until_inputs_change(self):
         failing = ["{python}", "-c", "import sys;sys.exit(int(open('a/input.txt').read()))"]
@@ -659,7 +660,7 @@ class TestNightlyFocus(unittest.TestCase):
         with self.unavailable():
             initial = self.nightly(focus="miri-like")[1]
             self.box.clock.advance(1)
-            retry = self.nightly()[1]
+            retry = self.nightly(focus="miri-like")[1]
             self.box.clock.advance(1)
             code, report, rendered = self.nightly()
         self.assertEqual(initial["executed"][0]["result"], "unavailable")
@@ -703,7 +704,7 @@ class TestNightlyFocus(unittest.TestCase):
         self.box.clock.advance(1)
         code, report, _ = self.nightly()
         self.assertEqual(code, 0)
-        self.assertEqual([item["key"] for item in report["executed"]], ["a/deep"])
+        self.assertEqual([item["key"] for item in report["executed"]], ["a/deep", "b/deep"])
         self.assertEqual(report["known_failures"], [])
 
     def test_known_failed_attempt_does_not_choose_the_focus(self):
@@ -716,6 +717,117 @@ class TestNightlyFocus(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual([item["key"] for item in report["executed"]], ["b/deep"])
         self.assertEqual([item["key"] for item in report["known_failures"]], ["a/deep"])
+
+    def keys(self, report, field="executed"):
+        return [item["key"] for item in report[field]]
+
+    def test_fill_runs_the_next_kind_when_the_first_is_done(self):
+        self.area("a", "stress", estimate=10)
+        self.area("b", "miri-like", estimate=10)
+        code, report, _ = self.nightly()
+        self.assertEqual(code, 0)
+        self.assertEqual(self.keys(report), ["a/deep", "b/deep"])
+        self.assertEqual(report["deferred_due"], [])
+        self.assertTrue(any("focus tonight: stress" in note for note in report["notes"]))
+        self.assertTrue(any("then: miri-like" in note for note in report["notes"]))
+        self.assertIn("kinds in order: stress, miri-like", report["notes"])
+
+    def test_fill_continues_over_three_kinds(self):
+        self.area("a", "stress", estimate=10)
+        self.area("b", "miri-like", estimate=10)
+        self.area("c", "fuzz-like", estimate=10)
+        code, report, _ = self.nightly()
+        self.assertEqual(code, 0)
+        self.assertEqual(self.keys(report), ["a/deep", "b/deep", "c/deep"])
+        self.assertIn("kinds in order: stress, miri-like, fuzz-like", report["notes"])
+
+    def test_requested_focus_does_not_fill_with_other_kinds(self):
+        self.area("a", "stress", estimate=10)
+        self.area("b", "miri-like", estimate=10)
+        code, report, _ = self.nightly(focus="miri-like")
+        self.assertEqual(code, 0)
+        self.assertEqual(self.keys(report), ["b/deep"])
+        self.assertEqual(self.keys(report, "deferred_due"), ["a/deep"])
+        self.assertIn("waits for its own focus night", report["deferred_due"][0]["reason"])
+        self.assertFalse(any(note.startswith("then:") for note in report["notes"]))
+
+    def test_an_area_that_does_not_fit_does_not_hold_up_smaller_ones(self):
+        self.area("p", "stress", estimate=50)
+        self.area("q", "stress", estimate=30)
+        self.area("r", "stress", estimate=5)
+        self.area("s", "miri-like", estimate=20)
+        self.area("t", "fuzz-like", estimate=4)
+        code, report, _ = self.nightly(budget_minutes=1)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.keys(report), ["p/deep", "r/deep", "t/deep"])
+        self.assertEqual(self.keys(report, "deferred_due"), ["q/deep", "s/deep"])
+        for item in report["deferred_due"]:
+            self.assertIn("did not fit the remaining budget", item["reason"])
+        self.assertTrue(report["gaps"])
+
+    def test_started_estimates_stay_within_the_budget(self):
+        for name in ("a", "b", "c"):
+            self.area(name, "stress" if name != "b" else "miri-like", estimate=30)
+        code, report, _ = self.nightly(budget_minutes=1)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.keys(report), ["a/deep", "c/deep"])
+        self.assertEqual(self.keys(report, "deferred_due"), ["b/deep"])
+        self.assertEqual(self.box.count("b"), 0)
+
+    def test_a_yielding_area_runs_under_its_requested_focus_but_not_when_filling(self):
+        self.age_coverage()
+        self.area("a", "miri-like")
+        with self.unavailable():
+            self.nightly(focus="miri-like")
+            self.box.clock.advance(1)
+            self.nightly(focus="miri-like")
+            self.box.clock.advance(1)
+            _, focused, _ = self.nightly(focus="miri-like")
+            self.box.clock.advance(1)
+            _, filled, _ = self.nightly()
+        self.assertEqual([(item["key"], item["result"]) for item in focused["executed"]], [("a/deep", "unavailable")])
+        self.assertEqual(self.keys(focused, "deferred_due"), ["b/deep"])
+        self.assertEqual(self.keys(filled), ["b/deep"])
+        self.assertEqual(self.keys(filled, "deferred_due"), ["a/deep"])
+        self.assertIn("repeated on unchanged inputs", filled["deferred_due"][0]["reason"])
+        self.assertEqual(self.keys(filled, "known_failures"), ["a/deep"])
+
+    def test_the_state_a_killed_run_leaves_keeps_its_area_due_and_its_logs_apart(self):
+        self.area("k", "fuzz-like", estimate=10)
+        code, first, _ = self.nightly()
+        self.assertEqual(code, 0)
+        self.assertEqual(self.keys(first), ["k/deep"])
+        self.area("l", "fuzz-like", estimate=10)
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        (self.box.state / "lock").write_text(json.dumps({"pid": dead.pid, "host": testctl.socket.gethostname()}))
+        killed = self.box.state / "logs" / "killed-run" / "l-deep"
+        killed.mkdir(parents=True)
+        (killed / "partial.log").write_text("run interrupted\n")
+        self.assertNotIn("l/deep", self.box.status()["entries"])
+        self.box.clock.advance(1)
+        code, report, _ = self.nightly()
+        self.assertEqual(code, 0)
+        self.assertEqual(self.keys(report), ["l/deep"])
+        self.assertIn("never run", report["executed"][0]["reason"])
+        self.assertEqual(self.box.count("k"), 1)
+        self.assertEqual(self.box.count("l"), 1)
+        self.assertFalse((self.box.state / "lock").exists())
+        log = Path(report["executed"][0]["log"])
+        self.assertEqual(log.parent.name, report["run_id"])
+        self.assertNotEqual(report["run_id"], "killed-run")
+        self.assertNotIn("partial.log", [path.name for path in log.parent.rglob("*")])
+        self.assertEqual(sorted(path.name for path in killed.iterdir()), ["partial.log"])
+        self.assertEqual((killed / "partial.log").read_text(), "run interrupted\n")
+
+    def test_equal_rank_takes_kinds_in_queue_order_and_groups_each_kind(self):
+        self.area("k", "alpha", estimate=1)
+        self.area("m", "omega", estimate=1)
+        self.area("n", "alpha", estimate=1)
+        code, report, _ = self.nightly()
+        self.assertEqual(code, 0)
+        self.assertEqual(self.keys(report), ["k/deep", "n/deep", "m/deep"])
+        self.assertIn("kinds in order: alpha, omega", report["notes"])
 
 
 class TestQuickFallback(unittest.TestCase):

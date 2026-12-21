@@ -629,6 +629,21 @@ class FuzzRunner(CommandRunner):
                          "corpus_files_after": len(list(corpus.iterdir())), "artifacts": found, "verdict": verdict}}
 
 
+class DeepBudget:
+    def __init__(self, seconds, by_estimate):
+        self.seconds = seconds
+        self.by_estimate = by_estimate
+        self.started = time.monotonic()
+        self.estimated = 0.0
+
+    def remaining(self):
+        elapsed = self.seconds - (time.monotonic() - self.started)
+        return min(elapsed, self.seconds - self.estimated) if self.by_estimate else elapsed
+
+    def start(self, estimate):
+        self.estimated += estimate
+
+
 class Report:
     def __init__(self, profile, run_id, clock, controller_digest, plan):
         self.profile = profile
@@ -1046,40 +1061,57 @@ class Controller:
         focus = next((execution.config.area.kind for _, _, key, execution, _ in fitting if key not in yielding), None)
         return focus, yielding
 
-    def deep(self, store, report, workspace, profile, budget_seconds, single_focus, requested_focus=None):
+    def deep(self, store, report, workspace, profile, budget_seconds, single_focus, requested_focus=None, fill=False):
         queue = self.deep_queue(store, report, workspace, profile)
         if not queue:
             if not report.known_failures:
                 report.notes.append("nothing due; no expensive run started")
             return
-        started = time.monotonic()
-        focus = requested_focus
+        budget = DeepBudget(budget_seconds, by_estimate=fill or single_focus or bool(requested_focus))
+        pending = list(queue)
         yielding = {}
-        automatic = single_focus and not requested_focus
-        remaining = budget_seconds - (time.monotonic() - started)
+        focus = requested_focus
         if requested_focus:
             report.notes.append(f"focus {focus} requested explicitly")
-        elif automatic:
-            focus, yielding = self.auto_focus(store, queue, remaining)
-            if focus:
-                report.notes.append(f"focus tonight: {focus} (one compute-intensive focus at a time)")
-        for rank, _, key, execution, estimate in queue:
-            if not automatic:
-                remaining = budget_seconds - (time.monotonic() - started)
-            if focus and execution.config.area.kind != focus:
-                if key in yielding:
-                    report.retain_failure(key, yielding[key])
-                    report.deferred.append({"key": key, "reason": f"{execution.reason}; repeated on unchanged inputs, deferred while overdue work fits"})
-                    continue
+            self.run_kind(store, report, pending, focus, budget)
+        elif single_focus or fill:
+            focus, yielding = self.auto_focus(store, queue, budget.remaining())
+            kinds = []
+            while focus:
+                kinds.append(focus)
+                report.notes.append(f"focus tonight: {focus} (one compute-intensive focus at a time)" if len(kinds) == 1
+                                    else f"then: {focus} (fills the remaining budget, one area at a time)")
+                self.run_kind(store, report, pending, focus, budget, yielding)
+                left = budget.remaining()
+                focus = next((execution.config.area.kind for _, _, key, execution, estimate in pending
+                              if fill and estimate <= left and key not in yielding
+                              and execution.config.area.kind not in kinds), None)
+            if len(kinds) > 1:
+                report.notes.append(f"kinds in order: {', '.join(kinds)}")
+            focus = kinds[0] if kinds else None
+        else:
+            self.run_kind(store, report, pending, None, budget)
+        left = budget.remaining()
+        for rank, _, key, execution, estimate in pending:
+            if key in yielding:
+                report.retain_failure(key, yielding[key])
+                report.deferred.append({"key": key, "reason": f"{execution.reason}; repeated on unchanged inputs, deferred while overdue work fits"})
+            elif (requested_focus or (single_focus and not fill)) and focus and execution.config.area.kind != focus:
                 report.deferred.append({"key": key, "reason": f"{execution.reason}; waits for its own focus night (priority {rank})"})
-            elif estimate > remaining:
-                report.deferred.append({"key": key, "reason": f"{execution.reason}; estimate {estimate:.0f}s exceeds remaining budget {max(0, remaining):.0f}s"})
             else:
-                self.execute(store, report, execution)
-                if automatic:
-                    remaining = budget_seconds - (time.monotonic() - started)
+                report.deferred.append({"key": key, "reason": f"{execution.reason}; estimate {estimate:.0f}s did not fit the remaining budget {max(0, left):.0f}s"})
         if report.deferred:
             report.gaps.append(f"{len(report.deferred)} due deep check(s) did not fit this run; they stay due and gain priority with age")
+
+    def run_kind(self, store, report, pending, kind, budget, yielding=()):
+        for item in list(pending):
+            _, _, key, execution, estimate = item
+            if key in yielding or (kind is not None and execution.config.area.kind != kind):
+                continue
+            if estimate <= budget.remaining():
+                pending.remove(item)
+                budget.start(estimate)
+                self.execute(store, report, execution)
 
     def full(self, store, report, workspace, budget_seconds):
         report.notes.append("independent control: every quick and full check executes fresh; nothing is reused")
@@ -1161,7 +1193,7 @@ class Controller:
             elif profile == "nightly":
                 minutes = budget_minutes if budget_minutes is not None else self.plan.budgets["nightly_minutes"]
                 report.notes.append(f"budget {minutes} min including compilation")
-                self.deep(store, report, workspace, "nightly", minutes * 60, single_focus=True, requested_focus=focus)
+                self.deep(store, report, workspace, "nightly", minutes * 60, single_focus=False, requested_focus=focus, fill=True)
             else:
                 minutes = budget_minutes if budget_minutes is not None else self.plan.budgets["full_deep_minutes"]
                 report.notes.append(f"deep budget {minutes} min after the fresh suite")
