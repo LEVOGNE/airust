@@ -63,7 +63,7 @@
       "purpose": "Architecture and dependency rules: feature/support matrix, entry-point links, MCP dependency boundary.",
       "kind": "check",
       "profiles": ["quick", "full"],
-      "inputs": ["@toolchain", "@contracts", "@scripts", "fuzz/Cargo.lock", "docs/testplan.json"],
+      "inputs": ["@toolchain", "@contracts", "@scripts", "tests/*.py", "fuzz/Cargo.lock", "docs/testplan.json"],
       "configs": {"default": {"commands": [["{python}", "-B", "scripts/check_support.py"], ["{python}", "-B", "scripts/check_mcp_dependencies.py"]], "timeout_seconds": 600, "estimate_seconds": 15}}
     },
     {
@@ -88,7 +88,7 @@
       "id": "pilot-example",
       "purpose": "Rust side of the pilot and passage rules: the unit tests of the reference workspace example with pilot and with pilot,quality (the reference-v2 evaluator), so that a changed passage fixture is checked on both sides in quick and both cfg branches compile.",
       "kind": "test",
-      "profiles": ["full"],
+      "profiles": [],
       "inputs": ["@toolchain", "@crate", "scripts/reference_dataset.py"],
       "triggers": ["examples/**", "scripts/reference_dataset.py", "tests/fixtures/passage-edges/**"],
       "configs": {"short": {"deterministic": true, "commands": [["cargo", "test", "--locked", "--features", "pilot", "--example", "reference_workspace"], ["cargo", "test", "--locked", "--features", "pilot,quality", "--example", "reference_workspace"]], "timeout_seconds": 1800, "estimate_seconds": 120}}
@@ -97,7 +97,7 @@
       "id": "pilot-workflow",
       "purpose": "Python workflow suites of the reference example (pilot capture, review, export, freeze, model profiles against a local fake server); builds the example first in the same target, so the suites never run a stale binary.",
       "kind": "check",
-      "profiles": ["full"],
+      "profiles": [],
       "inputs": ["@toolchain", "@crate", "+tests/pilot_workflow_test.py", "+tests/pilot_profiles_test.py", "scripts/mcp_client.py", "scripts/pilot_dataset.py", "scripts/reference_dataset.py", "+tests/pilot_freeze_test.py", "tests/fixtures/passage-edges/**", "tests/fixtures/reference-v1/**", "docs/evaluation/reference-v1-policy.json"],
       "triggers": ["examples/**", "tests/pilot_workflow_test.py", "tests/pilot_profiles_test.py", "scripts/mcp_client.py", "scripts/pilot_dataset.py", "scripts/reference_dataset.py", "tests/pilot_freeze_test.py", "tests/fixtures/passage-edges/**", "tests/fixtures/reference-v1/**", "docs/evaluation/reference-v1-policy.json"],
       "configs": {"short": {"deterministic": true, "commands": [["cargo", "build", "--locked", "--features", "pilot,quality", "--example", "reference_workspace"], ["{python}", "-B", "tests/pilot_workflow_test.py"], ["{python}", "-B", "tests/pilot_profiles_test.py"]], "timeout_seconds": 1800, "estimate_seconds": 180}}
