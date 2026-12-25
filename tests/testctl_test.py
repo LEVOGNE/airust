@@ -47,6 +47,7 @@ class Sandbox:
         self.write("flag", "0")
         self.write("src/lib.rs", "fn main() {}\n")
         self.areas = []
+        self.budgets = {}
 
     def git(self, *args):
         subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=self.root, check=True, capture_output=True)
@@ -82,7 +83,8 @@ class Sandbox:
 
     def controller(self):
         plan = {"format_version": 1, "host_triple": "test-host",
-                "budgets": {"quick_target_seconds": 300, "nightly_minutes": 90, "full_deep_minutes": 120, "starvation_factor": 2},
+                "budgets": dict({"quick_target_seconds": 300, "nightly_minutes": 90, "full_deep_minutes": 120, "starvation_factor": 2},
+                                **self.budgets),
                 "input_groups": {"all": ["**"]}, "areas": self.areas}
         plan_path = self.root.parent / "plan.json"
         plan_path.write_text(json.dumps(plan))
@@ -1325,6 +1327,324 @@ class TestPatterns(unittest.TestCase):
         self.assertFalse(paths.matches("docs/validation/A.md"))
         self.assertTrue(paths.matches("src/a/b.rs"))
         self.assertFalse(paths.matches("src/skip.rs"))
+
+
+class TestDeepEvidenceAndRetry(unittest.TestCase):
+    TRACE = ("==1== ERROR: libFuzzer: timeout after 11 seconds\n"
+             "    #0 0x6252adc55ec1 in __sanitizer_print_stack_trace (/x/knowledge)\n"
+             "    #1 0x6252add89ddb in fuzzer::PrintStackTrace() (/x/knowledge)\n"
+             "    #2 0x6252add20f5d in fuzzer::Fuzzer::AlarmCallback() (/x/knowledge)\n"
+             "    #3 0x76aa9b845caf  (/usr/lib/x86_64-linux-gnu/libc.so.6+0x45caf)\n"
+             "    #4 0x76aa9b92c5a1 in fsync (/usr/lib/x86_64-linux-gnu/libc.so.6+0x12c5a1)\n"
+             "    #5 0x6252adf96388 in <std::fs::File>::sync_all (/x/knowledge)\n"
+             "\nSUMMARY: libFuzzer: timeout\n")
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.box = Sandbox(self.directory.name)
+
+    def keys(self, report, field="executed"):
+        return [item["key"] for item in report[field]]
+
+    def area(self, name, kind="stress", estimate=1, fail_flag=False, command=None):
+        flag = self.box.root / f"{name}.fail"
+        code = f";raise SystemExit(1 if __import__('pathlib').Path({str(flag)!r}).exists() else 0)" if fail_flag else ""
+        commands = [command] if command else [self.box.counter(name, code)]
+        self.box.area(name, [f"{name}/**"], {"deep": Sandbox.config(commands, estimate_seconds=estimate, max_age_days=7)},
+                      kind=kind, profiles=("nightly",))
+        return flag
+
+    def nightly(self, **options):
+        return self.box.run("nightly", in_place=True, **options)
+
+    def entry(self, key):
+        return self.box.status()["entries"][key]
+
+    def test_overhead_allowance_from_the_plan_defers_an_area_that_fits_only_without_it(self):
+        self.box.budgets["deep_overhead_seconds"] = 30
+        self.area("a", estimate=20)
+        self.area("b", estimate=20)
+        ticks = itertools.count()
+        with mock.patch.object(testctl.time, "monotonic", side_effect=lambda: next(ticks) / 1000):
+            code, report, _ = self.nightly(budget_minutes=1)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.keys(report), ["a/deep"])
+        self.assertEqual(self.keys(report, "deferred_due"), ["b/deep"])
+        self.assertTrue(any("overhead allowance 30s per area from the plan" in note for note in report["notes"]))
+
+    def test_measured_overhead_replaces_the_plan_value_and_records_each_area(self):
+        self.box.budgets["deep_overhead_seconds"] = 30
+        self.area("a")
+        code, first, _ = self.nightly()
+        self.assertEqual(code, 0)
+        overhead = first["executed"][0]["overhead_seconds"]
+        self.assertIsNotNone(overhead["before"])
+        self.assertIsNotNone(overhead["after"])
+        measured = self.box.status()["baselines"]["deep_overhead"]
+        self.assertEqual(measured["run_id"], first["run_id"])
+        self.assertAlmostEqual(measured["seconds"], round(overhead["before"] + overhead["after"], 1), delta=0.11)
+        self.box.clock.advance(8)
+        _, second, _ = self.nightly()
+        self.assertTrue(any(f"measured in run {first['run_id']}" in note for note in second["notes"]))
+
+    def test_build_and_test_seconds_come_from_the_cargo_finished_lines(self):
+        log = self.box.root.parent / "build.log"
+        log.write_text("   Compiling airust v0.6.12\n    Finished `release` profile [optimized] target(s) in 2m 43s\n"
+                       "    Finished `test` profile [unoptimized] target(s) in 1.44s\n")
+        self.assertEqual(testctl.BuildTime.seconds([log]), 164.4)
+        empty = self.box.root.parent / "empty.log"
+        empty.write_text("no build here\n")
+        self.assertIsNone(testctl.BuildTime.seconds([empty, self.box.root.parent / "missing.log"]))
+        line = "    Finished `test` profile [unoptimized] target(s) in 0.25s"
+        self.area("a", command=["{python}", "-c", f"print({line!r})"])
+        _, report, _ = self.nightly()
+        item = report["executed"][0]
+        self.assertEqual(item["build_seconds"], 0.2)
+        self.assertEqual(self.entry("a/deep")["last_attempt"]["test_seconds"], item["test_seconds"])
+
+    def test_pressure_is_recorded_at_start_and_end_or_marked_unavailable(self):
+        proc = self.box.root.parent / "proc"
+        (proc / "pressure").mkdir(parents=True)
+        (proc / "loadavg").write_text("1.50 1.20 1.00 1/600 1234\n")
+        (proc / "pressure" / "cpu").write_text("some avg10=0.10 avg60=0.20 avg300=0.30 total=1\nfull avg10=0.00 avg60=0.00 avg300=0.00 total=0\n")
+        (proc / "pressure" / "io").write_text("some avg10=3.00 avg60=4.50 avg300=5.00 total=1\nfull avg10=1.00 avg60=2.00 avg300=3.00 total=1\n")
+        self.area("a")
+        with mock.patch.object(testctl.Pressure, "root", proc):
+            _, report, text = self.nightly()
+        pressure = report["executed"][0]["pressure"]
+        for moment in ("start", "end"):
+            self.assertEqual(pressure[moment]["loadavg1"], 1.5)
+            self.assertEqual(pressure[moment]["io_some_avg60"], 4.5)
+            self.assertEqual(pressure[moment]["io_full_avg60"], 2.0)
+            self.assertEqual(pressure[moment]["cpu_some_avg10"], 0.1)
+        self.assertIn("io 4.50 at start", text)
+        with mock.patch.object(testctl.Pressure, "root", self.box.root.parent / "absent"):
+            self.assertEqual(testctl.Pressure.sample(), {"unavailable": "FileNotFoundError"})
+
+    def test_artifact_kind_comes_from_the_file_prefix(self):
+        kinds = [testctl.FuzzArtifacts.kind(name) for name in
+                 ("crash-1", "timeout-2", "oom-3", "leak-4", "slow-unit-5", "other-6", "/x/y/timeout-7")]
+        self.assertEqual(kinds, ["crash", "timeout", "oom", "leak", "slow-unit", "unknown", "timeout"])
+        self.assertEqual(testctl.FuzzArtifacts.verdict(["/a/crash-1", "/a/crash-2"], None), "crash (2 artifacts); artifacts retained")
+
+    def test_timeout_location_names_a_system_call_or_program_code(self):
+        self.assertEqual(testctl.FuzzArtifacts.timeout_location(self.TRACE), "system call (fsync)")
+        program = self.TRACE.replace("in fsync (/usr/lib", "in <airust::Engine>::search (/usr/lib")
+        self.assertEqual(testctl.FuzzArtifacts.timeout_location(program), "program code (<airust::Engine>::search)")
+        self.assertIsNone(testctl.FuzzArtifacts.timeout_location("==1== ERROR: AddressSanitizer: heap-use-after-free\n"))
+        self.assertEqual(testctl.FuzzArtifacts.verdict(["/a/timeout-1"], "system call (fsync)"),
+                         "timeout (1 artifact); timeout in system call (fsync); I/O stall suspected; artifacts retained")
+
+    def test_fuzz_report_names_kind_location_and_replay_command(self):
+        self.box.area("fuzz-knowledge", ["a/**"], {"short": Sandbox.config([], deterministic=False, fuzz_seconds=60)},
+                      kind="fuzz", profiles=("nightly", "full"))
+        self.box.areas[-1]["fuzz"] = {"target": "knowledge", "features": [], "seeds": None, "max_len": 4096}
+        self.box.commit()
+
+        def spawn(command, cwd, env, log, deadline):
+            if command[0] == "cargo":
+                return testctl.PASSED, 0
+            log.write(("#5\tINITED cov: 1\n" + self.TRACE + "#9\tDONE cov: 1\nstat::number_of_executed_units: 9\n").encode())
+            prefix = next(arg.split("=", 1)[1] for arg in command if arg.startswith("-artifact_prefix="))
+            (Path(prefix) / "timeout-fixture").write_bytes(b"x")
+            return testctl.FAILED, 70
+
+        with mock.patch.object(testctl.Tools, "versions", return_value=({}, [])), \
+             mock.patch.object(testctl.Tools, "sysroot", return_value=None), \
+             mock.patch.object(testctl.FuzzRunner, "spawn", side_effect=spawn):
+            code, report, text = self.box.run("quick", candidate=True)
+        fuzz = report["executed"][0]["fuzz"]
+        self.assertEqual(code, 1)
+        self.assertEqual(fuzz["artifact_kinds"], ["timeout"])
+        self.assertEqual(fuzz["timeout_location"], "system call (fsync)")
+        self.assertEqual(fuzz["verdict"], "timeout (1 artifact); timeout in system call (fsync); I/O stall suspected; artifacts retained")
+        self.assertEqual(len(fuzz["replay"]), 1)
+        self.assertIn("timeout-fixture", fuzz["replay"][0])
+        self.assertIn("ASAN_OPTIONS=detect_leaks=0:abort_on_error=1:symbolize=1", fuzz["replay"][0])
+        self.assertIn("REPLAY    ASAN_OPTIONS=", text)
+
+    def known_failure(self, name, **options):
+        flag = self.area(name, fail_flag=True, **options)
+        flag.write_text("1")
+        code, report, _ = self.nightly()
+        self.assertEqual((code, report["executed"][-1]["result"]), (1, "failed"))
+        return flag, report
+
+    def test_retry_runs_a_named_known_failure_and_keeps_the_red_attempt(self):
+        flag, first = self.known_failure("a")
+        _, skipped, _ = self.nightly()
+        self.assertEqual(skipped["executed"], [])
+        flag.unlink()
+        code, report, text = self.nightly(retry=["a/deep"], reason="artifact replayed three times without a failure")
+        self.assertEqual((code, self.keys(report)), (0, ["a/deep"]))
+        self.assertIn("known failure retried on request: artifact replayed three times without a failure", report["executed"][0]["reason"])
+        self.assertEqual(report["retried_known_failures"], [{"key": "a/deep", "from_run": first["run_id"],
+                                                             "reason": "artifact replayed three times without a failure"}])
+        entry = self.entry("a/deep")
+        self.assertEqual([item["run_id"] for item in entry["failed_attempts"]], [first["run_id"]])
+        self.assertEqual(entry["retry_requests"][0]["from_run"], first["run_id"])
+        self.assertEqual(entry["retry_requests"][0]["run_id"], report["run_id"])
+        self.assertIn("RETRIED   a/deep", text)
+
+    def test_retry_of_a_key_that_is_not_a_known_failure_exits_2_without_changing_the_status(self):
+        self.area("a")
+        self.assertEqual(self.nightly()[0], 0)
+        before = (self.box.state / "status.json").read_bytes()
+        plan = self.box.root.parent / "plan.json"
+        doc = self.box.root.parent / "TESTPLAN.md"
+        args = ["--root", str(self.box.root), "--state", str(self.box.state), "--plan", str(plan), "--doc", str(doc),
+                "nightly", "--in-place", "--reason", "checked"]
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as error:
+            self.assertEqual(testctl.Cli().main(args + ["--retry-known-failure", "a/deep"]), 2)
+            self.assertEqual(testctl.Cli().main(args + ["--retry-known-failure", "unknown/deep"]), 2)
+        self.assertIn("is not a known deep failure", error.getvalue())
+        self.assertEqual((self.box.state / "status.json").read_bytes(), before)
+
+    def test_retry_reason_is_required_nonblank_and_bounded(self):
+        self.box.controller()
+        for reason in (None, "   ", "x" * 501):
+            with self.assertRaises(testctl.ControllerError):
+                self.box.controller().run_profile("nightly", in_place=True, retry=["a/deep"], reason=reason)
+        with self.assertRaises(testctl.ControllerError):
+            self.box.controller().run_profile("nightly", in_place=True, reason="no key")
+        with self.assertRaises(testctl.ControllerError):
+            self.box.controller().run_profile("quick", retry=["a/deep"], reason="quick has no deep areas")
+        self.assertFalse((self.box.state / "status.json").exists())
+
+    def test_retry_runs_only_the_named_key(self):
+        flag_a = self.area("a", fail_flag=True)
+        flag_b = self.area("b", fail_flag=True)
+        flag_a.write_text("1")
+        flag_b.write_text("1")
+        self.assertEqual(self.nightly()[0], 1)
+        flag_a.unlink()
+        flag_b.unlink()
+        code, report, _ = self.nightly(retry=["a/deep"], reason="checked")
+        self.assertEqual(code, 1)
+        self.assertEqual(self.keys(report), ["a/deep"])
+        self.assertEqual(self.keys(report, "known_failures"), ["b/deep"])
+
+    def test_a_retried_area_that_fails_again_is_a_known_failure_again(self):
+        _, first = self.known_failure("a")
+        code, retried, _ = self.nightly(retry=["a/deep"], reason="checked")
+        self.assertEqual((code, retried["executed"][0]["result"]), (1, "failed"))
+        _, later, _ = self.nightly()
+        self.assertEqual(later["executed"], [])
+        self.assertEqual(self.keys(later, "known_failures"), ["a/deep"])
+        entry = self.entry("a/deep")
+        self.assertEqual([item["run_id"] for item in entry["failed_attempts"]], [first["run_id"]])
+        self.assertEqual(entry["last_attempt"]["run_id"], retried["run_id"])
+
+    def test_a_retry_request_holds_for_one_run_only(self):
+        self.known_failure("a")
+        self.nightly(retry=["a/deep"], reason="checked")
+        _, later, _ = self.nightly()
+        self.assertEqual(later["retried_known_failures"], [])
+        self.assertEqual(len(self.entry("a/deep")["retry_requests"]), 1)
+
+    def test_a_retried_area_ranks_first_but_keeps_to_the_budget(self):
+        flag, _ = self.known_failure("a", estimate=10)
+        flag.unlink()
+        self.area("b", estimate=10)
+        _, report, _ = self.nightly(retry=["a/deep"], reason="checked")
+        self.assertEqual(self.keys(report), ["a/deep", "b/deep"])
+        self.box.clock.advance(8)
+        flag.write_text("1")
+        self.assertEqual(self.nightly()[1]["executed"][0]["result"], "failed")
+        flag.unlink()
+        ticks = itertools.count()
+        with mock.patch.object(testctl.time, "monotonic", side_effect=lambda: next(ticks) / 1000):
+            _, small, _ = self.nightly(retry=["a/deep"], reason="checked", budget_minutes=0.1)
+        self.assertEqual(small["executed"], [])
+        self.assertIn("did not fit the remaining budget", small["deferred_due"][0]["reason"])
+
+    def test_failed_attempts_and_retry_requests_are_bounded(self):
+        self.known_failure("a")
+        status = self.box.status()
+        entry = status["entries"]["a/deep"]
+        entry["failed_attempts"] = [{"run_id": f"old-{n}", "result": "failed"} for n in range(25)]
+        entry["retry_requests"] = [{"run_id": f"old-{n}"} for n in range(25)]
+        (self.box.state / "status.json").write_text(json.dumps(status))
+        self.nightly(retry=["a/deep"], reason="checked")
+        entry = self.entry("a/deep")
+        self.assertEqual(len(entry["failed_attempts"]), 20)
+        self.assertEqual(len(entry["retry_requests"]), 20)
+        self.assertNotIn("old-0", [item["run_id"] for item in entry["failed_attempts"]])
+
+    def test_a_retry_with_focus_on_another_kind_is_reported_and_not_executed(self):
+        self.known_failure("a", kind="stress")
+        code, report, _ = self.nightly(retry=["a/deep"], reason="checked", focus="miri-like")
+        self.assertEqual(code, 1)
+        self.assertEqual(report["executed"], [])
+        self.assertEqual(self.keys(report, "known_failures"), ["a/deep"])
+        self.assertTrue(any("retry on request not executed, --focus miri-like excludes kind stress" in gap for gap in report["gaps"]))
+        self.assertNotIn("retry_requests", self.entry("a/deep"))
+
+    def test_status_with_unknown_entry_fields_loads_and_keeps_them(self):
+        self.area("a")
+        self.nightly()
+        status = self.box.status()
+        status["entries"]["a/deep"]["future_field"] = {"kept": True}
+        status["entries"]["unknown/deep"] = {"failed_attempts": [{"run_id": "x"}], "retry_requests": []}
+        (self.box.state / "status.json").write_text(json.dumps(status))
+        self.box.clock.advance(8)
+        code, report, _ = self.nightly()
+        self.assertEqual((code, self.keys(report)), (0, ["a/deep"]))
+        saved = self.box.status()
+        self.assertEqual(saved["entries"]["a/deep"]["future_field"], {"kept": True})
+        self.assertEqual(saved["entries"]["unknown/deep"], {"failed_attempts": [{"run_id": "x"}], "retry_requests": []})
+        self.assertEqual(list(self.box.state.glob("status.corrupt-*")), [])
+
+    def test_reinclude_overrides_an_exclusion(self):
+        paths = testctl.PathSet(["tests/**", "!tests/*.py", "+tests/pilot_workflow_test.py"])
+        self.assertTrue(paths.matches("tests/pilot_workflow_test.py"))
+        self.assertFalse(paths.matches("tests/other_test.py"))
+        self.assertTrue(paths.matches("tests/core.rs"))
+
+
+class TestPythonInputs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        spec = importlib.util.spec_from_file_location("check_support", ROOT / "scripts" / "check_support.py")
+        cls.module = importlib.util.module_from_spec(spec)
+        with contextlib.redirect_stdout(io.StringIO()):
+            spec.loader.exec_module(cls.module)
+
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        (self.root / "scripts").mkdir()
+        (self.root / "tests" / "fixtures" / "edges").mkdir(parents=True)
+        (self.root / "tests" / "fixtures" / "edges" / "cases.json").write_text("[]")
+        (self.root / "tests" / "suite_test.py").write_text("import helper\n")
+        (self.root / "scripts" / "helper.py").write_text("import deep\n")
+        (self.root / "scripts" / "deep.py").write_text("from pathlib import Path\nROOT = Path(__file__).resolve().parents[1]\n"
+                                                         "FIXTURE = ROOT / 'tests' / 'fixtures' / 'edges'\n")
+
+    def plan(self, inputs):
+        return {"input_groups": {"crate": ["src/**", "tests/**", "!tests/*.py"]},
+                "areas": [{"id": name, "inputs": inputs, "configs": {"default": {"commands": [["{python}", "-B", "tests/suite_test.py"]]}}}
+                          for name in ("pilot-dataset", "pilot-workflow")]}
+
+    def test_complete_inputs_pass_including_transitive_imports_and_rooted_paths(self):
+        guard = self.module.PythonInputs(self.root, self.plan(["@crate", "+tests/suite_test.py", "scripts/helper.py", "scripts/deep.py"]))
+        self.assertEqual(guard.check(), 8)
+
+    def test_a_missing_transitive_input_is_named(self):
+        guard = self.module.PythonInputs(self.root, self.plan(["tests/suite_test.py", "scripts/helper.py", "tests/fixtures/**"]))
+        with self.assertRaises(SystemExit) as raised:
+            guard.check()
+        self.assertIn("scripts/deep.py, used by tests/suite_test.py, is missing from the inputs of the test area pilot-dataset",
+                      str(raised.exception))
+
+    def test_a_path_constant_without_a_plan_entry_is_named(self):
+        (self.root / "scripts" / "deep.py").write_text("POLICY = 'docs/policy.json'\n")
+        guard = self.module.PythonInputs(self.root, self.plan(["tests/suite_test.py", "scripts/helper.py", "scripts/deep.py"]))
+        with self.assertRaises(SystemExit) as raised:
+            guard.check()
+        self.assertIn("docs/policy.json, used by tests/suite_test.py", str(raised.exception))
 
 
 if __name__ == "__main__":

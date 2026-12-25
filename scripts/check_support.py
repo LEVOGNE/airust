@@ -1,3 +1,4 @@
+import ast
 import json
 import os
 from pathlib import Path
@@ -6,7 +7,7 @@ import sys
 import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from testctl import PathSet
+from testctl import Area, PathSet
 
 
 root = Path(__file__).resolve().parents[1]
@@ -81,5 +82,83 @@ class CompileInputs:
         return len(found)
 
 
+class PythonInputs:
+    AREAS = ('pilot-dataset', 'pilot-workflow')
+    PREFIXES = ('tests/', 'docs/', 'scripts/', 'examples/')
+    FOLDERS = ('scripts', 'tests')
+
+    def __init__(self, root, plan=None):
+        self.root = root
+        self.plan = plan if plan is not None else json.loads((root / 'docs/testplan.json').read_text())
+
+    def scripts(self, raw):
+        return sorted({part for config in raw['configs'].values() for command in config.get('commands', [])
+                       for part in command if part.endswith('.py') and part.startswith(self.PREFIXES)})
+
+    def rooted(self, node):
+        while isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            node = node.left
+        return isinstance(node, ast.Name) and node.id == 'ROOT'
+
+    def joined(self, node):
+        parts = []
+        while isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            if not (isinstance(node.right, ast.Constant) and isinstance(node.right.value, str)):
+                return None
+            parts.append(node.right.value)
+            node = node.left
+        return '/'.join(reversed(parts)) if parts else None
+
+    def references(self, start):
+        seen, paths, queue = set(), set(), [start]
+        while queue:
+            current = queue.pop()
+            if current in seen:
+                continue
+            seen.add(current)
+            paths.add(current)
+            tree = ast.parse((self.root / current).read_text())
+            inner = {id(node.left) for node in ast.walk(tree) if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div)}
+            for node in ast.walk(tree):
+                names = []
+                if isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                    names = [node.module]
+                for name in names:
+                    for folder in self.FOLDERS:
+                        candidate = f'{folder}/{name.split(".")[0]}.py'
+                        if (self.root / candidate).is_file():
+                            queue.append(candidate)
+                if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith(self.PREFIXES):
+                    paths.add(node.value.rstrip('/'))
+                if isinstance(node, ast.BinOp) and id(node) not in inner and self.rooted(node):
+                    path = self.joined(node)
+                    if path and '/' in path and path.startswith(self.PREFIXES):
+                        paths.add(path.rstrip('/'))
+        return paths
+
+    def files(self, path):
+        target = self.root / path
+        if target.is_dir():
+            return sorted(p.relative_to(self.root).as_posix() for p in target.rglob('*') if p.is_file())
+        return [path]
+
+    def check(self):
+        areas = {raw['id']: raw for raw in self.plan['areas']}
+        count = 0
+        for identifier in self.AREAS:
+            raw = areas[identifier]
+            inputs = PathSet(Area.expand(raw['inputs'], self.plan['input_groups']))
+            for script in self.scripts(raw):
+                for path in sorted(self.references(script)):
+                    missing = [name for name in self.files(path) if not inputs.matches(name)]
+                    if missing:
+                        raise SystemExit(f'{path}, used by {script}, is missing from the inputs of the test area {identifier} in docs/testplan.json ({missing[0]}).')
+                    count += 1
+        return count
+
+
 included = CompileInputs(root).check()
-print(f'Support matrix verified: {len(support["features"])} declared entries, {len(covered)} CI jobs on their named platforms; entry-point links exist; {included} files included at compile time are crate inputs.')
+python_inputs = PythonInputs(root).check()
+print(f'Support matrix verified: {len(support["features"])} declared entries, {len(covered)} CI jobs on their named platforms; entry-point links exist; {included} files included at compile time are crate inputs; {python_inputs} files and folders used by the pilot Python suites are inputs of their test areas.')
