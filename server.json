@@ -1,0 +1,39 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.LEVOGNE/airust",
+  "title": "AIRust",
+  "description": "Read-only local search over your own knowledge file or document snapshots, with source passages.",
+  "version": "0.6.12",
+  "websiteUrl": "https://github.com/LEVOGNE/airust/blob/master/docs/MCP.md",
+  "repository": {
+    "url": "https://github.com/LEVOGNE/airust",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "cargo",
+      "registryBaseUrl": "https://crates.io",
+      "identifier": "airust",
+      "version": "0.6.12",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--knowledge",
+          "description": "Absolute path of the JSON knowledge file the server reads at startup (an array of objects with id, text and optional metadata). The server is the binary airust-mcp of this crate; install it with: cargo install airust --version 0.6.12 --locked --no-default-features --features mcp --bin airust-mcp",
+          "format": "filepath",
+          "isRequired": true,
+          "placeholder": "/absolute/path/knowledge.json"
+        }
+      ]
+    }
+  ],
+  "_meta": {
+    "io.modelcontextprotocol.registry/publisher-provided": {
+      "binary": "airust-mcp",
+      "install": "cargo install airust --version 0.6.12 --locked --no-default-features --features mcp --bin airust-mcp"
+    }
+  }
+}

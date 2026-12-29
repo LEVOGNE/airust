@@ -10,7 +10,7 @@
     "toolchain": ["Cargo.toml", "Cargo.lock", "build.rs", ".cargo/**", "rust-toolchain", "rust-toolchain.toml", "rustfmt.toml", ".rustfmt.toml", "clippy.toml", ".clippy.toml"],
     "crate": ["src/**", "tests/**", "!tests/*.py", "examples/**", "knowledge/train.json", "data/**", "README.md", "STARTUP.md"],
     "scripts": ["scripts/**", "test.sh"],
-    "contracts": ["docs/support-matrix.json", "docs/*.md", "README.md", "STARTUP.md"],
+    "contracts": ["docs/support-matrix.json", "docs/*.md", "README.md", "STARTUP.md", "server.json"],
     "controller": ["scripts/testctl.py", "tests/testctl_test.py", "docs/testplan.json", "docs/TESTPLAN.md"],
     "backend": ["crates/airust-pdf-backend/**"],
     "fuzz": ["fuzz/**"]
@@ -61,8 +61,8 @@
       "purpose": "Architecture and dependency rules: feature/support matrix, entry-point links, MCP dependency boundary.",
       "kind": "check",
       "profiles": ["quick", "full"],
-      "inputs": ["@toolchain", "@contracts", "@scripts", "fuzz/Cargo.lock"],
-      "configs": {"default": {"commands": [["{python}", "-B", "scripts/check_support.py"], ["{python}", "-B", "scripts/check_mcp_dependencies.py"]], "timeout_seconds": 600, "estimate_seconds": 15}}
+      "inputs": ["@toolchain", "@contracts", "@scripts", "fuzz/Cargo.lock", "tests/check_support_test.py"],
+      "configs": {"default": {"commands": [["{python}", "-B", "scripts/check_support.py"], ["{python}", "-B", "tests/check_support_test.py"], ["{python}", "-B", "scripts/check_mcp_dependencies.py"]], "timeout_seconds": 600, "estimate_seconds": 15}}
     },
     {
       "id": "controller",

@@ -39,5 +39,6 @@
   - an anonymous registry download, compared byte for byte
   - a registry consumer
   - the five real `cargo add` and `cargo install` steps per toolchain of the start guides
-  - then the MCP Registry entry (`mcp-publisher publish`) and the GitHub release with its manifest
+  - then the MCP Registry entry: the rendered README of the published version contains the `mcp-name:` line, `mcp-publisher publish` accepts `server.json`, and the registry lists `io.github.LEVOGNE/airust` with this version (package type `cargo` and the download of `mcp-publisher` approved by the owner on 2026-12-29; the GitHub device login for the publisher is the owner's own step)
+  - then the GitHub release with its manifest
 - **Measurements.** The change that claims a speed gain was measured against its predecessor and a separately compiled copy of the predecessor, under a rule frozen before the first sample of the frozen programs and after a control pilot ([validation record](README.md)). Six changes taken over afterwards and the PDF backend bound are supported by deterministic counts, not by timing. The release commit adds documentation and the version number; the measurements are reused, not repeated.

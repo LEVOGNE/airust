@@ -1,0 +1,21 @@
+    Finished `test` profile [unoptimized] target(s) in 0.15s
+     Running unittests src/lib.rs (<host>)
+
+running 1 test
+Crawl error for https://crawler.example/changed: unexpected fixture request: /changed
+
+thread 'web::bots::crawler::tests::follows_the_first_hundred_matching_links_from_the_stored_response' (1070741) panicked at src/web/bots/crawler.rs:470:21:
+assertion `left == right` failed
+  left: ["/", "/", "/changed"]
+ right: ["/", "/second", "/first"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test web::bots::crawler::tests::follows_the_first_hundred_matching_links_from_the_stored_response ... FAILED
+
+failures:
+
+failures:
+    web::bots::crawler::tests::follows_the_first_hundred_matching_links_from_the_stored_response
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 261 filtered out; finished in 0.11s
+
+error: test failed, to rerun pass `--lib`
