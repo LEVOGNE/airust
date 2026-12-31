@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.12 — 2026-12-31: less work in the web terminal, leaner memory snapshots and a bounded PDF parser
+## 0.6.12 — 2027-01-01: less work in the web terminal, leaner memory snapshots and a bounded PDF parser
 
 Optimizations of what exists and one robustness fix found by fuzzing, decided under the owner's decision authority of 2026-11-30. No public item and no stored format changed, there is no new dependency, and default features are unchanged; the optional PDF backend moves to 0.3.6. Checks and measurements are in the [validation record](docs/validation-0.6.12/README.md).
 
