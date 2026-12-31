@@ -189,7 +189,8 @@ pub fn evaluate_ranking<S: AsRef<str>>(
         judged_retrieved: judged,
         unjudged_retrieved: returned - judged,
         precision_at_k: relevant as f64 / cutoff as f64,
-        recall_at_k: (judgments.relevant > 0).then(|| relevant as f64 / judgments.relevant as f64),
+        recall_at_k: (judgments.relevant > 0)
+            .then_some(relevant as f64 / judgments.relevant as f64),
         reciprocal_rank_at_k: reciprocal,
         ndcg_at_k: (ideal_dcg > 0.0).then(|| (dcg / ideal_dcg).clamp(0.0, 1.0)),
     })

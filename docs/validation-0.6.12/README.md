@@ -128,6 +128,15 @@ State of the registry on 2026-12-15, read from its public API at 20:00 and again
 
 Open and stated as such: the package type is not decided. A crate entry cannot express Cargo features, and `cargo install airust` without features builds the library, prints a warning and installs no executable (observed with 0.6.11, exit code 0); the executable is `airust-mcp` and needs `--features mcp`. The `packages` section in `server.json` is therefore a proposal. Nothing was sent to the registry, and no client was tested against an entry.
 
+## Clippy of Rust 1.101 (source order and one closure)
+
+The hosted CI installs the current stable toolchain, since 2026-12-22 rustc 1.101.0. Its clippy failed the jobs `checks` and `macos-checks` on the first release commit 676fbbf (run 52798539751) with `items_after_test_module` in `src/matching.rs`. The local test control uses rustc 1.100.1 and did not report it, so 676fbbf is not released and all gates run again on the new release commit.
+
+- `src/matching.rs`: the test module `bounded_tests` moved to the end of the file; no other change.
+- `src/quality.rs`: `recall_at_k` uses `bool::then_some` instead of `bool::then` with a closure (`unnecessary_lazy_evaluations`, reported only with the feature `quality-gates`). The eager `f64` division cannot panic, and its value is discarded when there are no relevant judgments, so the result is unchanged.
+
+On 2026-12-31 all 15 `cargo clippy` invocations of `test.sh` were run with `cargo +1.101.0` in a clean worktree: 12 passed at once, the 3 with `quality-gates` (`--all-features`, `quality-gates`, `training-pipeline`) failed on `src/quality.rs` and passed after the change; `cargo fmt --package airust -- --check` passes. The CI is still not pinned to a toolchain (open as `CITOOL1`).
+
 ## Checks
 
 The gates are listed in the [release verification](RELEASE.md); the run identities and counts of every gate will be in the release manifest on the release page once the version is published. Neither the tag `v0.6.12` nor `pdf-backend-v0.3.6` exists yet, and no gate has run on a release commit.

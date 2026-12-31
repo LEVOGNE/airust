@@ -1044,6 +1044,16 @@
       ],
       "then": "Merge into work-0.6.12 and forward into the later stacks; after cargo publish run mcp-publisher publish and check the registry listing.",
       "merged_2026-12-29": "mcp-registry (81dd5b5) merged into work-0.6.12 as 8b42eb0 after the owner approved the package type cargo and the download of mcp-publisher on 2026-12-29. The 8 guard tests pass on the merge. Open: the forward merge through work-0.6.13 to work-0.6.25 with the version of each branch in server.json; mcp-publisher publish after cargo publish of 0.6.12, which needs the owner's GitHub device login; then the recorded registry lookup and the present tense in AGENTS.md."
+    },
+    {
+      "id": "CLIPPY101",
+      "priority": "P1",
+      "category": 2,
+      "name": "CI fails with Rust 1.101.0: clippy items_after_test_module in src/matching.rs and unnecessary_lazy_evaluations in src/quality.rs",
+      "status": "fixed_on_work-0.6.12_checks_running",
+      "finding": "The hosted CI installs the current stable toolchain. Since 2026-12-22 that is rustc 1.101.0, whose clippy reports 'items after a test module' for src/matching.rs under -D warnings; the jobs checks and macos-checks failed on the release commit 676fbbf of 0.6.12 (run 52798539751). The local test control uses the host's rustc 1.100.1 and did not see it.",
+      "fix": "The test module bounded_tests moved to the end of src/matching.rs. In src/quality.rs, recall_at_k uses bool::then_some instead of bool::then with a closure (reported by 1.101.0 only with the feature quality-gates; the eager f64 division cannot panic and its value is discarded when the condition is false, so the result is unchanged). All 15 clippy invocations of test.sh run locally with +1.101.0 before a release commit is made; on 2026-12-31 all 15 exit 0 after both changes.",
+      "consequence": "A new release commit of 0.6.12 with all gates fresh; the fix travels through work-0.6.13 to work-0.6.25 with the forward merge. Open as CITOOL1: the CI is not pinned to a toolchain, so a new stable release can fail a release commit again; pinning needs a workflow change, which the present GitHub token cannot push."
     }
   ],
   "next_action": "0.6.5 to 0.6.11 are published and closed. OPT14 is closed. OPT03 stage 3: the text design for ordinal-keyed postings is accepted (usize ordinals, no new error state); the product branch opt/OPT03-S3 is being written by the analysis agent, followed by code review, a frozen rule and a product measurement inside one process. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
