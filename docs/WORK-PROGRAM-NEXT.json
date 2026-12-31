@@ -1054,6 +1054,16 @@
       "finding": "The hosted CI installs the current stable toolchain. Since 2026-12-22 that is rustc 1.101.0, whose clippy reports 'items after a test module' for src/matching.rs under -D warnings; the jobs checks and macos-checks failed on the release commit 676fbbf of 0.6.12 (run 52798539751). The local test control uses the host's rustc 1.100.1 and did not see it.",
       "fix": "The test module bounded_tests moved to the end of src/matching.rs. In src/quality.rs, recall_at_k uses bool::then_some instead of bool::then with a closure (reported by 1.101.0 only with the feature quality-gates; the eager f64 division cannot panic and its value is discarded when the condition is false, so the result is unchanged). All 15 clippy invocations of test.sh run locally with +1.101.0 before a release commit is made; on 2026-12-31 all 15 exit 0 after both changes.",
       "consequence": "A new release commit of 0.6.12 with all gates fresh; the fix travels through work-0.6.13 to work-0.6.25 with the forward merge. Open as CITOOL1: the CI is not pinned to a toolchain, so a new stable release can fail a release commit again; pinning needs a workflow change, which the present GitHub token cannot push."
+    },
+    {
+      "id": "SERDEJSON1",
+      "priority": "P1",
+      "category": 2,
+      "name": "RustSec advisories for serde_json 1.0.154 found on the release commit 20d88ec",
+      "status": "fixed_on_work-0.6.12_gates_running",
+      "finding": "The RustSec audit of the release commit 20d88ec with the advisory database of 2026-12-31 (2c08579) reported RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659 for serde_json 1.0.154 in Cargo.lock; all three lock files used 1.0.154. The advisories were not in the database of 2026-12-03.",
+      "fix": "cargo update -p serde_json --precise 1.0.158 in all three lock files; no other package changes. Clippy of Rust 1.101 with all features and the 329 library tests pass; the audit of the three lock files then reports no vulnerability.",
+      "consequence": "A third release commit of 0.6.12 with all gates fresh; the lock files of work-0.6.13 to work-0.6.25 need the same update when they are released (a forward merge can conflict in the lock files, then the update is repeated on the branch). The published backend 0.3.6 and airust 0.6.11 are not republished; their dependents resolve serde_json themselves."
     }
   ],
   "next_action": "0.6.5 to 0.6.11 are published and closed. OPT14 is closed. OPT03 stage 3: the text design for ordinal-keyed postings is accepted (usize ordinals, no new error state); the product branch opt/OPT03-S3 is being written by the analysis agent, followed by code review, a frozen rule and a product measurement inside one process. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
