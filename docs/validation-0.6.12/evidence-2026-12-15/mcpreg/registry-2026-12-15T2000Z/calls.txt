@@ -1,0 +1,4 @@
+time 2026-12-15T20:00Z (first lookup; the HTTP status was printed to the terminal and not stored)
+GET https://registry.modelcontextprotocol.io/v0/servers?search=airust&limit=20 -> HTTP 200 -> search-airust.json
+GET https://registry.modelcontextprotocol.io/v0/servers/io.github.LEVOGNE%2Fairust/versions -> HTTP 404 -> direct-versions.json
+GET https://registry.modelcontextprotocol.io/v0/servers?search=github&limit=2 -> HTTP 200, two servers (body not stored)

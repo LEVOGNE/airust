@@ -426,7 +426,7 @@
         2
       ],
       "name": "Web vector search builds a dense vector over the whole vocabulary per entry",
-      "status": "step_2_measured_accepted_for_0.6.12_storage_format_and_locking_rest",
+      "status": "step_2_released_in_0.6.12_storage_format_and_locking_rest",
       "observed": "src/web/vectordb.rs similarity_search tokenizes every entry three times, builds one dense TF-IDF vector of vocabulary length per entry and sorts all results before truncating; the stored embedding_json is not used for scoring. compute_embedding_for_storage stores a dense vector of the vocabulary size at insertion time.",
       "acceptance": "A sparse computation in the same term order returns identical entry IDs, score bits and order as the dense reference for empty texts, unknown words, Unicode, ties and several collection sizes; search time and database bytes are measured before and after. The stored format is a separate decision.",
       "boundary": "The functions of web::vectordb are public; signatures and stored bytes stay unchanged in the first step.",
@@ -481,7 +481,7 @@
         8
       ],
       "name": "The bot vector rebuild writes every row in a commit of its own",
-      "status": "fixed_and_measured_accepted_for_0.6.12",
+      "status": "released_in_0.6.12",
       "observed": "VectorDB::rebuild_all (src/web/bots/vectordb.rs) cleared the vectors table in one commit and then inserted every term row with its own autocommit; a failure left a partial table, and every row paid a commit (120 to 220 ms each on the development host's disk).",
       "acceptance": "The rebuilt rows (source, term, score bits) and the returned counts equal the row-by-row rebuild; a forced failure leaves the previous rows; the speed gain is stated only from a measurement with a control arm.",
       "fixed": "Commit 458baf9: rows are computed first, outside the database lock, and the deletion and all insertions run in one immediate transaction. Module tests compare with the row-by-row rebuild and force a failure with a temporary trigger; on the previous code the failure test leaves 5 of 37 rows. Measured in the series of OPT06 step 2 (rule 06c641b5, six rebuilds per arm, identical rows in all arms): 125 term rows 16.2 s against 0.139 s (B/A 0.0085, control 0.960), 251 rows 33.2 s against 0.139 s (0.0042, control 0.906) on a rotating disk.",
@@ -529,7 +529,7 @@
         1
       ],
       "name": "Quadratic rescans of unterminated strings in the PDF backend's content parser",
-      "status": "fixed_in_backend_0.3.6_for_0.6.12",
+      "status": "fixed_in_backend_0.3.6_released_with_0.6.12",
       "observed": "2026-12-03, quick candidate run 20261202T230001Z-ea001c07 on 66f45d1: fuzz-pdf/short retained a slow unit (11,391 bytes, one page; 7.1 to 7.4 s per run under ASAN on a quiet host, about 165 ms per call in a release build). The PDF path is unchanged since v0.6.11, so the finding is old. Cause, located by the analysis agent: after a literal-string scan fails to find its closing parenthesis, the content parser skips one byte and tries again, and the fast parser (content/parser.rs parse_literal_string_fast) and the lexer (lexer.rs parse_literal_string) each scan to the end of the stream again; text-span extraction and character extraction repeat the parse. About 94 million failed-scan iterations for 16,384 decoded content bytes, against 32 for a harmless control of the same size. The existing limits (consecutive errors, operators) do not bound the sum, so the work grows with the square of the stream length; the web terminal accepts PDF uploads of up to 8 MB, and a Flate stream may expand to 256 MB.",
       "decision": "2026-12-03, lead developer: no error on exhaustion. A per-stream counter of failed delimiter scans keeps today's recovery below 16 times the stream length plus 65,536 iterations; beyond it the next failed scan ends the stream regularly, as if the string ran to its end. Well-formed streams and inputs below the bound give byte-identical text; total work becomes linear. Change in the copied backend with provenance records, published as airust-pdf-backend 0.3.6, then AIRust against it.",
       "fixed": "Branch commit aa1bd643 of the analysis agent, on work-0.6.12 as fdea804, version commit 6676b0d (backend 0.3.6). As decided: per-traversal allowance of 16 times the stream length plus 65,536 failed-scan steps covering literal and hex strings, arrays, dictionaries, inline images and operand runs; exhaustion ends the stream regularly. 17 page texts of the 14 reference PDFs byte-identical; the fuzzing input gives 50 instead of 57 bytes. Constructed pages of 4 to 64 KB: counted steps linear and just above the allowance, previous backend 6.2 to 730.7 ms per call, new 1.0 to 2.8 ms (plausibility only). Quick candidate run 20261203T001917Z-e5df3d8a and fuzz-pdf/short 20261203T001919Z-5c4041ba on the branch passed. Not compared: the historical malformed set and the large manuals, which are not on this host.",
@@ -1083,12 +1083,48 @@
       "status": "assigned_2026-12-03",
       "scope": "graph, provenance, evidence freshness, retrieval excerpts and assessment, disk index, SQLite storage, quality gates, feedback and adaptive ranking, execution, shared index, reranking process pool.",
       "source": "Lead developer, after CORESCAN1 and WEBSCAN1 were adopted for 0.6.13."
+    },
+    {
+      "id": "MCPREG1",
+      "priority": "P1",
+      "category": 9,
+      "name": "Entry in the official MCP Registry as io.github.LEVOGNE/airust",
+      "status": "released_in_0.6.12_registry_entry_waits_for_owner_device_login",
+      "source": "Owner, 2026-12-05.",
+      "done": "Branch mcp-registry on af68171: visible mcp-name line in the README, server.json (schema 2025-12-11, valid), contract check in scripts/check_support.py with 14 probes, standing rule in AGENTS.md and CONTRIBUTING.md, release gate in docs/validation-0.6.12/RELEASE.md. Registry rules read from modelcontextprotocol/registry at 0a04a16817d4.",
+      "waiting": [
+        "Owner decides the package type: crate entry (cargo) now, MCPB bundle of airust-mcp from GitHub releases, or both. A crate entry cannot express features; cargo install airust without features installs no executable.",
+        "crates.io token that may publish airust-pdf-backend 0.3.6, then explicit approval for cargo publish of 0.6.12.",
+        "Approval to download mcp-publisher into the lab folder and the owner's GitHub device login."
+      ],
+      "then": "Merge into work-0.6.12 and forward into the later stacks; after cargo publish run mcp-publisher publish and check the registry listing.",
+      "merged_2026-12-29": "mcp-registry (81dd5b5) merged into work-0.6.12 as 8b42eb0 after the owner approved the package type cargo and the download of mcp-publisher on 2026-12-29. The 8 guard tests pass on the merge. Open: the forward merge through work-0.6.13 to work-0.6.25 with the version of each branch in server.json; mcp-publisher publish after cargo publish of 0.6.12, which needs the owner's GitHub device login; then the recorded registry lookup and the present tense in AGENTS.md."
+    },
+    {
+      "id": "CLIPPY101",
+      "priority": "P1",
+      "category": 2,
+      "name": "CI fails with Rust 1.101.0: clippy items_after_test_module in src/matching.rs and unnecessary_lazy_evaluations in src/quality.rs",
+      "status": "released_in_0.6.12",
+      "finding": "The hosted CI installs the current stable toolchain. Since 2026-12-22 that is rustc 1.101.0, whose clippy reports 'items after a test module' for src/matching.rs under -D warnings; the jobs checks and macos-checks failed on the release commit 676fbbf of 0.6.12 (run 52798539751). The local test control uses the host's rustc 1.100.1 and did not see it.",
+      "fix": "The test module bounded_tests moved to the end of src/matching.rs. In src/quality.rs, recall_at_k uses bool::then_some instead of bool::then with a closure (reported by 1.101.0 only with the feature quality-gates; the eager f64 division cannot panic and its value is discarded when the condition is false, so the result is unchanged). All 15 clippy invocations of test.sh run locally with +1.101.0 before a release commit is made; on 2026-12-31 all 15 exit 0 after both changes.",
+      "consequence": "A new release commit of 0.6.12 with all gates fresh; the fix travels through work-0.6.13 to work-0.6.25 with the forward merge. Open as CITOOL1: the CI is not pinned to a toolchain, so a new stable release can fail a release commit again; pinning needs a workflow change, which the present GitHub token cannot push."
+    },
+    {
+      "id": "SERDEJSON1",
+      "priority": "P1",
+      "category": 2,
+      "name": "RustSec advisories for serde_json 1.0.154 found on the release commit 20d88ec",
+      "status": "released_in_0.6.12",
+      "finding": "The RustSec audit of the release commit 20d88ec with the advisory database of 2026-12-31 (2c08579) reported RUSTSEC-2026-0649, RUSTSEC-2026-0650 and RUSTSEC-2026-0659 for serde_json 1.0.154 in Cargo.lock; all three lock files used 1.0.154. The advisories were not in the database of 2026-12-03.",
+      "fix": "cargo update -p serde_json --precise 1.0.158 in all three lock files; no other package changes. Clippy of Rust 1.101 with all features and the 329 library tests pass; the audit of the three lock files then reports no vulnerability.",
+      "consequence": "A third release commit of 0.6.12 with all gates fresh; the lock files of work-0.6.13 to work-0.6.25 need the same update when they are released (a forward merge can conflict in the lock files, then the update is repeated on the branch). The published backend 0.3.6 and airust 0.6.11 are not republished; their dependents resolve serde_json themselves."
     }
   ],
   "next_action": "0.6.5 to 0.6.11 are published and closed. 0.6.12 passed every check on f95a6c0 that can run before publication; its publication waits for a crates.io token that may publish airust-pdf-backend 0.3.6 (the vault token gets 403 for it). 0.6.13: the candidate checks on work-0.6.13 are complete for 673ed49/9de8ed6 (see docs/SESSION-HANDOFF.md and docs/validation-0.6.13/README.md); these historical runs need not be repeated. The later fix UTF8TRUNC1 (4acf7d5) has its own quick runs; the release gates run fresh on the release commit. Next, after the token: publish backend 0.3.6 and 0.6.12, merge master into work-0.6.13, release commit with the version step, the final gates of docs/validation-0.6.13/RELEASE.md, publication and the registry checks. 0.6.14 collects accepted changes on work-0.6.14; DISKCLONE1 and WORKERREQ1 are in work, CORESCAN2 ranks 6 and 9 need a design first. OPT06 step 3 waits for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/measurements/optimization-2026-12-01/README.md",
-  "current_release_receipt": "docs/validation-0.6.11/RELEASE.md",
+  "current_release_receipt": "docs/validation-0.6.12/RELEASE.md",
   "categories": {
     "1": "critical defects and security",
     "2": "memory and resource management",
