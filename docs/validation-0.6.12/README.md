@@ -158,6 +158,8 @@ On the release candidate `f95a6c0`:
 
 Under the frozen SIZE1 rule of 0.6.11 (rule and script byte-identical), on `f95a6c0` from `git archive`: the stripped web binary has 16,327,272 bytes (0.6.11: 16,319,464), and five fresh server processes used 13,988 to 14,412 KiB when idle, median 14,252 KiB (0.6.11: 14,048 KiB); all five processes were valid, at a 1-minute load of 6.7 to 9.9 from other test runs. The README figures of about 16 MB and 14 MB stay.
 
+Measured again on the release source `866fd43` with the same rule: 16,327,784 bytes stripped, 14,040 KiB idle median (13,884 to 14,208), five of five processes valid, at a 1-minute load of 14.1 to 19.3; the server port was 26900 instead of 21600, the only change to the script ([summary](evidence-2026-12-02/size-linux/release-source/summary.json)).
+
 ## Known limits
 
 - **One host, synthetic data.** The measurements come from the shared Linux x86_64 development host with a rotating data disk; macOS arm64 runs in hosted CI only and was not timed. Windows and Intel macOS are not covered.
