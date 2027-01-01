@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.13 — unreleased
+## 0.6.13 — 2027-01-02: less avoidable work across the library, the web terminal and its bots
 
 Less avoidable work across the library, the web terminal and its bots, decided under the owner's decision authority of 2026-11-30. One public item is new (`PdfLoader::pdf_to_knowledge_base_with_preview`); no public item was removed or changed, no stored format changed, the library has no new dependency (the fuzzing workspace gains 30 lock entries for the new MCP target), and default features are unchanged. None of these changes claims a speed gain: each is supported by deterministic counts against the previous code and a separately compiled copy of it, and by tests that compare the outputs with the previous code byte for byte. Details and limits are in the [validation record](docs/validation-0.6.13/README.md).
 
