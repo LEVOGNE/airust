@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.12/assets/airust-logo-512.png" alt="AIRust logo" width="180"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.13/assets/airust-logo-512.png" alt="AIRust logo" width="180"></p>
 
 # AIRust
 
@@ -16,7 +16,7 @@ AIRust stores, finds and returns evidence. It does not generate answers and it i
 
 **Small by design.** With the optional `web` feature, AIRust is a single server binary of about 13 MB with a built-in DOS-style terminal, using about 12 MB of memory when idle (macOS arm64, stripped release build, measured for 0.6.5). On Linux x86_64 the stripped binary is about 16 MB and uses about 14 MB when idle ([measured for 0.6.12](docs/validation-0.6.12/README.md#web-binary-size-and-idle-memory-on-linux-measured)). No Python, Node, Docker or external AI service is required.
 
-<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.12/assets/airust-terminal.png" alt="AIRust web terminal showing HELP and an answered question" width="720"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/LEVOGNE/airust/v0.6.13/assets/airust-demo.gif" alt="AIRust web terminal of 0.6.11 answering two questions from its built-in sample knowledge, the second typed in lower case without a question mark" width="800"></p>
 
 ## Start in 15 minutes
 
@@ -28,7 +28,7 @@ Use Rust 1.89 or newer. In a new project (`cargo new airust-demo`), add the publ
 
 ```toml
 [dependencies]
-airust = { version = "=0.6.12", default-features = false }
+airust = { version = "=0.6.13", default-features = false }
 ```
 
 Replace `src/main.rs` with this program and run `cargo run` in the project directory:
@@ -72,11 +72,15 @@ Keep the snapshot together with its passages. Resolve citations against that rev
 Save your records as a JSON array of objects with `id`, `text` and optional `metadata` in a file such as `knowledge.json` ([example](docs/QUICKSTART.md#5-optional-connect-an-mcp-client-or-a-local-model)); the program above keeps its records in memory only. Install the published read-only MCP executable and pass the absolute path of that file:
 
 ```bash
-cargo install airust --version 0.6.12 --locked --no-default-features --features mcp --bin airust-mcp
+cargo install airust --version 0.6.13 --locked --no-default-features --features mcp --bin airust-mcp
 airust-mcp --knowledge /absolute/path/knowledge.json
 ```
 
 Use `--document /absolute/path/snapshot.json` for checked document coordinates. Select one knowledge file or one or more document snapshots. The client can read every loaded document. The five tools search, read a passage, compare entries, suggest relations and report status over standard input/output. Returned source text is untrusted content. See [client configuration, schemas and limits](docs/MCP.md) and [the trust boundary](docs/MCP-SECURITY.md).
+
+MCP Registry name: `mcp-name: io.github.LEVOGNE/airust`
+
+AIRust is also listed in the [Glama MCP directory](https://glama.ai/mcp/servers/LEVOGNE/airust). There you can browse its tools, check its quality score and try it with the [MCP Inspector](https://glama.ai/mcp/inspector) before installing it.
 
 ## Try the complete reference workflow
 
@@ -119,7 +123,9 @@ The [historical 0.4.4 comparison](docs/HONEST-COMPARISON-0.4.4.md) found no gene
 
 ## Recent releases
 
-**AIRust 0.6.12** removes avoidable work from the web terminal and its bots: vector search and insertion no longer load the stored dense vector of every entry (a search over 2,000 entries took 21.5 ms instead of 62.4 ms on the development host), the bot vector table is rebuilt in one transaction and keeps its previous rows when the rebuild fails, retraining no longer copies the knowledge base, a new vector entry tokenizes each stored text once, and the crawler requests each page once and follows the links of the response whose text it stores. The optional PDF backend 0.3.6 no longer spends quadratic time on damaged content streams, a fault found by fuzzing, and memory snapshots are written without copying every record. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.12/README.md).
+**AIRust 0.6.13** removes avoidable work across the library, the web terminal and its bots, counted against the previous code instead of timed, and adds `PdfLoader::pdf_to_knowledge_base_with_preview`, which previews and converts a PDF from one opened document. The web terminal loads workspace knowledge files with a 64 MiB limit, its processor bot no longer panics on long non-ASCII answers and writes each new pair in one transaction, and bot search reads its hits in groups (520 ranked hits: 4 instead of 521 statements). Results, stored formats and errors are unchanged. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.13/README.md).
+
+AIRust 0.6.12 removes avoidable work from the web terminal and its bots: vector search and insertion no longer load the stored dense vector of every entry (a search over 2,000 entries took 21.5 ms instead of 62.4 ms on the development host), the bot vector table is rebuilt in one transaction and keeps its previous rows when the rebuild fails, retraining no longer copies the knowledge base, a new vector entry tokenizes each stored text once, and the crawler requests each page once and follows the links of the response whose text it stores. The optional PDF backend 0.3.6 no longer spends quadratic time on damaged content streams, a fault found by fuzzing, and memory snapshots are written without copying every record. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.12/README.md).
 
 AIRust 0.6.11 keeps float values in snapshots exact: 0.6.10 parsed floats in metadata approximately, so values such as `1.0 / 11.0` could come back one unit in the last place off and a reloaded snapshot was no longer byte-identical. The process pool keeps a healthy worker after a request it rejected before sending, the web terminal lists every user table and answers unknown paths only for GET and HEAD, and the start guides now work when followed as written. The README gives Linux figures for binary size and idle memory. See the [changelog](CHANGELOG.md) and the [validation record](docs/validation-0.6.11/README.md).
 

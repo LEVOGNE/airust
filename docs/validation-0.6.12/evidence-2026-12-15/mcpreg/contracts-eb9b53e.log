@@ -1,0 +1,13 @@
+
+$ /usr/bin/python3 -B scripts/check_support.py
+Support matrix verified: 41 declared entries; entry-point links exist; MCP Registry entry io.github.LEVOGNE/airust matches 0.6.12.
+
+$ /usr/bin/python3 -B tests/check_support_test.py
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.421s
+
+OK
+
+$ /usr/bin/python3 -B scripts/check_mcp_dependencies.py
+Default and MCP dependency boundaries verified; serde_json parses floats exactly.

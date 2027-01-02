@@ -1,10 +1,10 @@
-# AIRust 0.6.12 release verification (gate list, not yet released)
+# AIRust 0.6.12 release verification
 
-0.6.12 is to be released under the standing authorization of 2026-11-29: a version that has passed the complete release gates may be merged, pushed, tagged and published without a further request. A failed, incomplete or unavailable gate blocks publication. The release is pending: nothing below has run on a release commit yet, and the candidate checks are in the [validation record](README.md). Its content follows the owner's decision authority of 2026-11-30: no public API change, no change of stored formats. Earlier releases are unchanged. The PDF backend is published as 0.3.6 first, with its own exact-commit CI, extracted-package tests, dry run, registry byte comparison and tag `pdf-backend-v0.3.6`; AIRust 0.6.12 pins `=0.3.6`.
+0.6.12 is released under the standing authorization of 2026-11-29: a version that has passed the complete release gates may be merged, pushed, tagged and published without a further request. A failed, incomplete or unavailable gate blocks publication. The candidate checks are in the [validation record](README.md); the result on the release commit follows the gate list. Its content follows the owner's decision authority of 2026-11-30: no public API change, no change of stored formats. Earlier releases are unchanged. The PDF backend is published as 0.3.6 first, with its own exact-commit CI, extracted-package tests, dry run, registry byte comparison and tag `pdf-backend-v0.3.6`; AIRust 0.6.12 pins `=0.3.6`.
 
 ## Receipts
 
-- The [GitHub release](https://github.com/LEVOGNE/airust/releases/tag/v0.6.12) will carry the exact crate, checksums and the release manifest with the run identities and counts of every gate.
+- The [GitHub release](https://github.com/LEVOGNE/airust/releases/tag/v0.6.12) carries the exact crate, checksums and the release manifest with the run identities and counts of every gate.
 - The [registry version](https://crates.io/crates/airust/0.6.12) must match the tag commit and the crate checksum.
 - The local record is `local-lab/release-0.6.12-2026-12-03/`. `final-closeout.json` exists only after all checks are complete.
 
@@ -39,5 +39,30 @@
   - an anonymous registry download, compared byte for byte
   - a registry consumer
   - the five real `cargo add` and `cargo install` steps per toolchain of the start guides
-  - then the MCP Registry entry (`mcp-publisher publish`) and the GitHub release with its manifest
+  - then the MCP Registry entry: the rendered README of the published version contains the `mcp-name:` line, `mcp-publisher publish` accepts `server.json`, and the registry lists `io.github.LEVOGNE/airust` with this version (package type `cargo` and the download of `mcp-publisher` approved by the owner on 2026-12-29; the GitHub device login for the publisher is the owner's own step)
+  - then the GitHub release with its manifest
 - **Measurements.** The change that claims a speed gain was measured against its predecessor and a separately compiled copy of the predecessor, under a rule frozen before the first sample of the frozen programs and after a control pilot ([validation record](README.md)). Six changes taken over afterwards and the PDF backend bound are supported by deterministic counts, not by timing. The release commit adds documentation and the version number; the measurements are reused, not repeated.
+
+## Result (2027-01-01)
+
+All gates passed on the release commit, and 0.6.12 is published on crates.io and GitHub. The MCP Registry entry is not yet published: `mcp-publisher` needs the owner's GitHub device login, which is the owner's own step.
+
+- **Source.** Release commit `866fd43`; annotated tag `v0.6.12` (tag object `4df40d3`). Two earlier release commits were not released: `676fbbf` failed the hosted clippy of Rust 1.101 (`CLIPPY101`, fixed in `653e7b7`), and `20d88ec` passed every local gate but failed the RustSec audit of `serde_json` 1.0.154 with the advisory database of 2026-12-31 (`SERDEJSON1`, fixed in `866fd43`). Every receipt below is on `866fd43`.
+- **Package.** `airust-0.6.12.crate`, 5,274,010 bytes, 3,291 files, SHA-256 `079558be2e6e473a2ac3409e61afc0b97c8363d2b7df55273ae3e59f009db1df`; `scripts/check_package.py` passed (20,515,820 bytes before compression). The comparison with the package checked in advance on `f95a6c0` showed only listed differences: Markdown, `.cargo_vcs_info.json`, `Cargo.lock` (`serde_json` 1.0.158), `src/matching.rs` and `src/quality.rs` (`CLIPPY101`) and the MCP Registry integration. The anonymous registry download and the GitHub release asset are byte-identical to the local package.
+- **Quick candidate run** `20261231T190134Z-2d1e06a5` on `866fd43`: passed.
+- **Full profile** `20270101T000209Z-065a9cc4`, isolated worktree, every check fresh: 271 default and 1,019 all-feature tests, the complete `test.sh` (1,587 test passes), Rust 1.89 and 1.92, the PDF backend, all 15 clippy invocations also with Rust 1.101. The first full run on `866fd43` (`20261231T191704Z-55d40da8`) ended in a libFuzzer timeout of `fuzz-pdf/deep` under a host load of about 30; its input takes under 2 s alone and is kept. The profile was repeated in a fresh state and passed.
+- **Deep checks.** Miri `20270101T025443Z-96a2b20d`: all 14 groups, 149 tests. Deep fuzzing without an artifact: knowledge 1,201 s (4,477 executions), lexical 1,202 s (6,196), memory 1,201 s (393,081), worker protocol 901 s (11,267,586) in the full run, PDF 1,501 s (23,414) in `20270101T034625Z-c76cc4e7`. The repeated concurrency suite and the stress example (234.9 s) passed. The deep index covers all 21 deep keys on `866fd43`.
+- **Risk checks.** The short concurrency suite (102 tests) and the five short fuzz areas: knowledge, memory and worker protocol searched (execution counts above INITED), lexical and PDF replayed their corpora only.
+- **Consumers.** 43 extracted-package checks with Rust 1.89.0 and 1.92.0 without a failure; snapshot compatibility with 0.6.11 from crates.io in both directions (0 of 4 floats changed); web outputs equal to 0.6.11 byte for byte, also across databases; PDF texts equal to 0.6.11 except the fuzzing input, the damaged page in 4 ms instead of 1,527 ms; native worker and pool with bit-identical scores.
+- **Start guides.** 48 of 48 steps with Rust 1.89.0 and 1.92.0 against the extracted package, the five registry steps by local equivalents; after publication the same 48 steps against crates.io with both toolchains, the five registry steps (`cargo add` twice, `cargo install --locked` three times) verbatim.
+- **Size.** Measured again on `866fd43` under the frozen SIZE1 rule: 16,327,784 bytes stripped, 14,040 KiB idle median (13,884 to 14,208), five of five processes valid ([summary](evidence-2026-12-02/size-linux/release-source/summary.json)). The only deviation from the frozen script is the server port (26900 instead of 21600), required by the port range of the measuring session. The rounded README figures stay.
+- **Audit.** `cargo-audit` with the advisory database `1b4cf14` of 2027-01-01: no vulnerability in the three lock files; maintenance notices for `chrono`, `paste`, `ttf-parser` and, in the backend lock, `anymap2`; yanked `serde`, `serde_core`, `serde_derive` 1.0.229 and, in the backend, `ecdsa` 0.17.0 without an advisory.
+- **Hosted CI.** Branch run 53021376592, master run 53124666362 and tag run 53127876989: 6 of 6 jobs each, on Linux and macOS arm64.
+- **Registry.** `cargo publish --locked` from a clean clone at 2027-01-01T11:19Z; the index checksum equals the local package. A registry consumer built its programs from crates.io with Rust 1.89.0 and 1.92.0. The [GitHub release](https://github.com/LEVOGNE/airust/releases/tag/v0.6.12) carries the crate, `SHA256SUMS` and `release-manifest.json`, each byte-identical to the local files; docs.rs built the version.
+
+## Limits
+
+- **Measured on one host.** Measurements come from the shared Linux development host. macOS arm64 runs in hosted CI only; Windows and Intel macOS are not covered.
+- **Web terminal.** No browser end-to-end test was run for this release.
+- **Search budgets.** Bounded fuzzing and Miri are finite searches; they found nothing within their budgets, which is not a proof of correctness.
+- **Open.** The MCP Registry entry waits for the owner's device login. The independent quality gate stands at 0 of 50, and no independent timed onboarding exists.
