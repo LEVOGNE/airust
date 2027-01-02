@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.14 — unreleased
+## 0.6.14 — 2027-01-03: further avoidable work removed from storage, feedback, evidence receipts and the stores
 
 Further removal of avoidable work found by a read-only scan of the modules no earlier scan had covered. Each change keeps results, errors and their order and is supported by a deterministic count; none claims a speed gain. Heap figures compare the base, a separately compiled copy of it and the change; `SQLITEPREP1` counts statement preparations on the base and the change with the same instrumented rusqlite. Details and limits are in the [validation record](docs/validation-0.6.14/README.md).
 

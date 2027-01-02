@@ -1,4 +1,4 @@
-# AIRust 0.6.14 validation record (in preparation)
+# AIRust 0.6.14 validation record
 
 0.6.14 follows 0.6.13. It removes further avoidable work found by a read-only scan of the modules that no earlier scan had covered (`CORESCAN2`), under the owner's decision authority of 2026-11-30. No public item is added, removed or changed, no stored format changes, there is no new dependency, and default features are unchanged.
 

@@ -1,4 +1,4 @@
-# AIRust 0.6.13 validation record (in preparation)
+# AIRust 0.6.13 validation record
 
 0.6.13 follows 0.6.12, released on 2027-01-01 from `866fd43` (tag `v0.6.12`); the candidate checks below compare with its release candidate `f95a6c0`. It removes avoidable work from existing paths, under the owner's decision authority of 2026-11-30. One public item is new, `PdfLoader::pdf_to_knowledge_base_with_preview` (feature `pdf`); no public item was removed or changed, no stored format changed, the library has no new dependency (`fuzz/Cargo.lock` gains 30 entries for the new MCP fuzzing target, all of them in the same versions as in the main lock file), and default features are unchanged.
 
