@@ -498,7 +498,7 @@
         2
       ],
       "name": "Read-only scan of the web terminal and bot paths for avoidable work",
-      "status": "three_accepted_for_0.6.12_four_recorded_then_adopted_for_0.6.13",
+      "status": "three_released_in_0.6.12_four_released_in_0.6.13",
       "source": "Analysis agent, 2026-12-02, read on work-0.6.12 at 3c56989 after OPT06 step 2 and BOTVEC1; every effect was derived from the code and unmeasured.",
       "adopted": [
         "WEBTRAIN1 (f73f324, on work-0.6.12 as f5b7442): the nine retraining call sites train the agents from the knowledge base instead of a deep copy made under the write lock; train_all keeps its signature. DHAT, 512 examples, four agents, development profile: peak live heap of add_to_kb 6,140,378 bytes for A and its copy A2, 5,475,802 for B; extra heap at the peak 1,329,152 to 664,576. Route transcripts of separately built programs identical (SHA-256 8a9b8aba); quick candidate run 20261202T203154Z-430fffb7.",
@@ -546,7 +546,7 @@
         2
       ],
       "name": "Read-only scan of MCP, document intake and snapshots for avoidable work",
-      "status": "three_accepted_for_0.6.12_three_recorded_then_adopted_for_0.6.13",
+      "status": "three_released_in_0.6.12_three_released_in_0.6.13",
       "source": "Analysis agent, 2026-12-02, read on work-0.6.12 at 7e56e90; effects derived from the code, then counted with DHAT in separately built programs.",
       "adopted": [
         "MEMSAVE1 (bcddc07d, as b2e4bac): memory snapshots serialized in place; allocations per write of 2,048 records 8,414 to 29 (no claims) and 36,063 to 30 (four claims); heap above the level before the call 1,960,329 to 1,572,864 and 3,827,542 to 2,621,440 bytes; bytes identical; quick candidate run 20261202T230350Z-6b011b0e.",
@@ -1044,7 +1044,7 @@
         8
       ],
       "name": "Raise the execution rate of the knowledge and lexical fuzzing campaigns without dropping a checked path",
-      "status": "analysis_assigned_2026-12-03",
+      "status": "released_in_0.6.13",
       "observed": "2026-12-03, .testctl/status.json of the 0.6.13 worktree: deep runs executed 5,062 knowledge inputs in 1,202.8 s (4.2/s, 0cc7da9) and 10,309 lexical inputs in 1,201.2 s (8.6/s, de81d4e), against 20/s for pdf, 345/s for memory and 24,604/s for model_worker. A 20-minute budget therefore explores only a few thousand inputs of these two targets. Suspected, not shown: file I/O with fsync per input in the atomic save paths on the rotating data disk.",
       "acceptance": "Time per input located by measurement first. A harness change keeps every assertion of the old campaign reachable and is accepted on executions per second and libFuzzer cov/ft after the same time budget and seed corpus, old against new, at least three runs each, rule fixed before the first run. Test-only: no product change, no test seam in product code, no temporary directory outside the project area.",
       "source": "Lead developer, from the recorded run status; assigned to the analysis agent."
@@ -1057,7 +1057,7 @@
         9
       ],
       "name": "Fuzz MCP sessions over an in-memory transport",
-      "status": "design_accepted_2026-12-03",
+      "status": "released_in_0.6.13",
       "design": "A sixth fuzz target drives McpServer::serve, the path of serve_stdio, over tokio::io::duplex with a fresh session and two fixed knowledge entries per input. Up to eight actions from at most 4 KiB: initialize, initialized, tool calls with valid, unknown, mistyped and oversized arguments, raw lines, split writes and EOF inside a line. Oracles: every answerable request answered exactly once with its id, notifications unanswered, JSON-RPC errors, MCP tool errors and transport ends distinguished, an outer timeout for hangs, and the two known entries and the entry count unchanged at the end of regular sessions.",
       "conditions": "tokio only in fuzz/Cargo.toml behind a feature mcp = [airust/mcp, dep:tokio]; every crate new to fuzz/Cargo.lock at the version and checksum of the root Cargo.lock; RustSec audit of fuzz/Cargo.lock; the existing five targets build unchanged; a deliberately wrong server variant fails the new oracle.",
       "source": "Analysis agent's review of inputs without fuzzing coverage, 2026-12-03; design accepted by the lead developer."
@@ -1121,10 +1121,10 @@
       "consequence": "A third release commit of 0.6.12 with all gates fresh; the lock files of work-0.6.13 to work-0.6.25 need the same update when they are released (a forward merge can conflict in the lock files, then the update is repeated on the branch). The published backend 0.3.6 and airust 0.6.11 are not republished; their dependents resolve serde_json themselves."
     }
   ],
-  "next_action": "0.6.5 to 0.6.11 are published and closed. 0.6.12 passed every check on f95a6c0 that can run before publication; its publication waits for a crates.io token that may publish airust-pdf-backend 0.3.6 (the vault token gets 403 for it). 0.6.13: the candidate checks on work-0.6.13 are complete for 673ed49/9de8ed6 (see docs/SESSION-HANDOFF.md and docs/validation-0.6.13/README.md); these historical runs need not be repeated. The later fix UTF8TRUNC1 (4acf7d5) has its own quick runs; the release gates run fresh on the release commit. Next, after the token: publish backend 0.3.6 and 0.6.12, merge master into work-0.6.13, release commit with the version step, the final gates of docs/validation-0.6.13/RELEASE.md, publication and the registry checks. 0.6.14 collects accepted changes on work-0.6.14; DISKCLONE1 and WORKERREQ1 are in work, CORESCAN2 ranks 6 and 9 need a design first. OPT06 step 3 waits for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
+  "next_action": "0.6.5 to 0.6.13 are published; the MCP Registry entry waits for the owner's device login. Next: the release chain 0.6.14 to 0.6.25 (local-lab/release-chain), each version with its full gates on its own release commit. OPT06 step 3 waits for the owner's decision. OPT03 stage 3 is set aside. SCHED1 runs nightly. Q1/DX1 still need genuine independent inputs; VAL1 provides the submission form.",
   "policy": "Update actual observations and evidence paths after each coherent step. Never treat synthetic declarations, another automated agent, input freezing or source tooling as independent human validation. Standing release authorization since 2026-11-29: a version that passed the complete release gates may be merged, pushed, tagged and published without a further request; a failed, incomplete or unavailable gate blocks publication.",
   "active_work_receipt": "docs/measurements/optimization-2026-12-01/README.md",
-  "current_release_receipt": "docs/validation-0.6.12/RELEASE.md",
+  "current_release_receipt": "docs/validation-0.6.13/RELEASE.md",
   "categories": {
     "1": "critical defects and security",
     "2": "memory and resource management",

@@ -75,6 +75,8 @@ To be completed on the release commit. On the branch so far:
 
 Under the frozen SIZE1 rule of 0.6.11 (rule and script byte-identical; frozen for this series at 2026-12-04T02:19:09Z), on `673ed49` from `git archive`: the stripped web binary has 16,367,720 bytes (0.6.12 release `866fd43`: 16,327,784; candidate `f95a6c0`: 16,327,272), and five fresh server processes used 14,008 to 14,272 KiB when idle, median 14,088 KiB (0.6.12 release: 14,040 KiB; candidate: 14,252 KiB); all five processes were valid, at a 1-minute load of 0.3 to 1.8. Two attempts before the series recorded no value: the script refused an output folder that already existed, and a relative binary path did not resolve from the server's own working directory; both are kept. The README figures of about 16 MB and 14 MB stay.
 
+Measured again on the release source `665f7d8` with the same rule: 16,368,104 bytes stripped, 14,172 KiB idle median (14,108 to 14,304), five of five processes valid, at a 1-minute load of 3.1 to 7.3; the server port was 26900 instead of 21600, the only change to the script ([summary](evidence-2026-12-04/size-linux/release-source/summary.json)).
+
 ## Not part of this version
 
 `OPT06` step 3, storing no dense vector for new web vector entries, is prepared on its own branch and waits for the owner's decision, because the stored bytes of new rows and one API output change.
